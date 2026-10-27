@@ -14,6 +14,9 @@ CREATE TABLE sessions (
 SELECT periods.add_system_time_period('sessions', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('sessions');
 
+-- For listing a user's sessions, and for deleting a user
+CREATE INDEX sessions_user_id_index ON sessions (user_id);
+
 CREATE TRIGGER sessions_check_update
 	BEFORE UPDATE ON sessions
 	FOR EACH ROW
