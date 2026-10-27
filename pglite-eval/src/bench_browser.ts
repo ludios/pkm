@@ -109,8 +109,8 @@ async function main(): Promise<void> {
 	const note_count = parse_note_count(process.argv[2]);
 	const only = new RegExp(process.argv[3] ?? "");
 	await build({ configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)), logLevel: "error" });
-	const site = new Site({ brotli: true });
-	const origin = await site.listen();
+	const site = new Site();
+	const origin = await site.listen({ port: 0, brotli: true });
 
 	const storages: StorageOption[] = ["idb://pkm", "opfs-ahp://pkm"].flatMap((data_dir) => [
 		{ data_dir, relaxed_durability: false },

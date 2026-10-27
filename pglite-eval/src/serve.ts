@@ -12,7 +12,7 @@ const port = Number(process.argv[2] ?? 8000);
 if (!Number.isInteger(port)) {
 	throw new Error(`the port must be an integer, not ${process.argv[2]}`);
 }
-const origin = await new Site({ brotli: false }).listen(port);
+const origin = await new Site().listen({ port, brotli: false });
 console.log(`Serving dist/ at ${origin}, for example:`);
 for (const page of ["/?db=idb://pkm", "/?db=opfs-ahp://pkm", "/opfs.html?files=100"]) {
 	console.log(`\t${origin}${page}`);

@@ -24,44 +24,47 @@ const content_types: Record<string, string> = {
 export type Sent = { path: string; raw_bytes: number; sent_bytes: number };
 
 /**
- * Serves dist/ as a static host would: Vite's content-hashed assets cached
- * for a year, and, if asked, precompressed with brotli unless already
+ * Serves dist/ as a static host would: pages revalidated on every visit,
+ * Vite's assets, whose names have a hash of their contents, cached for a
+ * year, and, if asked, files precompressed with brotli unless already
  * compressed.
  */
 export class Site {
 	readonly server = http.createServer((request, response) => this.respond(request, response));
 	/** Responses since the last `take_sent` */
 	private sent: Sent[] = [];
-	/** Whether to compress what isn't already compressed */
-	private readonly compress: boolean;
-	/** The brotli-compressed contents of each file in dist/ which isn't already compressed */
+	/** The brotli-compressed contents of each file in dist/ which isn't already compressed, if `listen` made them */
 	private brotli = new Map<string, Buffer>();
 
-	/** @param options.brotli whether to compress files, as a real host would; that takes a while */
-	constructor(options: { brotli: boolean }) {
-		this.compress = options.brotli;
-	}
-
 	/**
-	 * @param port where to listen on localhost, or 0 for any free port
-	 * @returns the origin to load the site from, once every file is compressed
+	 * @param options.port   where to listen on localhost, or 0 for any free port
+	 * @param options.brotli whether to compress the files first, as a real host
+	 *                       would; that takes a while
+	 * @returns the origin to load the site from
 	 */
-	async listen(port = 0): Promise<string> {
+	async listen({ port, brotli }: { port: number; brotli: boolean }): Promise<string> {
 		if (!fs.existsSync(path.join(dist, "index.html"))) {
 			throw new Error(`there's no ${dist}index.html; build web/ first`);
 		}
-		if (this.compress) {
-			const brotli = promisify(zlib.brotliCompress);
+		if (brotli) {
+			const compress = promisify(zlib.brotliCompress);
 			const files = (fs.readdirSync(dist, { recursive: true }) as string[])
 				.map((relative) => path.join(dist, relative))
 				.filter((file) => path.extname(file) !== ".gz" && fs.statSync(file).isFile());
 			await Promise.all(files.map(async (file) => {
-				const compressed = await brotli(fs.readFileSync(file), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } });
+				const compressed = await compress(fs.readFileSync(file), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } });
 				this.brotli.set(file, compressed);
 			}));
 		}
 
-		await new Promise<void>((resolve) => this.server.listen(port, "127.0.0.1", resolve));
+		await new Promise<void>((resolve, reject) => {
+			// Such as EADDRINUSE, which would otherwise be an unhandled 'error' event
+			this.server.once("error", reject);
+			this.server.listen(port, "127.0.0.1", () => {
+				this.server.off("error", reject);
+				resolve();
+			});
+		});
 		return `http://localhost:${(this.server.address() as AddressInfo).port}`;
 	}
 
@@ -72,28 +75,40 @@ export class Site {
 		return sent;
 	}
 
+	/** Answer a request without throwing, so that a malformed one can't stop the server */
 	private respond(request: http.IncomingMessage, response: http.ServerResponse): void {
+		try {
+			this.send_file(request, response);
+		} catch (error) {
+			console.warn(`couldn't answer a request for ${request.url}: ${error}`);
+			if (!response.headersSent) {
+				response.writeHead(400);
+			}
+			response.end();
+		}
+	}
+
+	private send_file(request: http.IncomingMessage, response: http.ServerResponse): void {
 		const url_path = new URL(request.url!, "http://localhost").pathname;
 		const relative = url_path === "/" ? "index.html" : decodeURIComponent(url_path.slice(1));
 		const file = path.join(dist, relative);
-		if (!file.startsWith(dist) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+		const stat = file.startsWith(dist) ? fs.statSync(file, { throwIfNoEntry: false }) : undefined;
+		if (!stat?.isFile()) {
 			response.writeHead(404).end();
 			return;
 		}
 
-		const ext = path.extname(file);
-		const raw = fs.readFileSync(file);
-		let body: Buffer = raw;
-		response.setHeader("Content-Type", content_types[ext] ?? "application/octet-stream");
-		response.setHeader("Cache-Control", relative === "index.html" ? "no-cache" : "public, max-age=31536000, immutable");
-		response.setHeader("Vary", "Accept-Encoding");
 		const compressed = this.brotli.get(file);
-		if (compressed && /\bbr\b/.test(request.headers["accept-encoding"] ?? "")) {
-			body = compressed;
+		const use_brotli = compressed !== undefined && /\bbr\b/.test(request.headers["accept-encoding"] ?? "");
+		const body = use_brotli ? compressed : fs.readFileSync(file);
+		response.setHeader("Content-Type", content_types[path.extname(file)] ?? "application/octet-stream");
+		response.setHeader("Cache-Control", relative.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+		response.setHeader("Vary", "Accept-Encoding");
+		if (use_brotli) {
 			response.setHeader("Content-Encoding", "br");
 		}
 		response.setHeader("Content-Length", body.length);
 		response.end(body);
-		this.sent.push({ path: relative, raw_bytes: raw.length, sent_bytes: body.length });
+		this.sent.push({ path: relative, raw_bytes: stat.size, sent_bytes: body.length });
 	}
 }
