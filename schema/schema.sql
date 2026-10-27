@@ -17,3 +17,4 @@ $$ LANGUAGE plpgsql;
 \ir users.sql
 \ir sessions.sql
 \ir notes.sql
+\ir date_mentions.sql
