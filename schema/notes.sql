@@ -26,14 +26,15 @@ CREATE TABLE notes (
 	-- Limit of 16 MiB can be raised if needed
 	body        text         NOT NULL CHECK (octet_length(body) <= 16777216),
 
-	-- For foreign keys which name a revision
+	-- For foreign keys which name a revision. Being a key, a change of revision
+	-- also blocks new foreign key references to the note until it commits.
 	UNIQUE (id, revision)
 );
 SELECT periods.add_system_time_period('notes', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('notes');
 
--- For notes__as_of(t) joined by id, e.g. the version shown at a viewing
-CREATE INDEX notes_history_id_row_end_index ON notes_history (id, row_end);
+-- For finding an earlier revision, e.g. the one shown at a viewing
+CREATE INDEX notes_history_id_revision_index ON notes_history (id, revision);
 
 -- For each owner's timeline of notes
 CREATE INDEX notes_owner_id_birth_time_index ON notes (owner_id, birth_time);
