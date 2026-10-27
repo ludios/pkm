@@ -56,7 +56,7 @@ CREATE TRIGGER notes_check_insert
 	WHEN (NEW.revision != 1)
 	EXECUTE FUNCTION raise_exception('a new note must have revision 1');
 
-CREATE FUNCTION bump_note_revision() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION bump_note_revision() RETURNS trigger AS $$
 BEGIN
 	IF NEW.revision != OLD.revision THEN
 		RAISE EXCEPTION 'cannot change revision';

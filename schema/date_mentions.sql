@@ -28,7 +28,7 @@ CREATE TRIGGER date_scans_forbid_truncate
 -- Set the index to use for future CLUSTER operations
 ALTER TABLE date_scans CLUSTER ON date_scans_pkey;
 
-CREATE FUNCTION forget_date_scan() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION forget_date_scan() RETURNS trigger AS $$
 BEGIN
 	-- Changing revision will need this lock anyway. Taking it now waits for a
 	-- scan being written, whose foreign key check holds a KEY SHARE lock, to
