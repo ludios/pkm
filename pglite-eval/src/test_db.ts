@@ -20,8 +20,8 @@ export * from "../../tests/test_db.ts";
  *          closes the database
  */
 async function serve_fresh_pglite(): Promise<{ socket_path: string; stop: () => Promise<void> }> {
-	const db = await open_pglite();
-	await db.exec(read_pkm_schema_sql());
+	const db = await open_pglite("server");
+	await db.exec(read_pkm_schema_sql("server"));
 
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pglite-eval-"));
 	const socket_path = path.join(dir, ".s.PGSQL.5432");

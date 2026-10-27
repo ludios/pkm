@@ -6,7 +6,7 @@
 // timeline.
 
 import { PGlite } from "@electric-sql/pglite";
-import { custom_wasm_url, pkm_extensions } from "../src/extensions.ts";
+import { client_extensions, custom_wasm_url } from "../src/extensions.ts";
 import { pkm_schema_sql } from "../src/schema.ts";
 import { check_workload, newest_notes, run_workload, type Timing, Timings } from "../src/workload.ts";
 
@@ -51,14 +51,14 @@ async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest)
 	const timings = new Timings();
 	const wasm = await timings.time("fetch and compile the backend", () => WebAssembly.compileStreaming(fetch(custom_wasm_url)));
 	const db = await timings.time("open the database", () => PGlite.create(data_dir, {
-		extensions: pkm_extensions,
+		extensions: client_extensions,
 		pgliteWasmModule: wasm,
 		relaxedDurability: relaxed_durability,
 	}));
 	const { rows: [schema] } = await db.query<{ exists: boolean }>(`SELECT to_regnamespace('pkm') IS NOT NULL AS exists`);
 	const created = !schema!.exists;
 	if (created) {
-		await timings.time("create the extensions and pkm schema", () => db.exec(pkm_schema_sql(read_schema_file)));
+		await timings.time("create the extensions and pkm schema", () => db.exec(pkm_schema_sql(read_schema_file, "client")));
 	}
 	const ready_at = performance.timeOrigin + performance.now();
 
