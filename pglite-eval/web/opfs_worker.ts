@@ -4,6 +4,7 @@
 // files, opening and closing a sync access handle on each, and deleting
 // them, in a directory of its own which it deletes afterwards.
 
+import { A } from "ayy";
 import { round_ms, Timings } from "../src/workload.ts";
 import { answer_requests } from "./messaging.ts";
 
@@ -20,46 +21,77 @@ type SyncAccessHandle = {
 	close(): void;
 };
 
-/**
- * @param file a file in OPFS
- * @returns a new sync access handle on it
- */
-function open_sync(file: FileSystemFileHandle): Promise<SyncAccessHandle> {
-	return (file as unknown as { createSyncAccessHandle(): Promise<SyncAccessHandle> }).createSyncAccessHandle();
+/** The sync access handles which a run has open, so that a failed run can close them */
+class OpenHandles {
+	private readonly handles = new Set<SyncAccessHandle>();
+
+	/**
+	 * @param file a file in OPFS
+	 * @returns a new sync access handle on it
+	 */
+	async open(file: FileSystemFileHandle): Promise<SyncAccessHandle> {
+		const handle = await (file as unknown as { createSyncAccessHandle(): Promise<SyncAccessHandle> }).createSyncAccessHandle();
+		this.handles.add(handle);
+		return handle;
+	}
+
+	/** @param handles open handles to close, one at a time, as PGlite does */
+	close(handles: Iterable<SyncAccessHandle>): void {
+		for (const handle of handles) {
+			handle.close();
+			this.handles.delete(handle);
+		}
+	}
+
+	/** Close every handle still open */
+	close_all(): void {
+		this.close(this.handles);
+	}
 }
 
-/** @param handles sync access handles to close, one at a time, as PGlite does */
-function close_all(handles: SyncAccessHandle[]): void {
-	for (const handle of handles) {
-		handle.close();
+/**
+ * Like Promise.all, but fails only once every promise has settled, so that
+ * nothing is still creating or opening a file while a failed run cleans up.
+ *
+ * @param promises what to wait for
+ * @returns what each promise resolved to
+ */
+async function all_settled<T>(promises: Promise<T>[]): Promise<T[]> {
+	const results = await Promise.allSettled(promises);
+	const failure = results.find((result) => result.status === "rejected");
+	if (failure) {
+		throw failure.reason;
 	}
+	return results.map((result) => (result as PromiseFulfilledResult<T>).value);
 }
 
 /**
  * @param dir        an empty directory in OPFS
  * @param file_count how many files to make
+ * @param handles    tracks the sync access handles which the steps open
  * @param timings    where to record how long each step took
  */
-async function run_steps(dir: FileSystemDirectoryHandle, file_count: number, timings: Timings): Promise<void> {
+async function run_steps(dir: FileSystemDirectoryHandle, file_count: number, handles: OpenHandles, timings: Timings): Promise<void> {
 	const names = Array.from({ length: file_count }, (_, i) => `f${i}`);
-	const files = await timings.time("create a file (all at once)", () => Promise.all(names.map((name) => dir.getFileHandle(name, { create: true }))));
-	let handles = await timings.time("open a sync access handle (all at once)", () => Promise.all(files.map(open_sync)));
+	const files = await timings.time("create a file (all at once)", () => all_settled(names.map((name) => dir.getFileHandle(name, { create: true }))));
+	let opened = await timings.time("open a sync access handle (all at once)", () => all_settled(files.map((file) => handles.open(file))));
+	const data = new Uint8Array(8192);
 	await timings.time("write 8 KB and flush", async () => {
-		for (const handle of handles) {
-			handle.write(new Uint8Array(8192), { at: 0 });
+		for (const handle of opened) {
+			A.eq(handle.write(data, { at: 0 }), data.length);
 			handle.flush();
 		}
 	});
-	await timings.time("close", async () => close_all(handles));
+	await timings.time("close", async () => handles.close(opened));
 
-	handles = await timings.time("open a sync access handle (one at a time)", async () => {
-		const opened: SyncAccessHandle[] = [];
+	opened = await timings.time("open a sync access handle (one at a time)", async () => {
+		const one_at_a_time: SyncAccessHandle[] = [];
 		for (const file of files) {
-			opened.push(await open_sync(file));
+			one_at_a_time.push(await handles.open(file));
 		}
-		return opened;
+		return one_at_a_time;
 	});
-	await timings.time("close, with no writes since opening", async () => close_all(handles));
+	await timings.time("close, with no writes since opening", async () => handles.close(opened));
 	await timings.time("delete (one at a time)", async () => {
 		for (const name of names) {
 			await dir.removeEntry(name);
@@ -73,12 +105,15 @@ async function run_steps(dir: FileSystemDirectoryHandle, file_count: number, tim
  */
 async function bench({ file_count }: OpfsRequest): Promise<OpfsResult> {
 	const root = await navigator.storage.getDirectory();
-	const dir_name = `opfs-bench-${Date.now()}`;
+	const dir_name = `opfs-bench-${crypto.randomUUID()}`;
 	const dir = await root.getDirectoryHandle(dir_name, { create: true });
+	const handles = new OpenHandles();
 	const timings = new Timings();
 	try {
-		await run_steps(dir, file_count, timings);
+		await run_steps(dir, file_count, handles, timings);
 	} finally {
+		// A failed step can leave handles open, which keep their files from being deleted
+		handles.close_all();
 		await root.removeEntry(dir_name, { recursive: true });
 	}
 	return { steps: timings.steps.map(({ step, ms }) => ({ step, ms_per_file: round_ms(ms / file_count) })) };
