@@ -100,28 +100,39 @@ newest 50 notes 0.6 ms, and starting from a 7.1 MB dump of the database
 
 ### On Windows
 
-The same day, by hand, on a Windows PC whose CPU ran the schema and the
-queries about 3 times slower than the Linux machine. `opfs.html?files=100`,
-in milliseconds per file:
+The same day, by hand, with the pages as of c87c377, in Firefox 159 and
+Chrome 156, with windows rather than headless, on a Windows PC whose disk
+we don't know. It took 2.8 to 3.1 times as long as the Linux machine for
+the steps which mostly use the CPU: creating the schema, inserting the
+notes, and ILIKE. It's compared below with Linux, as of 72bd188, where
+times varied by up to 2 times from one run to the next.
 
-| | Firefox 159, Windows | Chrome 156, Windows | Firefox 158, Linux | Chrome 156, Linux |
-|---|--:|--:|--:|--:|
-| create a file (all at once) | 3 | 0.62 | 15 | 0.05 |
-| open a sync access handle (all at once) | 7.5 | 2.2 | 28 | 0.06 |
-| write 8 KB and flush | 0.97 | 1.1 | 4.7 | 3.5 |
-| close | 5.4 | 0.47 | 28 | 0.17 |
-| open a sync access handle (one at a time) | 3.7 | 2.8 | 14 | 0.22 |
-| close, with no writes since opening | 3 | 0.47 | 14 | 0.14 |
-| delete (one at a time) | 6.9 | 0.82 | 29 | 0.1 |
+`opfs.html?files=100`, in milliseconds per file, with the transactions to
+its OPFS metadata which each step costs Firefox, as counted with strace,
+or for deleting, in [bug 2072928]:
 
-A transaction to Firefox's OPFS metadata cost about 3 ms there: SQLite
-flushes no directory on Windows, so it's two flushes, at about 1 ms each.
-Chrome took 2 to 3 ms to open each sync access handle, so even it would
-take seconds to open PGlite's files there.
+| | transactions | Firefox 159, Windows | Chrome 156, Windows | Firefox 158, Linux | Chrome 156, Linux |
+|---|--:|--:|--:|--:|--:|
+| create a file (all at once) | 1 | 3 | 0.62 | 25 | 0.074 |
+| open each for the first time (all at once) | 2 | 7.5 | 2.2 | 30 | 0.046 |
+| write 8 KB and flush | 0 | 0.97 | 1.1 | 4.2 | 4.6 |
+| close, after writing | 2 | 5.4 | 0.47 | 30 | 0.12 |
+| open each again (one at a time) | 1 | 3.7 | 2.8 | 17 | 0.24 |
+| close, without writing | 1 | 3 | 0.47 | 15 | 0.098 |
+| delete (one at a time) | 2 | 6.9 | 0.82 | 30 | 0.15 |
 
-PGlite in Firefox took 15.6 s for a first visit with OPFS, and closing the
-database 5.7 s. With IndexedDB, it took 3.1 s for a first visit and 1.4 s
-for a return visit; an edit took 140 ms and reading the newest 50 notes
-18 ms.
+A transaction cost Firefox about 3 ms there, against 15 ms on Linux. Two
+flushes of about 1 ms account for 2 ms of it; SQLite flushes no directory
+on Windows. But Chrome, which keeps no such metadata, also took 2 to 3 ms
+to open each file there, so some of Firefox's cost may be what Windows
+charges to open a file. The versions of Firefox differ too.
+
+PGlite in Firefox with OPFS took 15.6 s for a first visit until the
+database was ready, and 5.7 s to close it; meanwhile an edit took 2.9 ms
+and reading the newest 50 notes 2 ms. Its return visit wasn't measured.
+With IndexedDB, a first visit took 3.1 s and a return visit 1.4 s; an
+edit took 140 ms and reading the newest 50 notes 18 ms. PGlite wasn't run
+in Chrome there; at 2 to 3 ms a file, it might take seconds to open the
+database's 1,130 or so files.
 
 [bug 2072928]: https://bugzilla.mozilla.org/show_bug.cgi?id=2072928
