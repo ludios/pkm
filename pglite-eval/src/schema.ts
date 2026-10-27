@@ -37,9 +37,11 @@ export function expand_psql(read: ReadSchemaFile, name: string): string {
 
 /**
  * @param read reads a file from schema/
- * @returns SQL which creates the extensions and then the pkm schema, the way
+ * @returns SQL which creates the extensions and then the pkm schema, as
  *          tests/test_db.ts does with psql, and leaves the session's
- *          search_path at its default
+ *          search_path at its default. Unlike psql, `exec` runs it all in one
+ *          transaction, so it can't include statements such as CREATE INDEX
+ *          CONCURRENTLY.
  */
 export function pkm_schema_sql(read: ReadSchemaFile): string {
 	return [

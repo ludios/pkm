@@ -9,7 +9,7 @@ Firefox.
 
 ## Running
 
-	pnpm install            # here, and at the repository root for test:pkm
+	pnpm install            # here, and at the repository root for check and test:pkm
 	pnpm build:wasm         # needs docker; writes vendor/
 	pnpm test:pkm           # the repository's tests/, on PGlite
 	pnpm bench:node [notes]
