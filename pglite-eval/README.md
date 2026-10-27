@@ -15,6 +15,20 @@ Firefox.
 	pnpm bench:node [notes]
 	pnpm bench:browser [notes]  # needs google-chrome and firefox in $PATH
 
+## Running the pages by hand
+
+	pnpm build:web
+	pnpm serve              # serves dist/ at http://localhost:8000
+
+To run them on another machine, such as one with Windows, copy dist/ and
+src/ there; `node src/serve.ts` needs only Node 22.18 or later. Then, in
+each browser:
+
+- http://localhost:8000/opfs.html?files=100 times OPFS operations per file.
+- http://localhost:8000/?db=idb://pkm makes a database of 5,000 notes on
+  the first visit; reload for a return visit. `?db=opfs-ahp://pkm` does the
+  same with OPFS. Name another database, such as `idb://pkm2`, to start over.
+
 ## Why build PGlite
 
 The npm package's backend, `pglite.wasm`, exports only the PostgreSQL

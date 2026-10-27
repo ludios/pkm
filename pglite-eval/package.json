@@ -5,10 +5,12 @@
 	"type": "module",
 	"scripts": {
 		"build:wasm": "./build-pglite.sh",
+		"build:web": "vite build",
 		"check": "tsc",
 		"test:pkm": "../node_modules/.bin/vitest run --root .. --config pglite-eval/vitest.config.ts",
 		"bench:node": "node src/bench_node.ts",
-		"bench:browser": "node src/bench_browser.ts"
+		"bench:browser": "node src/bench_browser.ts",
+		"serve": "node src/serve.ts"
 	},
 	"dependencies": {
 		"@electric-sql/pglite": "0.5.12",
