@@ -26,6 +26,9 @@ CREATE TABLE notes (
 SELECT periods.add_system_time_period('notes', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('notes');
 
+-- For notes__as_of(t) joined by id, e.g. the version shown at a viewing
+CREATE INDEX notes_history_id_row_end_index ON notes_history (id, row_end);
+
 -- For each owner's timeline of notes
 CREATE INDEX notes_owner_id_birth_time_index ON notes (owner_id, birth_time);
 
