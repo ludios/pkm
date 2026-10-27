@@ -1,36 +1,59 @@
 -- Model-output: Claude Opus 5.5
 
--- The distinct dates written as YYYY-MM-DD in body, alone or inside e.g.
--- 2026-10-30T15:00Z or <time datetime="2026-10-30">; times of day are not
--- extracted. A digit directly before or after makes it part of some longer
--- number instead. Impossible dates such as 2026-02-30 and 0000-01-01 are
--- skipped, never raised, because raising would refuse to save the note.
-CREATE FUNCTION extract_dates(body text) RETURNS SETOF date
-	LANGUAGE SQL
-	IMMUTABLE
-	STRICT
-BEGIN ATOMIC
-	SELECT DISTINCT candidate.d
-	FROM
-		regexp_matches(body, '(?<![0-9])((?!0000)[0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(?![0-9])', 'g') AS m,
-		-- Day 31 of a 30-day month spills into the next month, which the WHERE rejects
-		LATERAL (SELECT make_date(m[1]::int, m[2]::int, 1) + (m[3]::int - 1) AS d) AS candidate
-	WHERE extract(month FROM candidate.d) = m[2]::int;
+-- The application has scanned a note's current revision for dates, and put
+-- what it found into date_mentions. Together they cache the agenda: a change
+-- to the note deletes its scan, so the cache may lack a note's dates until
+-- the application rescans it, but never has dates from an earlier revision.
+-- A note with no row here is waiting to be scanned. To rescan after
+-- improving the extractor, delete the rows with an older scan_time.
+CREATE TABLE date_scans (
+	note_id        int          PRIMARY KEY,
+	-- The revision which was scanned; the foreign key rejects the scan if the
+	-- note was changed while the application was scanning it
+	note_revision  int          NOT NULL,
+	scan_time      timestamptz  NOT NULL DEFAULT now(),
+
+	FOREIGN KEY (note_id, note_revision) REFERENCES notes (id, revision) ON DELETE CASCADE
+);
+
+CREATE TRIGGER date_scans_check_update
+	BEFORE UPDATE ON date_scans
+	FOR EACH ROW
+	EXECUTE FUNCTION raise_exception('cannot change row');
+
+CREATE TRIGGER date_scans_forbid_truncate
+	BEFORE TRUNCATE ON date_scans
+	EXECUTE FUNCTION raise_exception('truncate is forbidden');
+
+-- Set the index to use for future CLUSTER operations
+ALTER TABLE date_scans CLUSTER ON date_scans_pkey;
+
+CREATE FUNCTION forget_date_scan() RETURNS trigger AS $$
+BEGIN
+	-- Changing revision will need this lock anyway. Taking it now waits for a
+	-- scan being written, whose foreign key check holds a KEY SHARE lock, to
+	-- commit, so that the DELETE sees it rather than leaving it to fail the
+	-- foreign key at the end of the UPDATE.
+	PERFORM FROM pkm.notes WHERE id = OLD.id FOR UPDATE;
+	DELETE FROM pkm.date_scans WHERE note_id = OLD.id;
+	RETURN NEW;
 END;
+$$ LANGUAGE plpgsql;
+
+-- BEFORE, so the scan of the old revision is gone by the time the foreign
+-- key checks for rows still naming it
+CREATE TRIGGER notes_forget_date_scan
+	BEFORE UPDATE OF format, body ON notes
+	FOR EACH ROW
+	WHEN (OLD.format != NEW.format OR OLD.body != NEW.body)
+	EXECUTE FUNCTION forget_date_scan();
 
 
 
--- A date which a note's body mentions, for the agenda. Written only by the
--- notes_refresh_date_mentions trigger below, so the rows always match the
--- current body; to rebuild them all after changing extract_dates:
---
---   DELETE FROM date_mentions;
---   INSERT INTO date_mentions SELECT id, d FROM notes, extract_dates(body) AS d;
---
--- Deleted along with the note. Deliberately no history: notes_history has
--- the bodies to derive it from.
+-- A date which a scan found in its note. Deleted along with the scan.
 CREATE TABLE date_mentions (
-	note_id  int   NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+	note_id  int   NOT NULL REFERENCES date_scans (note_id) ON DELETE CASCADE,
+	-- A calendar date the note refers to, as the application's extractor read it
 	date     date  NOT NULL,
 
 	PRIMARY KEY (note_id, date)
@@ -50,17 +73,3 @@ CREATE TRIGGER date_mentions_forbid_truncate
 
 -- Set the index to use for future CLUSTER operations
 ALTER TABLE date_mentions CLUSTER ON date_mentions_date_note_id_index;
-
-CREATE FUNCTION refresh_date_mentions() RETURNS trigger AS $$
-BEGIN
-	DELETE FROM pkm.date_mentions WHERE note_id = NEW.id;
-	INSERT INTO pkm.date_mentions (note_id, date)
-		SELECT NEW.id, d FROM pkm.extract_dates(NEW.body) AS d;
-	RETURN NULL;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER notes_refresh_date_mentions
-	AFTER INSERT OR UPDATE OF body ON notes
-	FOR EACH ROW
-	EXECUTE FUNCTION refresh_date_mentions();
