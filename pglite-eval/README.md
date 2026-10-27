@@ -62,16 +62,18 @@ newest 50 notes 0.6 ms, and starting from a 7.1 MB dump of the database
 0.3 s.
 
 - With IndexedDB, PGlite copies the changed files there after every query,
-  which costs reads 6 to 13 ms and writes 35 to 60 ms.
-- With OPFS, PGlite opens a sync access handle on every file of the database
-  when it starts, because PostgreSQL's file calls are synchronous and
-  opening one isn't, and on 1,000 spare files which it creates for a new
-  database. For every file created, opened, or closed, Firefox commits a
-  transaction to its SQLite database of OPFS metadata, in rollback journal
-  mode, at three fsyncs each ([bug 2072928]). That's about 9,000 fsyncs for
-  a new database and 3,400 to reopen it, at about 4 ms each on btrfs. With
-  the browser's profile on tmpfs, where fsync is free, Firefox takes 1.6 s
-  for a first visit and 0.33 s for a return visit.
+  which adds 6 to 13 ms to a read and 32 to 56 ms to a write, compared with
+  OPFS in the same browser.
+- With OPFS, PGlite opens a sync access handle on every file when it starts,
+  because PostgreSQL's file calls are synchronous and opening one isn't:
+  the database's 1,030 or so, and spare ones, 1,000 for a new database and
+  100 after. For every file created, opened, closed, or deleted, Firefox
+  commits a transaction to its SQLite database of OPFS metadata, in
+  rollback journal mode, at three fsyncs each ([bug 2072928]). That's
+  about 9,000 fsyncs for a new database and 3,400 to reopen it, which took
+  5 to 7 ms each here, on btrfs, with PGlite asking for them all at once.
+  With the browser's profile on tmpfs, where fsync is free, Firefox takes
+  1.6 s for a first visit and 0.33 s for a return visit.
 - `relaxedDurability`, which returns results without waiting for that copy,
   loses data in PGlite 0.5.11 and 0.5.12: `close()` doesn't wait for it,
   so with IndexedDB a database closed just after a write reopens without
