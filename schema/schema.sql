@@ -18,3 +18,4 @@ $$ LANGUAGE plpgsql;
 \ir sessions.sql
 \ir notes.sql
 \ir date_mentions.sql
+\ir viewings.sql
