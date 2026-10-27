@@ -16,7 +16,12 @@ export default defineConfig({
 	resolve: {
 		alias: { "node:util": here("web/node_util.ts") },
 	},
-	build: { outDir: here("dist"), emptyOutDir: true, target: "esnext" },
+	build: {
+		outDir: here("dist"),
+		emptyOutDir: true,
+		target: "esnext",
+		rollupOptions: { input: { index: here("web/index.html"), opfs: here("web/opfs.html") } },
+	},
 	worker: { format: "es" },
 	// PGlite finds its .wasm and .data files relative to its own modules
 	optimizeDeps: { exclude: ["@electric-sql/pglite"] },
