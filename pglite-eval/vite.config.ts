@@ -20,7 +20,7 @@ export default defineConfig({
 		outDir: here("dist"),
 		emptyOutDir: true,
 		target: "esnext",
-		rollupOptions: { input: { index: here("web/index.html"), opfs: here("web/opfs.html") } },
+		rolldownOptions: { input: { index: here("web/index.html"), opfs: here("web/opfs.html") } },
 	},
 	worker: { format: "es" },
 	// PGlite finds its .wasm and .data files relative to its own modules
