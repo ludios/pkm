@@ -99,6 +99,16 @@ describe("viewings", () => {
 		expect(await viewings_of([note_id])).toEqual([{ note_id, via: 1, body: "committed body" }]);
 	});
 
+	it("keep one row for a note shown the same way twice on a page", async () => {
+		const note_id = await insert_note("transcluded into two notes");
+		await sql`
+			INSERT INTO pkm.viewings (viewer_id, note_id, note_revision, via)
+			VALUES (${viewer_id}, ${note_id}, 1, 4), (${viewer_id}, ${note_id}, 1, 4)
+			ON CONFLICT DO NOTHING
+		`;
+		expect(await viewings_of([note_id])).toEqual([{ note_id, via: 4, body: "transcluded into two notes" }]);
+	});
+
 	it("are deleted along with the note", async () => {
 		const note_id = await insert_note("soon deleted");
 		await show_note(sql, note_id, 2);

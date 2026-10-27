@@ -2,9 +2,11 @@
 
 -- A note was on a user's screen. One row per note per way it was shown, so
 -- a timeline page of 20 notes writes 20 rows, all with the same view_time.
--- Deliberately no session: logging out deletes it. Deleted along with the
--- note. Rows are many and never change, so no history, and columns are
--- ordered by size, 8-byte first, to avoid padding.
+-- A page which shows a note the same way twice, e.g. transcluded into two
+-- notes, has one row; write with ON CONFLICT DO NOTHING. Deliberately no
+-- session: logging out deletes it. Deleted along with the note. Rows are
+-- many and never change, so no history, and columns are ordered by size,
+-- 8-byte first, to avoid padding.
 CREATE TABLE viewings (
 	-- Who was shown the note
 	viewer_id      bigint       NOT NULL REFERENCES users (id),
