@@ -48,6 +48,9 @@ async function serve_fresh_pglite(): Promise<{ socket_path: string; stop: () => 
  */
 export function fresh_database(): postgres.Sql {
 	const serving = serve_fresh_pglite();
+	// A failure to start reaches the tests through the socket and end(), but
+	// those may come later than Node's check for unhandled rejections
+	serving.catch(() => {});
 	// postgres.js documents the socket option, but its types lack it
 	const sql = postgres({
 		socket: async () => net.connect((await serving).socket_path),
