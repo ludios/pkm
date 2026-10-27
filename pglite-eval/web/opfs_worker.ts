@@ -5,12 +5,13 @@
 // them, in a directory of its own which it deletes afterwards.
 
 import { round_ms, Timings } from "../src/workload.ts";
+import { answer_requests } from "./messaging.ts";
 
 /** What opfs.ts asks for */
 export type OpfsRequest = { file_count: number };
 
-/** What the worker answers: each step's time per file */
-export type OpfsResponse = { steps: { step: string; ms_per_file: number }[] } | { error: string };
+/** What the worker found: each step's time per file */
+export type OpfsResult = { steps: { step: string; ms_per_file: number }[] };
 
 /** The part of FileSystemSyncAccessHandle used here; only the webworker lib declares it */
 type SyncAccessHandle = {
@@ -70,7 +71,7 @@ async function run_steps(dir: FileSystemDirectoryHandle, file_count: number, tim
  * @param request how many files to use
  * @returns each step's time per file
  */
-async function bench({ file_count }: OpfsRequest): Promise<OpfsResponse> {
+async function bench({ file_count }: OpfsRequest): Promise<OpfsResult> {
 	const root = await navigator.storage.getDirectory();
 	const dir_name = `opfs-bench-${Date.now()}`;
 	const dir = await root.getDirectoryHandle(dir_name, { create: true });
@@ -83,12 +84,4 @@ async function bench({ file_count }: OpfsRequest): Promise<OpfsResponse> {
 	return { steps: timings.steps.map(({ step, ms }) => ({ step, ms_per_file: round_ms(ms / file_count) })) };
 }
 
-self.onmessage = async (event: MessageEvent<OpfsRequest>) => {
-	let response: OpfsResponse;
-	try {
-		response = await bench(event.data);
-	} catch (error) {
-		response = { error: String(error) };
-	}
-	self.postMessage(response);
-};
+answer_requests(bench);

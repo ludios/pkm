@@ -44,15 +44,27 @@ export function round_ms(ms: number): number {
 }
 
 /**
+ * @param arg      a count from the command line or a URL, if one was given
+ * @param what     what gives the count, for the error, e.g. "?files="
+ * @param fallback the count if none was given
+ * @param minimum  the least count which makes sense
+ * @returns the count
+ */
+export function parse_count(arg: string | null | undefined, what: string, fallback: number, minimum: number): number {
+	const count = Number(arg ?? fallback);
+	if (!Number.isInteger(count) || count < minimum) {
+		throw new Error(`${what} must be an integer of at least ${minimum}, not ${JSON.stringify(arg)}`);
+	}
+	return count;
+}
+
+/**
  * @param arg a note count from the command line or a URL, if one was given
- * @returns the note count, by default 5000
+ * @returns the note count, by default 5000, and at least 10, so that
+ *          run_workload edits at least one note
  */
 export function parse_note_count(arg: string | null | undefined): number {
-	const note_count = Number(arg ?? 5000);
-	A(Number.isInteger(note_count), `note count must be an integer, got ${arg}`);
-	// So that run_workload edits at least one note
-	A.gte(note_count, 10);
-	return note_count;
+	return parse_count(arg, "the note count", 5000, 10);
 }
 
 const words = (

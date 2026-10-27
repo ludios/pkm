@@ -9,6 +9,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { client_extensions, custom_wasm_url } from "../src/extensions.ts";
 import { pkm_schema_sql } from "../src/schema.ts";
 import { check_workload, newest_notes, run_workload, type Timing, Timings } from "../src/workload.ts";
+import { answer_requests } from "./messaging.ts";
 
 /** What main.ts asks for */
 export type BenchRequest = {
@@ -20,14 +21,14 @@ export type BenchRequest = {
 	relaxed_durability: boolean;
 };
 
-/** What the worker answers */
-export type BenchResponse = {
+/** What the worker found */
+export type BenchResult = {
 	timings: Timing[];
 	/** Whether the database was new, so this visit created it */
 	created: boolean;
 	/** When the database was open with the schema, as performance.timeOrigin + performance.now() */
 	ready_at: number;
-} | { error: string };
+};
 
 const schema_files = import.meta.glob<string>("../../schema/*.sql", { query: "?raw", import: "default", eager: true });
 
@@ -47,7 +48,7 @@ function read_schema_file(name: string): string {
  * @param request what to open and how, and how many notes to write if it is new
  * @returns how long each step took
  */
-async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest): Promise<BenchResponse> {
+async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest): Promise<BenchResult> {
 	const timings = new Timings();
 	const wasm = await timings.time("fetch and compile the backend", () => WebAssembly.compileStreaming(fetch(custom_wasm_url)));
 	const db = await timings.time("open the database", () => PGlite.create(data_dir, {
@@ -72,12 +73,4 @@ async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest)
 	return { timings: timings.steps, created, ready_at };
 }
 
-self.onmessage = async (event: MessageEvent<BenchRequest>) => {
-	let response: BenchResponse;
-	try {
-		response = await bench(event.data);
-	} catch (error) {
-		response = { error: String(error) };
-	}
-	self.postMessage(response);
-};
+answer_requests(bench);
