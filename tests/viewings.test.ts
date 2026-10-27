@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { fresh_database, insert_note, insert_user, wait_until_blocked } from "./test_db.ts";
+import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
 let viewer_id: number;
@@ -75,11 +75,8 @@ describe("viewings", () => {
 		try {
 			await writer`BEGIN`;
 			await writer`UPDATE pkm.notes SET body = 'body committed after the viewing' WHERE id = ${note_id}`;
-			// Reads the committed body, then the foreign key check waits for the edit
-			const shown = show_note(sql, note_id, 1);
-			await wait_until_blocked(sql);
+			expect(await show_note(sql, note_id, 1)).toBe("committed body");
 			await writer`COMMIT`;
-			expect(await shown).toBe("committed body");
 		} finally {
 			writer.release();
 		}

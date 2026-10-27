@@ -59,19 +59,3 @@ export async function insert_note(sql: postgres.Sql, owner_id: number, body: str
 	`;
 	return row!["id"];
 }
-
-/**
- * Wait until some query in the database is waiting on a lock.
- *
- * @param sql pool from `fresh_database`, which must have a connection free
- */
-export async function wait_until_blocked(sql: postgres.Sql): Promise<void> {
-	for (let attempt = 0; ; attempt++) {
-		A.lt(attempt, 200, "no query waited on a lock");
-		const [blocked] = await sql`SELECT count(*)::int FROM pg_stat_activity WHERE wait_event_type = 'Lock'`;
-		if (blocked!["count"] > 0) {
-			return;
-		}
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
-}

@@ -8,7 +8,7 @@
 -- a tweet quotes another by containing its URL. Deliberately no table of
 -- transclusions: the URL is the reference, resolved when rendering, and a
 -- URL to a missing note renders as unavailable rather than failing the save.
--- If backlinks are needed, derive a table from body as date_mentions is.
+-- If backlinks are needed, cache them per revision as date_mentions does.
 CREATE TABLE notes (
 	-- Limit of 1B can be raised if needed
 	-- Appears in transclusion URLs, so must never be reused
@@ -24,16 +24,13 @@ CREATE TABLE notes (
 	-- How to render body. 'html' is a fragment stored as entered, so it must be sanitized when rendered.
 	format      text         NOT NULL CHECK (format IN ('text', 'markdown', 'html')),
 	-- Limit of 16 MiB can be raised if needed
-	body        text         NOT NULL CHECK (octet_length(body) <= 16777216),
-
-	-- For foreign keys which name a revision. Being a key, a change of revision
-	-- also blocks new foreign key references to the note until it commits.
-	UNIQUE (id, revision)
+	body        text         NOT NULL CHECK (octet_length(body) <= 16777216)
 );
 SELECT periods.add_system_time_period('notes', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('notes');
 
--- For finding an earlier revision, e.g. the one shown at a viewing
+-- For finding an earlier revision, e.g. the one shown at a viewing. A revision
+-- can have several rows here, one per update which changed neither format nor body.
 CREATE INDEX notes_history_id_revision_index ON notes_history (id, revision);
 
 -- For each owner's timeline of notes; id orders the notes inserted in one
