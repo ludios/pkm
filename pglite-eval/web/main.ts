@@ -1,10 +1,10 @@
 // Model-output: Claude Opus 5.5
 
 // Runs worker.ts with the database and note count from the URL, e.g.
-// ?db=idb://pkm&notes=5000&relaxed, and shows the results, which bench_browser.ts
-// reads from `window.bench`.
+// ?db=idb://pkm&notes=5000&relaxed, and shows the results, which
+// bench_browser.ts reads from `window.bench`.
 
-import { parse_note_count } from "../src/workload.ts";
+import { parse_note_count, round_ms } from "../src/workload.ts";
 import type { BenchRequest, BenchResponse } from "./worker.ts";
 
 /** What the page puts in `window.bench` */
@@ -22,10 +22,16 @@ const request: BenchRequest = {
 	relaxed_durability: params.has("relaxed"),
 };
 
-/** @param result what to show, and leave for bench_browser.ts */
+/** @param result what to show, and leave in `window.bench` for bench_browser.ts */
 function report(result: PageResult): void {
 	Object.assign(window, { bench: result });
-	document.querySelector("pre")!.textContent = JSON.stringify(result, null, "\t");
+	const lines = "error" in result ? [`failed: ${result.error}`] : [
+		`${result.created ? "first" : "return"} visit: the database was ready ${Math.round(result.ready_ms)} ms after the page began to load`,
+		"",
+		...result.timings.map(({ step, ms }) => `${step.padEnd(48)} ${round_ms(ms)} ms`),
+	];
+	const storage = `${request.data_dir}${request.relaxed_durability ? " relaxed" : ""}`;
+	document.querySelector("pre")!.textContent = [navigator.userAgent, `${storage}, ${request.note_count} notes`, "", ...lines].join("\n");
 }
 
 const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
