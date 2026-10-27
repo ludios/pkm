@@ -25,9 +25,10 @@ export function synthetic_bodies(count: number): string[] {
 	A.gte(count, 0);
 	let state = 1;
 	const random_word = (): string => {
-		// A linear congruential generator is plenty for picking words
+		// A linear congruential generator is plenty for picking words, if we
+		// use its high bits; its low bits repeat every few steps
 		state = (Math.imul(state, 1103515245) + 12345) >>> 0;
-		return words[state % words.length]!;
+		return words[(state >>> 16) % words.length]!;
 	};
 	return Array.from({ length: count }, () => {
 		const body: string[] = [];
