@@ -26,8 +26,11 @@ each browser:
 
 - http://localhost:8000/opfs.html?files=100 times OPFS operations per file.
 - http://localhost:8000/?db=idb://pkm makes a database of 5,000 notes on
-  the first visit; reload for a return visit. `?db=opfs-ahp://pkm` does the
-  same with OPFS. Name another database, such as `idb://pkm2`, to start over.
+  the first visit. For a return visit, open it again in a new tab, or after
+  restarting the browser; a reload would fetch everything again, since
+  Firefox ignores `immutable` over plain HTTP. `?db=opfs-ahp://pkm` does
+  the same with OPFS. Name another database, such as `idb://pkm2`, to start
+  over.
 
 ## Why build PGlite
 
