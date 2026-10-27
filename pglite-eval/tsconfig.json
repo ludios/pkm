@@ -6,7 +6,7 @@
 		"lib": ["esnext", "dom"],
 		"types": ["node", "vite/client"],
 	},
-	"include": ["src", "web", "vite.config.ts", "vitest.config.ts"],
+	"include": ["src", "tests", "web", "vite.config.ts", "vitest.config.ts"],
 	// Not the root's, which excludes this directory
 	"exclude": ["node_modules"],
 }
