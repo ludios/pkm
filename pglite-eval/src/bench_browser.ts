@@ -23,7 +23,7 @@ import { A } from "ayy";
 import puppeteer, { type SupportedBrowser } from "puppeteer-core";
 import { build } from "vite";
 import type { PageResult } from "../web/main.ts";
-import type { Timing } from "./workload.ts";
+import { parse_note_count, round_ms, type Timing } from "./workload.ts";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
@@ -174,15 +174,14 @@ function steps_table(visits: Visit[]): Record<string, Record<string, number | st
 		];
 		for (const { step, ms } of rows) {
 			table[step] ??= {};
-			table[step][column] = Number(ms.toPrecision(2));
+			table[step][column] = round_ms(ms);
 		}
 	}
 	return table;
 }
 
 async function main(): Promise<void> {
-	const note_count = Number(process.argv[2] ?? 5000);
-	A(Number.isInteger(note_count), `note count must be an integer, got ${process.argv[2]}`);
+	const note_count = parse_note_count(process.argv[2]);
 	const only = new RegExp(process.argv[3] ?? "");
 	await build({ configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)), logLevel: "error" });
 	const site = new Site();

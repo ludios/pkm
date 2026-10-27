@@ -9,6 +9,52 @@ import { A } from "ayy";
 /** A measurement: what was done, and how long it took */
 export type Timing = { step: string; ms: number };
 
+/** Measurements, in the order they were taken */
+export class Timings {
+	readonly steps: Timing[] = [];
+
+	/**
+	 * @param step what was done
+	 * @param ms   how long it took
+	 */
+	add(step: string, ms: number): void {
+		this.steps.push({ step, ms });
+	}
+
+	/**
+	 * @param step what `fn` does, or a function which says from its result
+	 * @param fn   the step to run and time
+	 * @returns what `fn` returned
+	 */
+	async time<T>(step: string | ((result: T) => string), fn: () => Promise<T>): Promise<T> {
+		const start = performance.now();
+		const result = await fn();
+		this.add(typeof step === "string" ? step : step(result), performance.now() - start);
+		return result;
+	}
+}
+
+/**
+ * @param ms a measurement
+ * @returns the measurement to two significant digits, which is all that
+ *          runs on a busy machine agree on
+ */
+export function round_ms(ms: number): number {
+	return Number(ms.toPrecision(2));
+}
+
+/**
+ * @param arg a note count from the command line or a URL, if one was given
+ * @returns the note count, by default 5000
+ */
+export function parse_note_count(arg: string | null | undefined): number {
+	const note_count = Number(arg ?? 5000);
+	A(Number.isInteger(note_count), `note count must be an integer, got ${arg}`);
+	// So that run_workload edits at least one note
+	A.gte(note_count, 10);
+	return note_count;
+}
+
 const words = (
 	"the of and to in is it that for on with as was at by this be from or have an they which one you had not but what " +
 	"all were when we there can more if out so said about other into could time has two some only first may then would " +
@@ -42,16 +88,6 @@ export function synthetic_bodies(count: number): string[] {
 }
 
 /**
- * @param fn something to time
- * @returns what `fn` returned, and how many milliseconds it took
- */
-export async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> {
-	const start = performance.now();
-	const result = await fn();
-	return [result, performance.now() - start];
-}
-
-/**
  * @param runs how many times to run `fn`
  * @param fn   something to time
  * @returns the median of `fn`'s run times in milliseconds
@@ -59,7 +95,9 @@ export async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> {
 async function median_ms(runs: number, fn: () => Promise<unknown>): Promise<number> {
 	const times: number[] = [];
 	for (let run = 0; run < runs; run++) {
-		times.push((await timed(fn))[1]);
+		const start = performance.now();
+		await fn();
+		times.push(performance.now() - start);
 	}
 	times.sort((a, b) => a - b);
 	return times[Math.floor(runs / 2)]!;
@@ -107,11 +145,10 @@ export async function check_workload(db: PGliteInterface, note_count: number): P
  *
  * @param db         a database with the pkm schema and no user named "bench"
  * @param note_count how many notes to write
- * @returns how long each step took
+ * @param timings    where to record how long each step took
  */
-export async function run_workload(db: PGliteInterface, note_count: number): Promise<Timing[]> {
+export async function run_workload(db: PGliteInterface, note_count: number, timings: Timings): Promise<void> {
 	A.gte(note_count, 10);
-	const timings: Timing[] = [];
 	const { rows: [user] } = await db.query<{ id: number }>(`
 		INSERT INTO pkm.users (username, hashed_password)
 		VALUES ('bench', 'not-a-real-hash')
@@ -120,31 +157,24 @@ export async function run_workload(db: PGliteInterface, note_count: number): Pro
 	A(user);
 
 	const bodies = synthetic_bodies(note_count);
-	const [{ rows: notes }, insert_ms] = await timed(() => db.query<{ id: number }>(`
+	const { rows: notes } = await timings.time(`insert ${note_count} notes in one statement`, () => db.query<{ id: number }>(`
 		INSERT INTO pkm.notes (owner_id, format, body)
 		SELECT $1, 'text', unnest($2::text[])
 		RETURNING id
 	`, [user.id, bodies]));
 	A.eq(notes.length, note_count);
-	timings.push({ step: `insert ${note_count} notes in one statement`, ms: insert_ms });
 
 	const edited = notes.slice(0, Math.floor(note_count / 10));
-	const [, edit_ms] = await timed(async () => {
-		for (const { id } of edited) {
-			await db.query(`UPDATE pkm.notes SET body = body || ' edited' WHERE id = $1`, [id]);
-		}
-	});
-	timings.push({ step: "edit a note, each in its own transaction (mean)", ms: edit_ms / edited.length });
+	const start = performance.now();
+	for (const { id } of edited) {
+		await db.query(`UPDATE pkm.notes SET body = body || ' edited' WHERE id = $1`, [id]);
+	}
+	timings.add("edit a note, each in its own transaction (mean)", (performance.now() - start) / edited.length);
+	await check_workload(db, note_count);
 
-	const { rows: [history] } = await db.query<{ count: number }>(`
-		SELECT count(*)::int FROM pkm.notes_history WHERE owner_id = $1
-	`, [user.id]);
-	A.eq(history?.count, edited.length);
-
-	timings.push({ step: "timeline: newest 50 notes (median)", ms: await median_ms(5, () => newest_notes(db)) });
-	timings.push({
-		step: `search all ${note_count} notes with ILIKE (median)`,
-		ms: await median_ms(5, () => db.query(`SELECT count(*) FROM pkm.notes WHERE body ILIKE '%dentist tomorrow%'`)),
-	});
-	return timings;
+	timings.add("timeline: newest 50 notes (median)", await median_ms(5, () => newest_notes(db)));
+	timings.add(
+		`search all ${note_count} notes with ILIKE (median)`,
+		await median_ms(5, () => db.query(`SELECT count(*) FROM pkm.notes WHERE body ILIKE '%dentist tomorrow%'`)),
+	);
 }

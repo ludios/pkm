@@ -8,9 +8,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { A } from "ayy";
 import { open_pglite, read_pkm_schema_sql } from "./node_db.ts";
-import { run_workload, timed, type Timing } from "./workload.ts";
+import { check_workload, parse_note_count, round_ms, run_workload, Timings } from "./workload.ts";
 
 /**
  * @param bytes a size
@@ -35,34 +34,30 @@ function dir_bytes(dir: string): number {
 }
 
 async function main(): Promise<void> {
-	const note_count = Number(process.argv[2] ?? 5000);
-	A(Number.isInteger(note_count), `note count must be an integer, got ${process.argv[2]}`);
-	const timings: Timing[] = [];
-	const time = async <T>(step: (result: T) => string, fn: () => Promise<T>): Promise<T> => {
-		const [result, ms] = await timed(fn);
-		timings.push({ step: step(result), ms });
-		return result;
-	};
+	const note_count = parse_note_count(process.argv[2]);
+	const timings = new Timings();
 
-	const db = await time(() => "start in memory: compile the backend, run initdb", () => open_pglite());
-	await (await time(() => "start in memory again: run initdb", () => open_pglite())).close();
-	await time(() => "create the extensions and pkm schema", () => db.exec(read_pkm_schema_sql()));
-	await time((dump) => `dump the empty pkm database: ${mb(dump.size)} tarball`, () => db.dumpDataDir("gzip"));
+	const db = await timings.time("start in memory: compile the backend, run initdb", () => open_pglite());
+	await (await timings.time("start in memory again: run initdb", () => open_pglite())).close();
+	await timings.time("create the extensions and pkm schema", () => db.exec(read_pkm_schema_sql()));
+	await timings.time((dump) => `dump the empty pkm database: ${mb(dump.size)} tarball`, () => db.dumpDataDir("gzip"));
 
-	timings.push(...await run_workload(db, note_count));
-	const dump = await time((dump) => `dump the database: ${mb(dump.size)} tarball`, () => db.dumpDataDir("gzip"));
+	await run_workload(db, note_count, timings);
+	const dump = await timings.time((dump) => `dump the database: ${mb(dump.size)} tarball`, () => db.dumpDataDir("gzip"));
 	await db.close();
 
-	await (await time(() => "start in memory from that tarball", () => open_pglite(undefined, { loadDataDir: dump }))).close();
+	const restored = await timings.time("start in memory from that tarball", () => open_pglite(undefined, { loadDataDir: dump }));
+	await check_workload(restored, note_count);
+	await restored.close();
 
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pglite-eval-"));
 	await (await open_pglite(dir, { loadDataDir: dump })).close();
-	const reopened = await time(() => `reopen it as a ${mb(dir_bytes(dir))} data directory`, () => open_pglite(dir));
-	await time(() => "then count the notes", () => reopened.query(`SELECT count(*) FROM pkm.notes`));
+	const reopened = await timings.time(`reopen it as a ${mb(dir_bytes(dir))} data directory`, () => open_pglite(dir));
+	await timings.time("then check that it kept every note", () => check_workload(reopened, note_count));
 	await reopened.close();
 	fs.rmSync(dir, { recursive: true });
 
-	console.table(timings.map(({ step, ms }) => ({ step, ms: Number(ms.toPrecision(2)) })));
+	console.table(timings.steps.map(({ step, ms }) => ({ step, ms: round_ms(ms) })));
 }
 
 await main();

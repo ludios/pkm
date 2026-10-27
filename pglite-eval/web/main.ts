@@ -4,6 +4,7 @@
 // ?db=idb://pkm&notes=5000&relaxed, and shows the results, which bench_browser.ts
 // reads from `window.bench`.
 
+import { parse_note_count } from "../src/workload.ts";
 import type { BenchRequest, BenchResponse } from "./worker.ts";
 
 /** What the page puts in `window.bench` */
@@ -17,7 +18,7 @@ export type PageResult = Exclude<BenchResponse, { error: string }> & {
 const params = new URLSearchParams(location.search);
 const request: BenchRequest = {
 	data_dir: params.get("db") ?? "idb://pkm",
-	note_count: Number(params.get("notes") ?? 5000),
+	note_count: parse_note_count(params.get("notes")),
 	relaxed_durability: params.has("relaxed"),
 };
 

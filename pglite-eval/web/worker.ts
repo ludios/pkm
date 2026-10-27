@@ -8,7 +8,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { custom_wasm_url, pkm_extensions } from "../src/extensions.ts";
 import { pkm_schema_sql } from "../src/schema.ts";
-import { check_workload, newest_notes, run_workload, timed, type Timing } from "../src/workload.ts";
+import { check_workload, newest_notes, run_workload, type Timing, Timings } from "../src/workload.ts";
 
 /** What main.ts asks for */
 export type BenchRequest = {
@@ -48,15 +48,9 @@ function read_schema_file(name: string): string {
  * @returns how long each step took
  */
 async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest): Promise<BenchResponse> {
-	const timings: Timing[] = [];
-	const time = async <T>(step: string, fn: () => Promise<T>): Promise<T> => {
-		const [result, ms] = await timed(fn);
-		timings.push({ step, ms });
-		return result;
-	};
-
-	const wasm = await time("fetch and compile the backend", () => WebAssembly.compileStreaming(fetch(custom_wasm_url)));
-	const db = await time("open the database", () => PGlite.create(data_dir, {
+	const timings = new Timings();
+	const wasm = await timings.time("fetch and compile the backend", () => WebAssembly.compileStreaming(fetch(custom_wasm_url)));
+	const db = await timings.time("open the database", () => PGlite.create(data_dir, {
 		extensions: pkm_extensions,
 		pgliteWasmModule: wasm,
 		relaxedDurability: relaxed_durability,
@@ -64,18 +58,18 @@ async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest)
 	const { rows: [schema] } = await db.query<{ exists: boolean }>(`SELECT to_regnamespace('pkm') IS NOT NULL AS exists`);
 	const created = !schema!.exists;
 	if (created) {
-		await time("create the extensions and pkm schema", () => db.exec(pkm_schema_sql(read_schema_file)));
+		await timings.time("create the extensions and pkm schema", () => db.exec(pkm_schema_sql(read_schema_file)));
 	}
 	const ready_at = performance.timeOrigin + performance.now();
 
 	if (created) {
-		timings.push(...await run_workload(db, note_count));
+		await run_workload(db, note_count, timings);
 	} else {
 		await check_workload(db, note_count);
 	}
-	await time("timeline: newest 50 notes", () => newest_notes(db));
-	await time("close", () => db.close());
-	return { timings, created, ready_at };
+	await timings.time("timeline: newest 50 notes", () => newest_notes(db));
+	await timings.time("close", () => db.close());
+	return { timings: timings.steps, created, ready_at };
 }
 
 self.onmessage = async (event: MessageEvent<BenchRequest>) => {
