@@ -61,7 +61,7 @@ check_out https://github.com/ludios/periods.git "$periods_commit" "$ext/periods"
 sed -i 's|^prefix ?= /pglite$|SUBDIRS += periods\n&|' "$ext/Makefile"
 grep -qx 'SUBDIRS += periods' "$ext/Makefile"
 
-(cd "$src" && PGLITE_VERSION=0.5.11+periods bash ./build-with-docker.sh)
+(cd "$src" && PGLITE_VERSION=0.5.12+periods bash ./build-with-docker.sh)
 
 # The new backend must export everything which the npm package's extensions
 # might call, and import nothing which the npm package's JS might not provide

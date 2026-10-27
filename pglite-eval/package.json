@@ -11,8 +11,8 @@
 		"bench:browser": "node src/bench_browser.ts"
 	},
 	"dependencies": {
-		"@electric-sql/pglite": "0.5.11",
-		"@electric-sql/pglite-socket": "0.2.14",
+		"@electric-sql/pglite": "0.5.12",
+		"@electric-sql/pglite-socket": "0.2.15",
 		"ayy": "^4.1.0",
 		"postgres": "^3.4.9"
 	},
