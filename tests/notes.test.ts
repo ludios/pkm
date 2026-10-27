@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { fresh_database, insert_user } from "./test_db.ts";
+import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
 let owner_id: number;
@@ -18,23 +18,9 @@ afterAll(async () => {
 	await sql?.end();
 });
 
-/**
- * @param body   the note's text, interpreted according to `format`
- * @param format 'text', 'markdown', or 'html'
- * @returns the new note's id
- */
-async function insert_note(body: string, format = "text"): Promise<number> {
-	const [row] = await sql`
-		INSERT INTO pkm.notes (owner_id, format, body)
-		VALUES (${owner_id}, ${format}, ${body})
-		RETURNING id
-	`;
-	return row!["id"];
-}
-
 describe("notes", () => {
 	it("can be edited, and notes__as_of shows the earlier version", async () => {
-		const id = await insert_note("first draft");
+		const id = await insert_note(sql, owner_id, "first draft");
 		await sql`UPDATE pkm.notes SET format = 'markdown', body = '# second draft' WHERE id = ${id}`;
 
 		const [current] = await sql`SELECT format, body FROM pkm.notes WHERE id = ${id}`;
@@ -50,7 +36,7 @@ describe("notes", () => {
 	});
 
 	it("counts a revision for each change to format or body, and none for a no-op", async () => {
-		const id = await insert_note("v1");
+		const id = await insert_note(sql, owner_id, "v1");
 		const revision = async () => (await sql`SELECT revision FROM pkm.notes WHERE id = ${id}`)[0]!["revision"];
 		expect(await revision()).toBe(1);
 
@@ -70,7 +56,7 @@ describe("notes", () => {
 			message: "a new note must have revision 1",
 		});
 
-		const id = await insert_note("v1");
+		const id = await insert_note(sql, owner_id, "v1");
 		await expect(sql`UPDATE pkm.notes SET revision = 5, body = 'v2' WHERE id = ${id}`).rejects.toMatchObject({
 			message: "cannot change revision",
 		});
@@ -86,7 +72,7 @@ describe("notes", () => {
 	});
 
 	it("forbids changing id, owner_id, or birth_time", async () => {
-		const id = await insert_note("fixed facts");
+		const id = await insert_note(sql, owner_id, "fixed facts");
 		for (const assignment of [
 			sql`id = DEFAULT`,
 			sql`owner_id = ${other_user_id}`,
@@ -99,7 +85,7 @@ describe("notes", () => {
 	});
 
 	it("rejects an unknown format", async () => {
-		await expect(insert_note("{\\rtf1}", "rtf")).rejects.toMatchObject({
+		await expect(insert_note(sql, owner_id, "{\\rtf1}", "rtf")).rejects.toMatchObject({
 			constraint_name: "notes_format_check",
 		});
 	});

@@ -1,9 +1,8 @@
 // Model-output: Claude Opus 5.5
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { A } from "ayy";
 import type postgres from "postgres";
-import { fresh_database, insert_user } from "./test_db.ts";
+import { fresh_database, insert_note, insert_user, wait_until_blocked } from "./test_db.ts";
 
 let sql: postgres.Sql;
 let owner_id: number;
@@ -16,19 +15,6 @@ beforeAll(async () => {
 afterAll(async () => {
 	await sql?.end();
 });
-
-/**
- * @param body the note's plain text
- * @returns the new note's id; it is at revision 1
- */
-async function insert_note(body: string): Promise<number> {
-	const [row] = await sql`
-		INSERT INTO pkm.notes (owner_id, format, body)
-		VALUES (${owner_id}, 'text', ${body})
-		RETURNING id
-	`;
-	return row!["id"];
-}
 
 /**
  * Record what the application's extractor found, as it would.
@@ -61,7 +47,7 @@ async function cached_dates(note_id: number): Promise<string[] | null> {
 
 describe("date_scans and date_mentions", () => {
 	it("cache the dates of a note's current revision for the agenda", async () => {
-		const note_id = await insert_note("dentist on the 30th, taxes in April");
+		const note_id = await insert_note(sql, owner_id, "dentist on the 30th, taxes in April");
 		expect(await cached_dates(note_id)).toBeNull();
 		await record_scan(sql, note_id, 1, ["2026-10-30", "2027-04-15"]);
 
@@ -76,7 +62,7 @@ describe("date_scans and date_mentions", () => {
 	});
 
 	it("are forgotten when the note changes, but not by a no-op update", async () => {
-		const note_id = await insert_note("call mom 2026-11-01");
+		const note_id = await insert_note(sql, owner_id, "call mom 2026-11-01");
 		await record_scan(sql, note_id, 1, ["2026-11-01"]);
 
 		await sql`UPDATE pkm.notes SET body = body WHERE id = ${note_id}`;
@@ -96,7 +82,7 @@ describe("date_scans and date_mentions", () => {
 	});
 
 	it("reject a scan of a revision which was replaced while scanning", async () => {
-		const note_id = await insert_note("v1 mentions 2026-12-01");
+		const note_id = await insert_note(sql, owner_id, "v1 mentions 2026-12-01");
 		await sql`UPDATE pkm.notes SET body = 'v2 mentions nothing' WHERE id = ${note_id}`;
 		await expect(record_scan(sql, note_id, 1, ["2026-12-01"])).rejects.toMatchObject({
 			constraint_name: "date_scans_note_id_note_revision_fkey",
@@ -104,27 +90,20 @@ describe("date_scans and date_mentions", () => {
 	});
 
 	it("are forgotten when the note changes just after the scan was written", async () => {
-		const note_id = await insert_note("v1 mentions 2026-12-02");
+		const note_id = await insert_note(sql, owner_id, "v1 mentions 2026-12-02");
 		let edit: Promise<unknown> | undefined;
 		await sql.begin(async (tx) => {
 			await record_scan(tx, note_id, 1, ["2026-12-02"]);
 			edit = sql`UPDATE pkm.notes SET body = 'v2 mentions nothing' WHERE id = ${note_id}`.execute();
 			// The edit must wait for the lock which the foreign key check took
-			for (let attempt = 0; ; attempt++) {
-				A.lt(attempt, 200, "the edit never waited on a lock");
-				const [blocked] = await sql`SELECT count(*)::int FROM pg_stat_activity WHERE wait_event_type = 'Lock'`;
-				if (blocked!["count"] > 0) {
-					break;
-				}
-				await new Promise((resolve) => setTimeout(resolve, 10));
-			}
+			await wait_until_blocked(sql);
 		});
 		await edit;
 		expect(await cached_dates(note_id)).toBeNull();
 	});
 
 	it("are deleted along with the note", async () => {
-		const note_id = await insert_note("soon deleted 2026-12-03");
+		const note_id = await insert_note(sql, owner_id, "soon deleted 2026-12-03");
 		await record_scan(sql, note_id, 1, ["2026-12-03"]);
 		await sql`DELETE FROM pkm.notes WHERE id = ${note_id}`;
 		const [row] = await sql`SELECT count(*)::int FROM pkm.date_mentions WHERE note_id = ${note_id}`;
@@ -132,7 +111,7 @@ describe("date_scans and date_mentions", () => {
 	});
 
 	it("forbid update and truncate", async () => {
-		const note_id = await insert_note("on 2026-12-04");
+		const note_id = await insert_note(sql, owner_id, "on 2026-12-04");
 		await record_scan(sql, note_id, 1, ["2026-12-04"]);
 		await expect(sql`UPDATE pkm.date_scans SET scan_time = now() WHERE note_id = ${note_id}`).rejects.toMatchObject({
 			message: "cannot change row",

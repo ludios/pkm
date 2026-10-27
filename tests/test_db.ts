@@ -45,6 +45,22 @@ export async function insert_user(sql: postgres.Sql, username: string): Promise<
 }
 
 /**
+ * @param sql      pool from `fresh_database`
+ * @param owner_id a pkm.users id
+ * @param body     the note's content, interpreted according to `format`
+ * @param format   'text', 'markdown', or 'html'
+ * @returns the new note's id; the note is at revision 1
+ */
+export async function insert_note(sql: postgres.Sql, owner_id: number, body: string, format = "text"): Promise<number> {
+	const [row] = await sql`
+		INSERT INTO pkm.notes (owner_id, format, body)
+		VALUES (${owner_id}, ${format}, ${body})
+		RETURNING id
+	`;
+	return row!["id"];
+}
+
+/**
  * Wait until some query in the database is waiting on a lock.
  *
  * @param sql pool from `fresh_database`, which must have a connection free

@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { fresh_database, insert_user, wait_until_blocked } from "./test_db.ts";
+import { fresh_database, insert_note, insert_user, wait_until_blocked } from "./test_db.ts";
 
 let sql: postgres.Sql;
 let viewer_id: number;
@@ -15,19 +15,6 @@ beforeAll(async () => {
 afterAll(async () => {
 	await sql?.end();
 });
-
-/**
- * @param body the note's plain text
- * @returns the new note's id; the note belongs to the viewer
- */
-async function insert_note(body: string): Promise<number> {
-	const [row] = await sql`
-		INSERT INTO pkm.notes (owner_id, format, body)
-		VALUES (${viewer_id}, 'text', ${body})
-		RETURNING id
-	`;
-	return row!["id"];
-}
 
 /**
  * Read a note and record that it was shown, as the application would.
@@ -66,8 +53,8 @@ async function viewings_of(note_ids: number[]): Promise<postgres.RowList<postgre
 
 describe("viewings", () => {
 	it("record a page load as rows sharing a view_time, each naming the revision shown", async () => {
-		const quote = await insert_note("the transcluded note, before editing");
-		const host  = await insert_note(`see https://pkm.example/n/${quote}`);
+		const quote = await insert_note(sql, viewer_id, "the transcluded note, before editing");
+		const host  = await insert_note(sql, viewer_id, `see https://pkm.example/n/${quote}`);
 		await sql.begin(async (tx) => {
 			await show_note(tx, host, 1);
 			await show_note(tx, quote, 4);
@@ -83,7 +70,7 @@ describe("viewings", () => {
 	});
 
 	it("name the revision shown while an edit which began earlier is uncommitted", async () => {
-		const note_id = await insert_note("committed body");
+		const note_id = await insert_note(sql, viewer_id, "committed body");
 		const writer = await sql.reserve();
 		try {
 			await writer`BEGIN`;
@@ -100,7 +87,7 @@ describe("viewings", () => {
 	});
 
 	it("keep one row for a note shown the same way twice on a page", async () => {
-		const note_id = await insert_note("transcluded into two notes");
+		const note_id = await insert_note(sql, viewer_id, "transcluded into two notes");
 		await sql`
 			INSERT INTO pkm.viewings (viewer_id, note_id, note_revision, via)
 			VALUES (${viewer_id}, ${note_id}, 1, 4), (${viewer_id}, ${note_id}, 1, 4)
@@ -110,7 +97,7 @@ describe("viewings", () => {
 	});
 
 	it("are deleted along with the note", async () => {
-		const note_id = await insert_note("soon deleted");
+		const note_id = await insert_note(sql, viewer_id, "soon deleted");
 		await show_note(sql, note_id, 2);
 		await sql`DELETE FROM pkm.notes WHERE id = ${note_id}`;
 		const [row] = await sql`SELECT count(*)::int FROM pkm.viewings WHERE note_id = ${note_id}`;
@@ -118,14 +105,14 @@ describe("viewings", () => {
 	});
 
 	it("reject an unknown via", async () => {
-		const note_id = await insert_note("shown somewhere odd");
+		const note_id = await insert_note(sql, viewer_id, "shown somewhere odd");
 		await expect(show_note(sql, note_id, 5)).rejects.toMatchObject({
 			constraint_name: "viewings_via_check",
 		});
 	});
 
 	it("forbid update and truncate", async () => {
-		const note_id = await insert_note("seen once");
+		const note_id = await insert_note(sql, viewer_id, "seen once");
 		await show_note(sql, note_id, 1);
 		await expect(sql`UPDATE pkm.viewings SET via = 2 WHERE note_id = ${note_id}`).rejects.toMatchObject({
 			message: "cannot change row",
