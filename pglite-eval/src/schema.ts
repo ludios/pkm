@@ -28,7 +28,7 @@ const server_only_lines = ["\\ir sessions.sql", "CREATE EXTENSION IF NOT EXISTS 
  * @param omit says whether to leave a line out, before it is interpreted
  * @returns the script with each `\ir` replaced by the included script
  */
-export function expand_psql(read: ReadSchemaFile, name: string, omit: (line: string) => boolean = () => false): string {
+function expand_psql(read: ReadSchemaFile, name: string, omit: (line: string) => boolean): string {
 	const dir = name.slice(0, name.lastIndexOf("/") + 1);
 	const lines = read(name).split("\n").map((line) => {
 		if (omit(line)) {
@@ -52,11 +52,11 @@ export function expand_psql(read: ReadSchemaFile, name: string, omit: (line: str
 /**
  * @param read reads a file from schema/
  * @param side whether to leave out what only the server needs
- * @returns SQL which creates the extensions and then the pkm schema, as
- *          tests/test_db.ts does with psql, and leaves the session's
- *          search_path at its default. Unlike psql, `exec` runs it all in one
- *          transaction, so it can't include statements such as CREATE INDEX
- *          CONCURRENTLY.
+ * @returns SQL which creates the extensions and then the pkm schema, and
+ *          leaves the session's search_path at its default. For the server,
+ *          that's the database which tests/test_db.ts makes with psql. Unlike
+ *          psql, `exec` runs it all in one transaction, so it can't include
+ *          statements such as CREATE INDEX CONCURRENTLY.
  */
 export function pkm_schema_sql(read: ReadSchemaFile, side: Side): string {
 	const omitted = new Set<string>();
