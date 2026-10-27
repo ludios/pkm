@@ -25,15 +25,17 @@ work=${PGLITE_BUILD_DIR:-/tmp/pglite-eval-build}
 src=$work/postgres-pglite
 stock_wasm=$here/node_modules/@electric-sql/pglite/dist/pglite.wasm
 
-# Print the names of the symbols which a .wasm file exports, one per line
-wasm_exports() {
+# Print what a .wasm file imports or exports, one per line, sorted
+#   $1: imports or exports
+#   $2: the .wasm file
+wasm_symbols() {
 	node -e '
 		const fs = require("node:fs");
-		const mod = new WebAssembly.Module(fs.readFileSync(process.argv[1]));
-		for (const e of WebAssembly.Module.exports(mod)) {
-			console.log(e.name);
+		const mod = new WebAssembly.Module(fs.readFileSync(process.argv[2]));
+		for (const { module, name } of WebAssembly.Module[process.argv[1]](mod)) {
+			console.log(module === undefined ? name : `${module} ${name}`);
 		}
-	' "$1" | sort -u
+	' "$1" "$2" | sort -u
 }
 
 # Check out one commit of a repository into a new directory, without its history
@@ -44,7 +46,10 @@ check_out() {
 	git -C "$dir" checkout --quiet FETCH_HEAD
 }
 
-[[ -f $stock_wasm ]] || { echo "missing $stock_wasm; run pnpm install first" >&2; exit 1; }
+if [[ ! -f $stock_wasm ]]; then
+	echo "missing $stock_wasm; run pnpm install first" >&2
+	exit 1
+fi
 
 rm -rf "$src"
 mkdir -p "$work"
@@ -58,8 +63,22 @@ grep -qx 'SUBDIRS += periods' "$ext/Makefile"
 
 (cd "$src" && PGLITE_VERSION=0.5.11+periods bash ./build-with-docker.sh)
 
-missing=$(comm -23 <(wasm_exports "$stock_wasm") <(wasm_exports "$src/dist/bin/pglite.wasm"))
-[[ -z $missing ]] || { echo "the new pglite.wasm lacks stock exports: $missing" >&2; exit 1; }
+# The new backend must export everything which the npm package's extensions
+# might call, and import nothing which the npm package's JS might not provide
+for kind in imports exports; do
+	wasm_symbols $kind "$stock_wasm" > "$work/stock.$kind"
+	wasm_symbols $kind "$src/dist/bin/pglite.wasm" > "$work/new.$kind"
+done
+lacking=$(comm -23 "$work/stock.exports" "$work/new.exports")
+if [[ -n $lacking ]]; then
+	echo "the new pglite.wasm lacks these exports of the stock one: $lacking" >&2
+	exit 1
+fi
+extra=$(comm -13 "$work/stock.imports" "$work/new.imports")
+if [[ -n $extra ]]; then
+	echo "the new pglite.wasm has these imports which the stock one lacks: $extra" >&2
+	exit 1
+fi
 
 mkdir -p "$here/vendor"
 cp "$src/dist/bin/pglite.wasm" "$src/dist/extensions/other/periods.tar.gz" "$here/vendor/"
