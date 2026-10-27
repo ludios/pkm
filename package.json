@@ -1,0 +1,20 @@
+{
+	"name": "pkm",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"lint": "oxlint",
+		"check": "tsc",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.5",
+		"ayy": "^4.1.0",
+		"fast-check": "^4.10.2",
+		"oxlint": "^1.89.0",
+		"postgres": "^3.4.9",
+		"typescript": "^6.0.3",
+		"vitest": "^4.1.12"
+	}
+}
