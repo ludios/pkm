@@ -21,15 +21,20 @@ const request: BenchRequest = {
 	relaxed_durability: params.has("relaxed"),
 };
 
+/** @param result what to show, and leave for bench_browser.ts */
+function report(result: PageResult): void {
+	Object.assign(window, { bench: result });
+	document.querySelector("pre")!.textContent = JSON.stringify(result, null, "\t");
+}
+
 const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+worker.onerror = (event) => report({ error: `the worker failed: ${event.message}` });
 worker.onmessage = async (event: MessageEvent<BenchResponse>) => {
 	const response = event.data;
-	const result: PageResult = "error" in response ? response : {
+	report("error" in response ? response : {
 		...response,
 		ready_ms: response.ready_at - performance.timeOrigin,
 		storage_bytes: (await navigator.storage.estimate()).usage,
-	};
-	Object.assign(window, { bench: result });
-	document.querySelector("pre")!.textContent = JSON.stringify(result, null, "\t");
+	});
 };
 worker.postMessage(request);

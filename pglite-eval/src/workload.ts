@@ -80,6 +80,27 @@ export async function newest_notes(db: PGliteInterface): Promise<unknown[]> {
 }
 
 /**
+ * Check that a database kept everything which `run_workload` wrote.
+ *
+ * @param db         a database where `run_workload` has run
+ * @param note_count the note count which `run_workload` was given
+ * @throws if any note or earlier version of an edited note is missing
+ */
+export async function check_workload(db: PGliteInterface, note_count: number): Promise<void> {
+	const { rows: [kept] } = await db.query<{ notes: number; versions: number }>(`
+		SELECT
+			(SELECT count(*)::int FROM pkm.notes WHERE owner_id = users.id) AS notes,
+			(SELECT count(*)::int FROM pkm.notes_history WHERE owner_id = users.id) AS versions
+		FROM pkm.users
+		WHERE username = 'bench'
+	`);
+	const versions = Math.floor(note_count / 10);
+	if (kept?.notes !== note_count || kept.versions !== versions) {
+		throw new Error(`the database kept ${kept?.notes ?? 0} of ${note_count} notes and ${kept?.versions ?? 0} of ${versions} earlier versions`);
+	}
+}
+
+/**
  * Write `note_count` notes for a new user, edit a tenth of them one at a
  * time, and read them back.
  *

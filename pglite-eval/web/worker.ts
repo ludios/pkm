@@ -2,12 +2,13 @@
 
 // The browser benchmark, run in a worker because PGlite's OPFS storage needs
 // one. Opens the database, creating the schema and running the workload if
-// it is new, and reads the timeline.
+// it is new, or else checking that it kept the workload, and reads the
+// timeline.
 
 import { PGlite } from "@electric-sql/pglite";
 import { custom_wasm_url, pkm_extensions } from "../src/extensions.ts";
 import { pkm_schema_sql } from "../src/schema.ts";
-import { newest_notes, run_workload, timed, type Timing } from "../src/workload.ts";
+import { check_workload, newest_notes, run_workload, timed, type Timing } from "../src/workload.ts";
 
 /** What main.ts asks for */
 export type BenchRequest = {
@@ -69,6 +70,8 @@ async function bench({ data_dir, note_count, relaxed_durability }: BenchRequest)
 
 	if (created) {
 		timings.push(...await run_workload(db, note_count));
+	} else {
+		await check_workload(db, note_count);
 	}
 	await time("timeline: newest 50 notes", () => newest_notes(db));
 	await time("close", () => db.close());

@@ -131,7 +131,7 @@ function which(command: string): string {
  * @param profile the browser's profile directory, which keeps its HTTP cache
  *                and storage between visits
  * @param url     the benchmark page, with its query string
- * @returns what the page reported
+ * @returns what the page reported, or why it didn't
  */
 async function load(browser: SupportedBrowser, profile: string, url: string): Promise<PageResult> {
 	const instance = await puppeteer.launch({
@@ -145,6 +145,8 @@ async function load(browser: SupportedBrowser, profile: string, url: string): Pr
 		await page.goto(url);
 		const handle = await page.waitForFunction(() => (window as { bench?: PageResult }).bench, { timeout: 300_000 });
 		return await handle.jsonValue() as PageResult;
+	} catch (error) {
+		return { error: `the page didn't report: ${error}` };
 	} finally {
 		await instance.close();
 	}
@@ -201,7 +203,10 @@ async function main(): Promise<void> {
 			const url = `${origin}/?db=${encodeURIComponent(data_dir)}&notes=${note_count}${relaxed_durability ? "&relaxed" : ""}`;
 			try {
 				for (const kind of ["first", "return"] as const) {
-					const result = await load(browser, profile, url);
+					let result = await load(browser, profile, url);
+					if (!("error" in result) && result.created !== (kind === "first")) {
+						result = { error: result.created ? "the database was gone, so the page made another" : "a database was already there" };
+					}
 					visits.push({ browser, storage, kind, result, sent: site.take_sent() });
 					if ("error" in result) {
 						console.error(`${browser} ${storage} ${kind} visit failed: ${result.error}`);
