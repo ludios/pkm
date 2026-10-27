@@ -3,12 +3,20 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
+/**
+ * @param relative a path relative to this file
+ * @returns the absolute path, so that it doesn't depend on the working directory
+ */
+function here(relative: string): string {
+	return fileURLToPath(new URL(relative, import.meta.url));
+}
+
 export default defineConfig({
-	root: "web",
+	root: here("web"),
 	resolve: {
-		alias: { "node:util": fileURLToPath(new URL("web/node_util.ts", import.meta.url)) },
+		alias: { "node:util": here("web/node_util.ts") },
 	},
-	build: { outDir: "../dist", emptyOutDir: true, target: "esnext" },
+	build: { outDir: here("dist"), emptyOutDir: true, target: "esnext" },
 	worker: { format: "es" },
 	// PGlite finds its .wasm and .data files relative to its own modules
 	optimizeDeps: { exclude: ["@electric-sql/pglite"] },
