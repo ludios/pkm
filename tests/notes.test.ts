@@ -49,6 +49,33 @@ describe("notes", () => {
 		expect(old).toEqual([{ format: "text", body: "first draft" }]);
 	});
 
+	it("counts a revision for each change to format or body, and none for a no-op", async () => {
+		const id = await insert_note("v1");
+		const revision = async () => (await sql`SELECT revision FROM pkm.notes WHERE id = ${id}`)[0]!["revision"];
+		expect(await revision()).toBe(1);
+
+		await sql`UPDATE pkm.notes SET body = 'v2' WHERE id = ${id}`;
+		expect(await revision()).toBe(2);
+		await sql`UPDATE pkm.notes SET format = 'markdown' WHERE id = ${id}`;
+		expect(await revision()).toBe(3);
+		await sql`UPDATE pkm.notes SET format = 'markdown', body = 'v2' WHERE id = ${id}`;
+		expect(await revision()).toBe(3);
+	});
+
+	it("forbids choosing a revision", async () => {
+		await expect(sql`
+			INSERT INTO pkm.notes (owner_id, revision, format, body)
+			VALUES (${owner_id}, 2, 'text', 'claims an earlier revision')
+		`).rejects.toMatchObject({
+			message: "a new note must have revision 1",
+		});
+
+		const id = await insert_note("v1");
+		await expect(sql`UPDATE pkm.notes SET revision = 5, body = 'v2' WHERE id = ${id}`).rejects.toMatchObject({
+			message: "cannot change revision",
+		});
+	});
+
 	it("keeps an imported note's birth_time", async () => {
 		const [row] = await sql`
 			INSERT INTO pkm.notes (owner_id, birth_time, format, body)

@@ -18,10 +18,16 @@ CREATE TABLE notes (
 	-- When the note was written; a note imported from elsewhere keeps the time it was written there
 	birth_time  timestamptz  NOT NULL DEFAULT now(),
 
+	-- 1 for the note as inserted, then one more for each change to format or body;
+	-- set only by the notes_bump_revision trigger
+	revision    int          NOT NULL DEFAULT 1 CHECK (revision >= 1 AND revision < 1000000000),
 	-- How to render body. 'html' is a fragment stored as entered, so it must be sanitized when rendered.
 	format      text         NOT NULL CHECK (format IN ('text', 'markdown', 'html')),
 	-- Limit of 16 MiB can be raised if needed
-	body        text         NOT NULL CHECK (octet_length(body) <= 16777216)
+	body        text         NOT NULL CHECK (octet_length(body) <= 16777216),
+
+	-- For foreign keys which name a revision
+	UNIQUE (id, revision)
 );
 SELECT periods.add_system_time_period('notes', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('notes');
@@ -41,6 +47,29 @@ CREATE TRIGGER notes_check_update
 		OLD.birth_time != NEW.birth_time
 	)
 	EXECUTE FUNCTION raise_exception('cannot change id, owner_id, or birth_time');
+
+CREATE TRIGGER notes_check_insert
+	BEFORE INSERT ON notes
+	FOR EACH ROW
+	WHEN (NEW.revision != 1)
+	EXECUTE FUNCTION raise_exception('a new note must have revision 1');
+
+CREATE FUNCTION bump_note_revision() RETURNS trigger AS $$
+BEGIN
+	IF NEW.revision != OLD.revision THEN
+		RAISE EXCEPTION 'cannot change revision';
+	END IF;
+	IF NEW.format != OLD.format OR NEW.body != OLD.body THEN
+		NEW.revision := OLD.revision + 1;
+	END IF;
+	RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER notes_bump_revision
+	BEFORE UPDATE ON notes
+	FOR EACH ROW
+	EXECUTE FUNCTION bump_note_revision();
 
 CREATE TRIGGER notes_forbid_truncate
 	BEFORE TRUNCATE ON notes
