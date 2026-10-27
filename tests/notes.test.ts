@@ -57,9 +57,11 @@ describe("notes", () => {
 		});
 
 		const id = await insert_note(sql, owner_id, "v1");
-		await expect(sql`UPDATE pkm.notes SET revision = 5, body = 'v2' WHERE id = ${id}`).rejects.toMatchObject({
-			message: "cannot change revision",
-		});
+		for (const revision of [5, null]) {
+			await expect(sql`UPDATE pkm.notes SET revision = ${revision}, body = 'v2' WHERE id = ${id}`).rejects.toMatchObject({
+				message: "cannot change revision",
+			});
+		}
 	});
 
 	it("keeps an imported note's birth_time", async () => {

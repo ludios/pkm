@@ -19,7 +19,7 @@ CREATE TABLE notes (
 	birth_time  timestamptz  NOT NULL DEFAULT now(),
 
 	-- 1 for the note as inserted, then one more for each change to format or body;
-	-- set only by the notes_bump_revision trigger
+	-- the notes_check_insert and notes_bump_revision triggers keep the application from choosing it
 	revision    int          NOT NULL DEFAULT 1 CHECK (revision >= 1 AND revision < 1000000000),
 	-- How to render body. 'html' is a fragment stored as entered, so it must be sanitized when rendered.
 	format      text         NOT NULL CHECK (format IN ('text', 'markdown', 'html')),
@@ -55,7 +55,7 @@ CREATE TRIGGER notes_check_insert
 
 CREATE OR REPLACE FUNCTION bump_note_revision() RETURNS trigger AS $$
 BEGIN
-	IF NEW.revision != OLD.revision THEN
+	IF NEW.revision IS DISTINCT FROM OLD.revision THEN
 		RAISE EXCEPTION 'cannot change revision';
 	END IF;
 	IF NEW.format != OLD.format OR NEW.body != OLD.body THEN
