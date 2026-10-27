@@ -36,18 +36,23 @@ wasm_exports() {
 	' "$1" | sort -u
 }
 
+# Check out one commit of a repository into a new directory, without its history
+check_out() {
+	local url=$1 commit=$2 dir=$3
+	git init --quiet "$dir"
+	git -C "$dir" fetch --quiet --depth 1 "$url" "$commit"
+	git -C "$dir" checkout --quiet FETCH_HEAD
+}
+
 [[ -f $stock_wasm ]] || { echo "missing $stock_wasm; run pnpm install first" >&2; exit 1; }
 
 rm -rf "$src"
 mkdir -p "$work"
-git clone --quiet --filter=blob:none --no-checkout https://github.com/electric-sql/postgres-pglite.git "$src"
-git -C "$src" fetch --quiet --depth 1 origin "$postgres_pglite_commit"
-git -C "$src" checkout --quiet "$postgres_pglite_commit"
+check_out https://github.com/electric-sql/postgres-pglite.git "$postgres_pglite_commit" "$src"
 git -C "$src" submodule update --quiet --init --depth 1 --jobs 8
 
 ext=$src/pglite/other_extensions
-git clone --quiet --filter=blob:none --no-checkout https://github.com/ludios/periods.git "$ext/periods"
-git -C "$ext/periods" checkout --quiet "$periods_commit"
+check_out https://github.com/ludios/periods.git "$periods_commit" "$ext/periods"
 sed -i 's|^prefix ?= /pglite$|SUBDIRS += periods\n&|' "$ext/Makefile"
 grep -qx 'SUBDIRS += periods' "$ext/Makefile"
 
