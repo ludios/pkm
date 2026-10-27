@@ -36,8 +36,9 @@ SELECT periods.add_system_versioning('notes');
 -- For finding an earlier revision, e.g. the one shown at a viewing
 CREATE INDEX notes_history_id_revision_index ON notes_history (id, revision);
 
--- For each owner's timeline of notes
-CREATE INDEX notes_owner_id_birth_time_index ON notes (owner_id, birth_time);
+-- For each owner's timeline of notes; id orders the notes inserted in one
+-- transaction, which share birth_time, so the timeline can be paged by (birth_time, id)
+CREATE INDEX notes_owner_id_birth_time_id_index ON notes (owner_id, birth_time, id);
 
 CREATE TRIGGER notes_check_update
 	BEFORE UPDATE ON notes
