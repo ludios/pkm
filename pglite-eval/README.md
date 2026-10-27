@@ -98,4 +98,30 @@ newest 50 notes 0.6 ms, and starting from a 7.1 MB dump of the database
   every run and in Chrome on one of three, and the database reopened with
   the pkm schema but without some of its tables.
 
+### On Windows
+
+The same day, by hand, on a Windows PC whose CPU ran the schema and the
+queries about 3 times slower than the Linux machine. `opfs.html?files=100`,
+in milliseconds per file:
+
+| | Firefox 159, Windows | Chrome 156, Windows | Firefox 158, Linux | Chrome 156, Linux |
+|---|--:|--:|--:|--:|
+| create a file (all at once) | 3 | 0.62 | 15 | 0.05 |
+| open a sync access handle (all at once) | 7.5 | 2.2 | 28 | 0.06 |
+| write 8 KB and flush | 0.97 | 1.1 | 4.7 | 3.5 |
+| close | 5.4 | 0.47 | 28 | 0.17 |
+| open a sync access handle (one at a time) | 3.7 | 2.8 | 14 | 0.22 |
+| close, with no writes since opening | 3 | 0.47 | 14 | 0.14 |
+| delete (one at a time) | 6.9 | 0.82 | 29 | 0.1 |
+
+A transaction to Firefox's OPFS metadata cost about 3 ms there: SQLite
+flushes no directory on Windows, so it's two flushes, at about 1 ms each.
+Chrome took 2 to 3 ms to open each sync access handle, so even it would
+take seconds to open PGlite's files there.
+
+PGlite in Firefox took 15.6 s for a first visit with OPFS, and closing the
+database 5.7 s. With IndexedDB, it took 3.1 s for a first visit and 1.4 s
+for a return visit; an edit took 140 ms and reading the newest 50 notes
+18 ms.
+
 [bug 2072928]: https://bugzilla.mozilla.org/show_bug.cgi?id=2072928
