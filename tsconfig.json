@@ -24,5 +24,7 @@
 		"noImplicitOverride": true,
 		"noPropertyAccessFromIndexSignature": true,
 		"noFallthroughCasesInSwitch": true,
-	}
+	},
+	// pglite-eval is its own package, with its own dependencies and tsconfig
+	"exclude": ["node_modules", "pglite-eval"],
 }

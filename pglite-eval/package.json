@@ -1,0 +1,25 @@
+{
+	"name": "pglite-eval",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build:wasm": "./build-pglite.sh",
+		"check": "tsc",
+		"test:pkm": "../node_modules/.bin/vitest run --root .. --config pglite-eval/vitest.config.ts",
+		"bench:node": "node src/bench_node.ts",
+		"bench:browser": "node src/bench_browser.ts"
+	},
+	"dependencies": {
+		"@electric-sql/pglite": "0.5.11",
+		"@electric-sql/pglite-socket": "0.2.14",
+		"ayy": "^4.1.0",
+		"postgres": "^3.4.9"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.5",
+		"puppeteer-core": "^25.16.0",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.5"
+	}
+}
