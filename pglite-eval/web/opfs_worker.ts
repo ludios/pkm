@@ -74,7 +74,7 @@ async function all_settled<T>(promises: Promise<T>[]): Promise<T[]> {
 async function run_steps(dir: FileSystemDirectoryHandle, file_count: number, handles: OpenHandles, timings: Timings): Promise<void> {
 	const names = Array.from({ length: file_count }, (_, i) => `f${i}`);
 	const files = await timings.time("create a file (all at once)", () => all_settled(names.map((name) => dir.getFileHandle(name, { create: true }))));
-	let opened = await timings.time("open a sync access handle (all at once)", () => all_settled(files.map((file) => handles.open(file))));
+	let opened = await timings.time("open each for the first time (all at once)", () => all_settled(files.map((file) => handles.open(file))));
 	const data = new Uint8Array(8192);
 	await timings.time("write 8 KB and flush", async () => {
 		for (const handle of opened) {
@@ -82,16 +82,16 @@ async function run_steps(dir: FileSystemDirectoryHandle, file_count: number, han
 			handle.flush();
 		}
 	});
-	await timings.time("close", async () => handles.close(opened));
+	await timings.time("close, after writing", async () => handles.close(opened));
 
-	opened = await timings.time("open a sync access handle (one at a time)", async () => {
+	opened = await timings.time("open each again (one at a time)", async () => {
 		const one_at_a_time: SyncAccessHandle[] = [];
 		for (const file of files) {
 			one_at_a_time.push(await handles.open(file));
 		}
 		return one_at_a_time;
 	});
-	await timings.time("close, with no writes since opening", async () => handles.close(opened));
+	await timings.time("close, without writing", async () => handles.close(opened));
 	await timings.time("delete (one at a time)", async () => {
 		for (const name of names) {
 			await dir.removeEntry(name);
