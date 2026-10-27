@@ -1,3 +1,7 @@
+# Model-output: Claude Opus 5.5
+
+# Lets pnpm install these within a day of their release. Once they are older
+# than its minimumReleaseAge (after 2026-10-27 14:00 UTC), delete this file.
 minimumReleaseAgeExclude:
   - '@electric-sql/pglite-age@0.0.13'
   - '@electric-sql/pglite-pg_hashids@0.0.13'
