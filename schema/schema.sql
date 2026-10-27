@@ -16,3 +16,4 @@ $$ LANGUAGE plpgsql;
 
 \ir users.sql
 \ir sessions.sql
+\ir notes.sql
