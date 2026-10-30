@@ -135,13 +135,15 @@
 	function update_picker(): void {
 		const caret = textarea?.selectionStart;
 		const query = url_of === undefined || caret === undefined ? null : picker_query(text, caret);
-		if (query === null || query.query.trim().length < 2) {
-			close_picker();
-			picking = query;
+		if (query?.query === picking?.query && query?.start === picking?.start) {
 			return;
 		}
+		// The choices were for what was typed before
+		close_picker();
 		picking = query;
-		clearTimeout(picker_timer);
+		if (query === null || query.query.trim().length < 2) {
+			return;
+		}
 		picker_timer = setTimeout(async () => {
 			const asked = ++picker_asked;
 			try {
@@ -159,10 +161,13 @@
 
 	async function pick(note: Note): Promise<void> {
 		const el = textarea;
-		if (picking === null || url_of === undefined || el === undefined) {
+		// The caret may have moved since the choices were shown
+		const now = el === undefined ? null : picker_query(text, el.selectionStart);
+		if (picking === null || url_of === undefined || el === undefined || now?.start !== picking.start) {
+			close_picker();
 			return;
 		}
-		const result = insert_picked(text, el.selectionStart, picking, url_of(note.id));
+		const result = insert_picked(text, el.selectionStart, now, url_of(note.id));
 		text = result.text;
 		changed();
 		close_picker();
