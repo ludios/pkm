@@ -17,6 +17,7 @@ import {
 	EmptyNoteError, NoteNotFoundError, RevisionConflictError, ThreadCycleError,
 	create_note, delete_note, edit_note, get_note, get_thread, list_notes, move_note, quoted_by,
 } from "#lib/server/notes.ts";
+import { fetch_gist, gist_id, import_gist } from "#lib/server/gist.ts";
 import { import_archive, read_archive } from "#lib/server/twitter.ts";
 import { create_user, find_user, list_users } from "#lib/server/users.ts";
 
@@ -37,6 +38,8 @@ Notes:
 Admin:
   user-add USERNAME             make a user; password from stdin
   import-twitter ARCHIVE        import a Twitter archive's .zip or directory
+  import-gist GIST              import a gist and its comments as a thread, or
+                                add the comments since; uses $GITHUB_TOKEN if set
 
 Options:
   --json         print JSON, one note per line
@@ -231,6 +234,16 @@ async function run(command: string, args: string[], options: Options): Promise<v
 				process.stdout.write(JSON.stringify(report) + "\n");
 				break;
 			}
+			case "import-gist": {
+				const id = gist_id(args[0] ?? "");
+				if (id === null) {
+					throw new UsageError("GIST should be a gist's URL or id");
+				}
+				const owner = await owner_of(sql, options);
+				const report = await import_gist(sql, owner, await fetch_gist(id, process.env["GITHUB_TOKEN"]));
+				process.stdout.write(JSON.stringify(report) + "\n");
+				break;
+			}
 			default:
 				throw new UsageError(`no command ${JSON.stringify(command)}`);
 		}
@@ -285,6 +298,13 @@ function options_first(argv: string[]): string[] {
 }
 
 async function main(): Promise<void> {
+	// Stop quietly when the reader goes away, as `pkm recent | head` does
+	process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+		if (error.code !== "EPIPE") {
+			throw error;
+		}
+		process.exit(0);
+	});
 	// Logs go to stderr, so that stdout is only what was asked for
 	await configure({
 		sinks:   { stderr: getStreamSink(Writable.toWeb(process.stderr)) },
