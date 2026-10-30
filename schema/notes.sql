@@ -2,7 +2,12 @@
 
 -- A note a user wrote, edited in place; notes_history keeps every earlier
 -- version, so notes__as_of(t) shows a note as it was at time t. A note may
--- be deleted; its versions remain in notes_history.
+-- be deleted; its versions remain in notes_history. A note with replies
+-- can't be deleted until they're moved, e.g. to its parent.
+--
+-- A thread is a note and its replies, their replies, and so on. Deliberately
+-- no thread id: it would have to be rewritten for every reply whenever a
+-- note moves, and a thread is found by following parent_id.
 --
 -- A note transcludes another by containing that note's URL in its body, as
 -- a tweet quotes another by containing its URL. Deliberately no table of
@@ -17,6 +22,10 @@ CREATE TABLE notes (
 	owner_id    bigint       NOT NULL REFERENCES users (id),
 	-- When the note was written; a note imported from elsewhere keeps the time it was written there
 	birth_time  timestamptz  NOT NULL DEFAULT now(),
+	-- The note this one replies to or continues, in the same thread; NULL for one which
+	-- starts a thread or stands alone. A note may be moved to another thread, or out of
+	-- one, taking its replies along; notes_check_parent keeps it out of its own replies.
+	parent_id   int          REFERENCES notes (id),
 
 	-- 1 for the note as inserted, then one more for each change to format or body;
 	-- the notes_check_insert and notes_bump_revision triggers keep the application from choosing it
@@ -37,6 +46,9 @@ CREATE INDEX notes_history_id_revision_index ON notes_history (id, revision);
 -- transaction, which share birth_time, so the timeline can be paged by (birth_time, id)
 CREATE INDEX notes_owner_id_birth_time_id_index ON notes (owner_id, birth_time, id);
 
+-- For a note's replies, and for deleting a note
+CREATE INDEX notes_parent_id_index ON notes (parent_id);
+
 CREATE TRIGGER notes_check_update
 	BEFORE UPDATE ON notes
 	FOR EACH ROW
@@ -52,6 +64,38 @@ CREATE TRIGGER notes_check_insert
 	FOR EACH ROW
 	WHEN (NEW.revision != 1)
 	EXECUTE FUNCTION raise_exception('a new note must have revision 1');
+
+-- A note may not reply to another owner's note, nor be moved into its own
+-- replies, which would make a thread with no first note
+CREATE OR REPLACE FUNCTION check_note_parent() RETURNS trigger AS $$
+DECLARE
+	parent_owner_id bigint;
+	ancestor_id     int := NEW.parent_id;
+BEGIN
+	SELECT owner_id INTO parent_owner_id FROM pkm.notes WHERE id = NEW.parent_id;
+	IF parent_owner_id != NEW.owner_id THEN
+		RAISE EXCEPTION 'note % belongs to another owner', NEW.parent_id;
+	END IF;
+	IF TG_OP = 'UPDATE' THEN
+		-- Two moves which each leave the notes acyclic could together make a
+		-- cycle, so they take turns, and each sees the moves committed before it
+		PERFORM pg_advisory_xact_lock('pkm.notes'::regclass::oid::bigint);
+		WHILE ancestor_id IS NOT NULL LOOP
+			IF ancestor_id = NEW.id THEN
+				RAISE EXCEPTION 'note % cannot move into its own replies', NEW.id;
+			END IF;
+			SELECT parent_id INTO ancestor_id FROM pkm.notes WHERE id = ancestor_id;
+		END LOOP;
+	END IF;
+	RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER notes_check_parent
+	BEFORE INSERT OR UPDATE OF parent_id ON notes
+	FOR EACH ROW
+	WHEN (NEW.parent_id IS NOT NULL)
+	EXECUTE FUNCTION check_note_parent();
 
 CREATE OR REPLACE FUNCTION bump_note_revision() RETURNS trigger AS $$
 BEGIN
