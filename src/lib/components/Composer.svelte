@@ -283,6 +283,10 @@
 
 	function submit_form(event: SubmitEvent): void {
 		event.preventDefault();
+		// A button with the focus loses it once disabled, but the next note is typed in the box
+		if (event.submitter !== null && event.submitter === document.activeElement) {
+			textarea?.focus();
+		}
 		void submit();
 	}
 
@@ -342,7 +346,8 @@
 		{#if oncancel}
 			<button type="button" class="label-button" onclick={oncancel}>Cancel</button>
 		{/if}
-		<button type="submit" disabled={busy || text.trim() === ""}>{busy ? "…" : submit_label}</button>
+		<!-- mousedown would take the focus from the text, where the next note is typed -->
+		<button type="submit" disabled={busy || text.trim() === ""} onmousedown={(e) => e.preventDefault()}>{busy ? "…" : submit_label}</button>
 	</div>
 </form>
 

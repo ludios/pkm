@@ -187,6 +187,17 @@ describe("writing", () => {
 		await clear_composer();
 	});
 
+	it("keeps the focus in the box when Post is clicked", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.click("[data-main-composer]");
+		await page.keyboard.type("posted with a click");
+		await page.click("form.composer button[type=submit]");
+		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "posted with a click");
+		await page.keyboard.type("the next");
+		expect(await composer_text()).toBe("the next");
+		await clear_composer();
+	});
+
 	it("keeps what was typed before the page's script ran, ahead of the draft", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		await page.evaluate(() => localStorage.setItem("pkm-draft:new", "an older draft"));

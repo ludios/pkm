@@ -11,12 +11,12 @@ logs. One owner per deployment for now; the schema allows more.
 1. **Writing a note is instant.** No title, no fields. Type, press
    Ctrl/Cmd+Enter (or tap Post), keep typing the next one. Text in a
    composer is never lost: every keystroke is saved to localStorage.
-   Posting empties the box at once, so the next note can be typed while
-   the server takes the last (about 20 ms on a LAN); the draft keeps the
-   note being posted until the server has it. A post which fails comes
-   back into the box, ahead of what was typed since, with the error. A
-   reply or an edit keeps its text, read-only, until the server answers,
-   as its box then closes.
+   Posting empties the box at once, and the focus stays in it, so the
+   next note can be typed while the server takes the last (about 20 ms
+   on a LAN); the draft keeps the note being posted until the server has
+   it. A post which fails comes back into the box, ahead of what was
+   typed since, with the error. A reply or an edit keeps its text,
+   read-only, until the server answers, as its box then closes.
 2. **Threads.** Any note can be replied to; a thread is a note and all its
    replies, shown flat in time order like a gist's comments. Adding to an
    old thread is the normal case: find it, then write at its end.
