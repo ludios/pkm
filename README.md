@@ -1,0 +1,65 @@
+<!-- Model-output: Claude Opus 5.5 -->
+
+# pkm
+
+A personal knowledge base: notes without titles, written as fast as
+tweets, in threads, quoting each other, and found again with a search
+that works. It replaces Twitter-as-a-notebook, org-mode, Signal's Note to
+Self, and gist comment threads. docs/spec.md says what it's meant to be.
+
+PostgreSQL holds everything (schema/); a SvelteKit server shows it; a CLI
+(src/cli/pkm.ts) reads and writes it for people and agents.
+
+## Running it
+
+Needs Node 26, pnpm 11, and PostgreSQL 18 with the `periods` extension.
+
+	pnpm install
+	eval "$(scripts/dev-db.sh)"   # a database in .dev/, with the schema loaded
+	echo 'a password' | pnpm -s pkm user-add yourname
+	pnpm dev                       # http://localhost:5173
+
+Import a Twitter archive, as a .zip or the directory it unzips to. A
+second import skips the tweets already imported:
+
+	pnpm -s pkm import-twitter ~/twitter-archive.zip
+
+## Using it
+
+- Write in the box at the top; Ctrl+Enter (⌘+Enter) posts. What's typed
+  is kept in the browser until the server has it, through reloads too.
+- While you write, notes like it appear below the box. ADD TO THREAD
+  makes the new note continue that note's thread.
+- `/` or Ctrl+K searches: every word must appear, as a substring,
+  ignoring case; `"a phrase"` keeps its spaces; `-word` excludes. `n`
+  goes back to writing. Escape clears the search.
+- REPLY answers a note; QUOTE puts its URL into the box, which shows the
+  note inside yours. EDIT, then MOVE, puts a note into another thread or
+  takes it out; DELETE moves its replies up to its parent.
+- A note's time links to its thread, with a box at the end to continue it.
+
+## The CLI
+
+	pnpm -s pkm help
+	pnpm -s pkm search postgres -mysql --json
+	echo 'a note' | pnpm -s pkm add --reply-to 123 --agent claude
+
+src/cli/pkm.ts is executable, so `alias pkm=~/code/system/pkm/src/cli/pkm.ts`
+works from anywhere. It connects as the libpq environment says (PGHOST,
+PGDATABASE, ...).
+With more than one user, say whose notes with --user or PKM_USER. An
+agent should set --agent or PKM_AGENT, so its notes say who wrote them.
+
+## Deploying
+
+	pnpm build
+	PGHOST=... PGDATABASE=pkm PKM_ORIGINS=https://pkm.example.org PORT=3000 node build
+
+- Serve it over HTTPS, e.g. with `tailscale serve 3000`, which also gives
+  the iPhone a real certificate. Behind plain HTTP, set
+  `PROTOCOL_HEADER=x-forwarded-proto` and have the proxy send `http`:
+  adapter-node otherwise assumes HTTPS, so logins fail as cross-site.
+- PKM_ORIGINS lists the origins at which a note's URL means a note here,
+  comma-separated; the first is the one QUOTE writes. Note URLs are kept
+  in note bodies, so keep old origins in the list after moving.
+- Apply schema/extensions.sql as a superuser, then schema/schema.sql.
