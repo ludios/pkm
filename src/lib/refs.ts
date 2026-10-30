@@ -11,7 +11,9 @@ export type Ref =
 const NOTE_PATH  = /^\/n\/([1-9][0-9]{0,8})\/?$/;
 const TWEET_HOSTS = new Set(["twitter.com", "www.twitter.com", "mobile.twitter.com", "x.com", "www.x.com", "mobile.x.com"]);
 // /<screen name>/status/<id>, also as /i/status/<id> and /i/web/status/<id>
-const TWEET_PATH = /^\/(?:i\/web\/|i\/|[A-Za-z0-9_]{1,15}\/)status(?:es)?\/([1-9][0-9]{0,19})\/?$/;
+const TWEET_PATH = /^\/(?:i\/web\/|i\/|[A-Za-z0-9_]{1,15}\/)status(?:es)?\/([1-9][0-9]{0,18})\/?$/;
+/** Tweet ids are PostgreSQL bigints */
+const MAX_TWEET_ID = 2n ** 63n - 1n;
 // Candidates only: a URL in markdown link syntax ends at the parenthesis,
 // and trailing punctuation is dropped by parse_ref's caller or ignored.
 const URL_IN_TEXT = /https?:\/\/[^\s<>()"'[\]`]+/g;
@@ -36,7 +38,7 @@ export function parse_ref(url: string, origins: readonly string[]): Ref | null {
 	}
 	if (TWEET_HOSTS.has(parsed.hostname)) {
 		const match = TWEET_PATH.exec(parsed.pathname);
-		if (match) {
+		if (match && BigInt(match[1]!) <= MAX_TWEET_ID) {
 			return { kind: "tweet", id: match[1]! };
 		}
 	}

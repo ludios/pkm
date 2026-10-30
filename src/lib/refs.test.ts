@@ -24,6 +24,9 @@ describe("parse_ref", () => {
 			expect(parse_ref(url, origins)).toEqual({ kind: "tweet", id: "1207732523716902912" });
 		}
 		expect(parse_ref("https://x.com/old_name/status/1207732523716902912/photo/1", origins)).toBeNull();
+		// Not a bigint, so not a tweet's id
+		expect(parse_ref("https://x.com/a/status/9223372036854775808", origins)).toBeNull();
+		expect(parse_ref("https://x.com/a/status/9223372036854775807", origins)).toEqual({ kind: "tweet", id: "9223372036854775807" });
 	});
 
 	it("rejects what isn't a URL", () => {
