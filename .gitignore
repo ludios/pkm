@@ -2,3 +2,14 @@
 /.stignore
 /.claude
 node_modules
+
+# SvelteKit
+/.svelte-kit
+/build
+vite.config.ts.timestamp-*
+
+# git worktrees for other agents
+.worktrees/
+
+# scripts/dev-db.sh
+/.dev

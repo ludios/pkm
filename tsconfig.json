@@ -1,24 +1,15 @@
 // Model-output: Claude Opus 5.5
 {
 	"$schema": "https://json.schemastore.org/tsconfig",
+	"extends": "$app/tsconfig",
 	"compilerOptions": {
-		"module": "nodenext",
-		"moduleResolution": "nodenext",
-		"target": "esnext",
-		"lib": ["esnext"],
-		"types": ["node"],
+		// $app/types is what SvelteKit's own tsconfig lists
+		"types": ["$app/types", "node"],
 
-		"noEmit": true,
-		"skipLibCheck": true,
-		
-		"allowImportingTsExtensions": true,
-		"forceConsistentCasingInFileNames": true,
-		"rewriteRelativeImportExtensions": true,
 		"noUncheckedSideEffectImports": true,
-		"verbatimModuleSyntax": true,
-		"isolatedModules": true,
-		
+
 		"strict": true,
+		// src/lib/server and src/cli run under plain node, which only strips types
 		"erasableSyntaxOnly": true,
 		"exactOptionalPropertyTypes": true,
 		"noUncheckedIndexedAccess": true,
@@ -26,6 +17,6 @@
 		"noPropertyAccessFromIndexSignature": true,
 		"noFallthroughCasesInSwitch": true,
 	},
-	// pglite-eval is its own package, with its own dependencies and tsconfig
-	"exclude": ["node_modules", "pglite-eval"],
+	"include": ["src", "tests", "*"],
+	"exclude": ["src/service-worker"],
 }

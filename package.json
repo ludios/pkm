@@ -3,17 +3,39 @@
 	"version": "0.0.0",
 	"private": true,
 	"type": "module",
+	"imports": {
+		"#lib": "./src/lib",
+		"#lib/*": "./src/lib/*"
+	},
 	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
 		"lint": "oxlint",
-		"check": "tsc",
-		"test": "vitest run"
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest run",
+		"pkm": "node src/cli/pkm.ts"
+	},
+	"dependencies": {
+		"@logtape/logtape": "^2.4.2",
+		"ayy": "^5.0.1",
+		"hash-wasm": "^4.12.0",
+		"markdown-it": "^15.0.3",
+		"postgres": "^3.4.9"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.5",
-		"ayy": "^4.1.0",
-		"oxlint": "^1.89.0",
-		"postgres": "^3.4.9",
+		"@sveltejs/adapter-node": "^6.0.0",
+		"@sveltejs/kit": "^3.1.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/node": "^26.6.6",
+		"fast-check": "^4.10.2",
+		"oxlint": "^1.90.0",
+		"oxlint-tsgolint": "^7.0.2005",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.7",
 		"typescript": "^6.0.3",
-		"vitest": "^4.1.12"
+		"vite": "^8.3.5",
+		"vitest": "^5.0.5"
 	}
 }
