@@ -9,7 +9,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { launch, type Browser, type ElementHandle, type HTTPRequest, type Page } from "puppeteer-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "../../src/lib/server/db.ts";
 import { create_note } from "../../src/lib/server/notes.ts";
 import { create_user } from "../../src/lib/server/users.ts";
@@ -164,13 +164,26 @@ beforeAll(async () => {
 	const which = process.env["PKM_E2E_BROWSER"] === "firefox" ? "firefox" : "chrome";
 	const executable = execFileSync("which", [which === "chrome" ? "google-chrome" : "firefox"], { encoding: "utf8" }).trim();
 	browser = await launch({ browser: which, executablePath: executable, headless: true, args: which === "chrome" ? ["--no-sandbox"] : [] });
+	// The session's cookie is the browser's, for every page after this one
+	const login = await browser.newPage();
+	await login.goto(`${base}/login`, { waitUntil: "networkidle0" });
+	await login.type("input[name=username]", "tester");
+	await login.type("input[name=password]", "test-password");
+	await Promise.all([login.waitForNavigation({ waitUntil: "networkidle0" }), login.click("button[type=submit]")]);
+	await login.close();
+}, 120_000);
+
+// A page of its own for each test, as puppeteer can lose track of a request
+// which a navigation cut off, such as a lookup of similar notes, and its page
+// then never has its network idle again
+beforeEach(async () => {
 	page = await browser.newPage();
 	await page.setViewport({ width: 1280, height: 900 });
-	await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
-	await page.type("input[name=username]", "tester");
-	await page.type("input[name=password]", "test-password");
-	await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("button[type=submit]")]);
-}, 120_000);
+});
+
+afterEach(async () => {
+	await page.close();
+});
 
 afterAll(async () => {
 	await browser?.close();
@@ -331,11 +344,12 @@ describe("writing", () => {
 			const response = await fetch(url, init);
 			return { status: response.status, note: (await response.json() as { note?: { id: number } }).note };
 		}, path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+		await page.goto(base, { waitUntil: "networkidle0" });
 		const { note } = await request("POST", "/api/notes", { body: "Basil by the window" });
 		A(note !== undefined);
 		const id = note.id;
 		const labels = () => page.$$eval(`#n${id} .meta button`, (buttons) => buttons.map((b) => b.textContent).join(", "));
-		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.reload({ waitUntil: "networkidle0" });
 		await act(await article(id), "Reply");
 		await page.keyboard.type("half a reply");
 		await page.keyboard.press("Escape");
@@ -505,36 +519,28 @@ describe("threads", () => {
 	it("keeps its place on a reload", async () => {
 		// Short enough that the thread scrolls
 		await page.setViewport({ width: 1280, height: 300 });
-		try {
-			await page.goto(`${base}/n/${seed.middle}`, { waitUntil: "networkidle0" });
-			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-			const scrolled = await page.evaluate(() => window.scrollY);
-			await page.reload({ waitUntil: "networkidle0" });
-			expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrolled, 0);
-		} finally {
-			await page.setViewport({ width: 1280, height: 900 });
-		}
+		await page.goto(`${base}/n/${seed.middle}`, { waitUntil: "networkidle0" });
+		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+		const scrolled = await page.evaluate(() => window.scrollY);
+		await page.reload({ waitUntil: "networkidle0" });
+		expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrolled, 0);
 	});
 
 	it("scrolls to the note it's about, but not again when a note is deleted", async () => {
 		// Short enough that the thread scrolls
 		await page.setViewport({ width: 1280, height: 300 });
-		try {
-			await page.goto(`${base}/n/${seed.root}`, { waitUntil: "networkidle0" });
-			await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#n${seed.last} .meta a`, (a) => (a as HTMLElement).click())]);
-			expect(await page.$eval(`#n${seed.last}`, (e) => e.getBoundingClientRect().top)).toBeLessThan(100);
-			const at_note = await page.evaluate(() => window.scrollY);
+		await page.goto(`${base}/n/${seed.root}`, { waitUntil: "networkidle0" });
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#n${seed.last} .meta a`, (a) => (a as HTMLElement).click())]);
+		expect(await page.$eval(`#n${seed.last}`, (e) => e.getBoundingClientRect().top)).toBeLessThan(100);
+		const at_note = await page.evaluate(() => window.scrollY);
 
-			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-			const patience = await page.$$eval(".thread article.note", (e) => e.at(-1)!.id);
-			page.once("dialog", (dialog) => void dialog.accept());
-			await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>(".meta button")].find((b) => b.textContent === "Edit")!.click());
-			await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Delete")!.click());
-			await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
-			await page.waitForNetworkIdle();
-			expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
-		} finally {
-			await page.setViewport({ width: 1280, height: 900 });
-		}
+		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+		const patience = await page.$$eval(".thread article.note", (e) => e.at(-1)!.id);
+		page.once("dialog", (dialog) => void dialog.accept());
+		await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>(".meta button")].find((b) => b.textContent === "Edit")!.click());
+		await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Delete")!.click());
+		await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
+		await page.waitForNetworkIdle();
+		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
 	});
 });
