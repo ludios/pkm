@@ -16,7 +16,7 @@
 </script>
 
 <script lang="ts">
-	import { tick } from "svelte";
+	import { tick, type Snippet } from "svelte";
 	import { load_draft, save_draft } from "#lib/client/drafts.ts";
 
 	interface Props {
@@ -33,9 +33,13 @@
 		onsubmit:     (text: string) => Promise<void>;
 		/** For a reply or an edit: called on Escape, or Cancel */
 		oncancel?:    () => void;
+		/** Called with the text as it changes, and as restored from a draft */
+		ontext?:      (text: string) => void;
+		/** Shown above the text, e.g. what it will reply to */
+		header?:      Snippet;
 	}
 
-	let { draft_key, placeholder, submit_label, initial = "", main = false, autofocus = false, onsubmit, oncancel }: Props = $props();
+	let { draft_key, placeholder, submit_label, initial = "", main = false, autofocus = false, onsubmit, oncancel, ontext, header }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let text = $state(initial);
@@ -57,7 +61,7 @@
 			const lead = before === "" || before.endsWith("\n") ? "" : "\n";
 			const trail = after.startsWith("\n") ? "" : "\n";
 			text = before + lead + inserted + trail + after;
-			save_draft(draft_key, text);
+			changed();
 			const caret = (before + lead + inserted + trail).length;
 			el.focus();
 			// Once the textarea has the new text, but before the next keystroke can arrive
@@ -70,6 +74,7 @@
 		const draft = load_draft(draft_key);
 		if (draft !== null) {
 			text = draft;
+			ontext?.(text);
 		}
 		if (main) {
 			main_composer = self;
@@ -97,6 +102,11 @@
 		}
 	});
 
+	function changed(): void {
+		save_draft(draft_key, text);
+		ontext?.(text);
+	}
+
 	async function submit(): Promise<void> {
 		if (busy || text.trim() === "") {
 			return;
@@ -106,7 +116,7 @@
 		try {
 			await onsubmit(text);
 			text = "";
-			save_draft(draft_key, "");
+			changed();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -130,6 +140,7 @@
 </script>
 
 <form class="composer" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+	{@render header?.()}
 	<textarea
 		bind:this={textarea}
 		bind:value={text}
@@ -137,7 +148,7 @@
 		rows={main ? 3 : 2}
 		readonly={busy}
 		data-main-composer={main ? "" : undefined}
-		oninput={() => save_draft(draft_key, text)}
+		oninput={changed}
 		onfocus={() => { last_focused = self; }}
 		{onkeydown}
 	></textarea>

@@ -2,10 +2,12 @@
 <script lang="ts">
 	import { api } from "#lib/client/api.ts";
 	import { NoteStore } from "#lib/client/store.svelte.ts";
-	import Composer from "#lib/components/Composer.svelte";
+	import Composer, { insert_into_composer } from "#lib/components/Composer.svelte";
 	import NoteList from "#lib/components/NoteList.svelte";
-	import type { Note, Related } from "#lib/note.ts";
+	import Time from "#lib/components/Time.svelte";
+	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
 	import { is_empty, parse_query } from "#lib/search_query.ts";
+	import type { Similar } from "#lib/server/similar.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -20,9 +22,39 @@
 		query_text:  data.q,
 	}));
 
+	/** The thread which the new note will join, as chosen from `similar` */
+	let joining = $state<Similar | null>(null);
+	/** Old notes like the one being written */
+	let similar = $state<Similar[]>([]);
+	let similar_timer: ReturnType<typeof setTimeout> | undefined;
+	let similar_asked = 0;
+
+	/** Look for notes like the draft once typing pauses */
+	function ontext(text: string): void {
+		clearTimeout(similar_timer);
+		if (text.trim().length < 12) {
+			similar = [];
+			return;
+		}
+		similar_timer = setTimeout(async () => {
+			const asked = ++similar_asked;
+			try {
+				const result = await api<{ similar: Similar[] }>("POST", "/api/similar", { text });
+				// A slower answer to an older draft mustn't replace a newer one
+				if (asked === similar_asked) {
+					similar = result.similar.filter((s) => s.note.id !== joining?.note.id);
+				}
+			} catch {
+				// Suggestions are a nicety; the composer works without them
+			}
+		}, 700);
+	}
+
 	async function post(body: string): Promise<void> {
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body });
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
 		store.add(result.note, result.related);
+		joining = null;
+		similar = [];
 	}
 </script>
 
@@ -31,7 +63,32 @@
 </svelte:head>
 
 <section class="compose">
-	<Composer draft_key="new" placeholder="Write a note" submit_label="Post" main onsubmit={post} />
+	<Composer draft_key="new" placeholder="Write a note" submit_label="Post" main onsubmit={post} {ontext}>
+		{#snippet header()}
+			{#if joining}
+				<div class="joining">
+					<span class="label">Adding to the thread of</span>
+					<a href={note_path(joining.note.id)}>{excerpt(joining.note.body, 80)}</a>
+					<button type="button" class="label-button" onclick={() => { joining = null; }}>Don't</button>
+				</div>
+			{/if}
+		{/snippet}
+	</Composer>
+	{#if similar.length > 0}
+		<ul class="similar">
+			<li class="label muted">Like this</li>
+			{#each similar as s (s.note.id)}
+				<li>
+					<a class="excerpt" href={note_path(s.note.id)}>{excerpt(s.note.body, 100)}</a>
+					<span class="actions label">
+						<span class="muted"><Time iso={s.note.birth_time} /></span>
+						<button type="button" class="label-button" onclick={() => { joining = s; similar = similar.filter((x) => x !== s); }}>Add to thread</button>
+						<button type="button" class="label-button" onclick={() => insert_into_composer(store.url_of(s.note.id))}>Quote</button>
+					</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </section>
 
 {#if searching}
@@ -52,6 +109,75 @@
 	.compose {
 		padding: 16px 0;
 		border-bottom: 1px solid var(--rule);
+	}
+
+	.joining {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		font-size: 14px;
+		min-width: 0;
+	}
+
+	.joining .label {
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
+	.joining a {
+		flex: 1;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--text);
+		text-decoration: none;
+	}
+
+	.similar {
+		list-style: none;
+		margin: 4px 0 0;
+		padding: 0;
+		font-size: 14px;
+	}
+
+	.similar li {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		padding: 3px 0;
+	}
+
+	.similar .excerpt {
+		flex: 1;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--text-muted);
+		text-decoration: none;
+	}
+
+	.similar .excerpt:hover {
+		color: var(--text);
+	}
+
+	.similar .actions {
+		display: flex;
+		gap: 12px;
+		white-space: nowrap;
+	}
+
+	/* On a phone, the actions go under the excerpt */
+	@media (max-width: 600px) {
+		.similar li {
+			flex-wrap: wrap;
+			gap: 0 12px;
+		}
+
+		.similar .excerpt {
+			flex-basis: 100%;
+		}
 	}
 
 	h2 {
