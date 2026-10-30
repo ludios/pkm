@@ -5,9 +5,15 @@ import { db, SESSION_COOKIE } from "#lib/server/app.ts";
 import { check_password, create_session, format_token } from "#lib/server/users.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-/** @returns `next` if it's a path on this site, or "/" */
+/**
+ * @param next where the login page was asked to go afterwards
+ * @returns `next`'s path, query, and fragment, if it's a URL on this site;
+ *          otherwise "/". Browsers read "/\\evil.com" as another site's URL.
+ */
 function local_path(next: string | null): string {
-	return next !== null && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+	const base = "http://this.invalid";
+	const url = new URL(next ?? "/", base);
+	return url.origin === base ? url.pathname + url.search + url.hash : "/";
 }
 
 export const load: PageServerLoad = ({ locals, url }) => {
