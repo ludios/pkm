@@ -13,16 +13,18 @@ dev=$PWD/.dev
 data=$dev/pgdata
 mkdir -p "$dev"
 
-fresh=
 if [ ! -d "$data" ]; then
 	initdb -D "$data" -U postgres --auth=trust --encoding=UTF8 --locale=C.UTF-8 > "$dev/initdb.log"
-	fresh=1
 fi
 if ! pg_ctl -D "$data" status > /dev/null; then
 	pg_ctl -D "$data" -l "$dev/postgres.log" -o "-k $dev -c listen_addresses=''" -w start > /dev/null
 fi
-if [ -n "$fresh" ]; then
+# The schema loads in one transaction, so the database exists only once it has all of it
+if ! psql -X -h "$dev" -U postgres -d pkm -c '' 2> /dev/null; then
 	createdb -h "$dev" -U postgres pkm
-	(cd schema && psql -X -q -h "$dev" -U postgres -d pkm -v ON_ERROR_STOP=1 -f extensions.sql -f schema.sql > /dev/null)
+	if ! (cd schema && PGOPTIONS='-c client_min_messages=warning' psql -X -q -1 -h "$dev" -U postgres -d pkm -v ON_ERROR_STOP=1 -f extensions.sql -f schema.sql > /dev/null); then
+		dropdb -h "$dev" -U postgres pkm
+		exit 1
+	fi
 fi
 echo "export PGHOST=$dev PGUSER=postgres PGDATABASE=pkm"
