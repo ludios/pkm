@@ -184,6 +184,8 @@ describe("writing", () => {
 		await page.keyboard.type("a first note\nwith `code`");
 		await ctrl_enter();
 		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "a first note\nwith code");
+		// Relative to now, as the clock has started
+		expect(await page.$eval("article.note .meta time", (t) => t.textContent)).toBe("now");
 		expect(await composer_text()).toBe("");
 		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new"))).toBeNull();
 	});

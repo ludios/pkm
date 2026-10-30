@@ -2,11 +2,15 @@
 <script lang="ts">
 	import { afterNavigate, goto } from "$app/navigation";
 	import { navigating, page } from "$app/state";
+	import { clock } from "#lib/client/clock.svelte.ts";
 	import { is_composing } from "#lib/client/keys.ts";
 	import type { LayoutProps } from "./$types";
 	import "./layout.css";
 
 	let { data, children }: LayoutProps = $props();
+
+	// Relative times show dates until hydration, then count from now
+	$effect(() => clock.start());
 
 	/** @returns the query of the search which the page shows, or "" */
 	function shown_query(): string {

@@ -10,10 +10,6 @@
 	}
 
 	let { iso, full = false }: Props = $props();
-
-	$effect(() => {
-		clock.start();
-	});
 </script>
 
 <time datetime={iso}>{full ? full_time(iso, clock.now) : relative_time(iso, clock.now)}</time>

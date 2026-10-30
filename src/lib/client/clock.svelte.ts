@@ -4,20 +4,26 @@
 // browser. During SSR and hydration, `now` is null, so that the server's and
 // the browser's renders agree whatever their clocks and time zones.
 
+import { A } from "ayy";
+
 class Clock {
 	now = $state<number | null>(null);
-	#started = false;
+	#timer: ReturnType<typeof setInterval> | null = null;
 
-	/** Start ticking; call from a component's $effect */
-	start(): void {
-		if (this.#started) {
-			return;
-		}
-		this.#started = true;
+	/**
+	 * Start ticking; call from the root layout's $effect
+	 * @returns a function which stops it
+	 */
+	start(): () => void {
+		A.eq(this.#timer, null);
 		this.now = Date.now();
-		setInterval(() => {
+		this.#timer = setInterval(() => {
 			this.now = Date.now();
 		}, 60_000);
+		return () => {
+			clearInterval(this.#timer ?? undefined);
+			this.#timer = null;
+		};
 	}
 }
 
