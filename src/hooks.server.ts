@@ -6,7 +6,9 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { db, SESSION_COOKIE } from "#lib/server/app.ts";
 import { parse_token, session_user } from "#lib/server/users.ts";
 
+// reset: in development, Vite evaluates this module again after each change to it
 await configure({
+	reset:   true,
 	sinks:   { console: getConsoleSink() },
 	loggers: [
 		{ category: "pkm", lowestLevel: "info", sinks: ["console"] },
