@@ -119,10 +119,15 @@
 		}
 		busy = true;
 		error = null;
+		// The page may give this composer another draft while the post is on its way
+		const key = draft_key;
 		try {
 			await onsubmit(text);
-			text = "";
-			changed();
+			save_draft(key, "");
+			if (draft_key === key) {
+				text = "";
+				ontext?.(text);
+			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
