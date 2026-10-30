@@ -8,7 +8,7 @@ import { A } from "ayy";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { launch, type Browser, type ElementHandle, type HTTPRequest, type Page } from "puppeteer-core";
+import { launch, type Browser, type BrowserContext, type Cookie, type ElementHandle, type HTTPRequest, type Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "../../src/lib/server/db.ts";
 import { create_note } from "../../src/lib/server/notes.ts";
@@ -18,6 +18,10 @@ import { fresh_database_dir, test_database_env } from "../test_db.ts";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 let server: ChildProcess;
 let browser: Browser;
+/** The cookie of the session logged in, which each test's browser context starts with */
+let session: Cookie[];
+/** The test's own browser context, and its page */
+let context: BrowserContext | undefined;
 let page: Page;
 let base: string;
 /** Notes made before the tests: a thread of three, and one about PostgreSQL */
@@ -70,35 +74,30 @@ async function act(note: ElementHandle, label: string): Promise<void> {
 	throw new Error(`no ${label} button`);
 }
 
-async function clear_composer(): Promise<void> {
-	await page.click("[data-main-composer]");
-	await page.keyboard.down("Control");
-	await page.keyboard.press("a");
-	await page.keyboard.up("Control");
-	await page.keyboard.press("Backspace");
-}
-
 async function composer_text(): Promise<string> {
 	return await page.$eval("[data-main-composer]", (e) => (e as HTMLTextAreaElement).value);
 }
 
 /** Holds back the page's requests which `matches` until the test lets them go on, or fails them */
 class HeldRequests {
+	/** The page whose requests it holds, which stays its own though a later test has another */
+	readonly #page: Page;
 	readonly #matches: (request: HTTPRequest) => boolean;
 	#held: HTTPRequest[] = [];
 	/** How many requests have been held, including those taken */
 	#count = 0;
 	#holding = true;
 
-	private constructor(matches: (request: HTTPRequest) => boolean) {
+	private constructor(on: Page, matches: (request: HTTPRequest) => boolean) {
+		this.#page = on;
 		this.#matches = matches;
 	}
 
-	/** Start holding back the requests which `matches`; the others go on as usual */
+	/** Start holding back the page's requests which `matches`; the others go on as usual */
 	static async start(matches: (request: HTTPRequest) => boolean): Promise<HeldRequests> {
-		const held = new HeldRequests(matches);
-		page.on("request", held.#on_request);
-		await page.setRequestInterception(true);
+		const held = new HeldRequests(page, matches);
+		held.#page.on("request", held.#on_request);
+		await held.#page.setRequestInterception(true);
 		return held;
 	}
 
@@ -134,8 +133,8 @@ class HeldRequests {
 	/** Hold no more; the requests still held go on, as interception ends */
 	async stop(): Promise<void> {
 		this.#holding = false;
-		page.off("request", this.#on_request);
-		await page.setRequestInterception(false);
+		this.#page.off("request", this.#on_request);
+		await this.#page.setRequestInterception(false);
 	}
 }
 
@@ -163,26 +162,36 @@ beforeAll(async () => {
 
 	const which = process.env["PKM_E2E_BROWSER"] === "firefox" ? "firefox" : "chrome";
 	const executable = execFileSync("which", [which === "chrome" ? "google-chrome" : "firefox"], { encoding: "utf8" }).trim();
-	browser = await launch({ browser: which, executablePath: executable, headless: true, args: which === "chrome" ? ["--no-sandbox"] : [] });
-	// The session's cookie is the browser's, for every page after this one
+	browser = await launch({
+		browser:         which,
+		executablePath:  executable,
+		headless:        true,
+		args:            which === "chrome" ? ["--no-sandbox"] : [],
+		defaultViewport: { width: 1280, height: 900 },
+	});
 	const login = await browser.newPage();
 	await login.goto(`${base}/login`, { waitUntil: "networkidle0" });
 	await login.type("input[name=username]", "tester");
 	await login.type("input[name=password]", "test-password");
 	await Promise.all([login.waitForNavigation({ waitUntil: "networkidle0" }), login.click("button[type=submit]")]);
+	A.eq(new URL(login.url()).pathname, "/");
+	session = await browser.cookies();
 	await login.close();
 }, 120_000);
 
-// A page of its own for each test, as puppeteer can lose track of a request
-// which a navigation cut off, such as a lookup of similar notes, and its page
-// then never has its network idle again
+// A browser context of its own for each test, so that none sees another's
+// drafts or requests. Puppeteer can lose track of a request which a
+// navigation cut off, such as a lookup of similar notes, and its page then
+// never has its network idle again.
 beforeEach(async () => {
-	page = await browser.newPage();
-	await page.setViewport({ width: 1280, height: 900 });
+	context = await browser.createBrowserContext();
+	await context.setCookie(...session);
+	page = await context.newPage();
 });
 
 afterEach(async () => {
-	await page.close();
+	await context?.close();
+	context = undefined;
 });
 
 afterAll(async () => {
@@ -209,7 +218,6 @@ describe("writing", () => {
 		await page.keyboard.type("half written");
 		await page.reload({ waitUntil: "networkidle0" });
 		expect(await composer_text()).toBe("half written");
-		await clear_composer();
 	});
 
 	it("takes the next note while one is on its way, and gives back one which failed", async () => {
@@ -244,7 +252,6 @@ describe("writing", () => {
 		} finally {
 			await posts.stop();
 		}
-		await clear_composer();
 	});
 
 	it("gives back a note which was on its way when the page was left", async () => {
@@ -257,7 +264,6 @@ describe("writing", () => {
 		await page.reload({ waitUntil: "networkidle0" });
 		expect(await composer_text()).toBe("never arrived\n\ntyped meanwhile");
 		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new~posting"))).toBeNull();
-		await clear_composer();
 	});
 
 	it("puts the focus in the box when Post is clicked", async () => {
@@ -270,7 +276,6 @@ describe("writing", () => {
 		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "posted with a click");
 		await page.keyboard.type("the next");
 		expect(await composer_text()).toBe("the next");
-		await clear_composer();
 	});
 
 	it("keeps what was typed before the page's script ran, ahead of the draft", async () => {
@@ -293,7 +298,6 @@ describe("writing", () => {
 		await page.keyboard.type(", and later");
 		expect(await composer_text()).toBe("typed early, and later\n\nan older draft");
 		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new"))).toBe("typed early, and later\n\nan older draft");
-		await clear_composer();
 	});
 
 	it("embeds a note which QUOTE put in", async () => {
@@ -314,7 +318,6 @@ describe("writing", () => {
 		await page.waitForSelector(".picker li");
 		await page.keyboard.press("Enter");
 		expect(await composer_text()).toBe(`${base}/n/${seed.middle}\n`);
-		await clear_composer();
 	});
 
 	it("says when an edit was overtaken, and saving again wins", async () => {
@@ -495,7 +498,6 @@ describe("finding", () => {
 
 	it("comes back to the top, where a note written meanwhile shows", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
-		await page.evaluate(() => window.scrollTo(0, 0));
 		const first = await page.$eval("article.note", (e) => e.id);
 		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#${first} .meta a`, (a) => (a as HTMLElement).click())]);
 		await page.evaluate(async () => {
