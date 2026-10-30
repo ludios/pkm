@@ -4,8 +4,7 @@
 	import { NoteStore } from "#lib/client/store.svelte.ts";
 	import NoteBody from "#lib/components/NoteBody.svelte";
 	import Time from "#lib/components/Time.svelte";
-	import { revision_diff, type DiffPart } from "#lib/diff.ts";
-	import { excerpt, note_path, type Revision } from "#lib/note.ts";
+	import { excerpt, note_path } from "#lib/note.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -16,14 +15,6 @@
 	}));
 	/** The revisions shown rendered, rather than as text */
 	const rendered = new SvelteSet<number>();
-
-	/**
-	 * @param previous the revision before, or undefined for the oldest
-	 * @returns the revision's text, marked with what changed since `previous`
-	 */
-	function changes(revision: Revision, previous: Revision | undefined): DiffPart[] {
-		return previous === undefined ? [{ kind: "same", text: revision.body }] : revision_diff(previous.body, revision.body);
-	}
 
 	function toggle(revision: number): void {
 		if (!rendered.delete(revision)) {
@@ -55,10 +46,10 @@
 			</button>
 		</div>
 		{#if rendered.has(revision.revision)}
-			<NoteBody note={{ ...data.note, ...revision }} {store} ancestors={[]} terms={[]} />
+			<NoteBody note={revision} {store} ancestors={[]} terms={[]} />
 		{:else}
 			<!-- On one line, as the whitespace between tags would show -->
-			<div class="diff">{#each changes(revision, previous) as part, j (j)}{#if part.kind === "skipped"}<span class="skipped label">{part.lines} unchanged lines</span>{:else if part.kind === "added"}<ins>{part.text}</ins>{:else if part.kind === "removed"}<del>{part.text}</del>{:else}{part.text}{/if}{/each}</div>
+			<div class="diff">{#each revision.changes as part, j (j)}{#if part.kind === "skipped"}<span class="skipped label">{part.lines} unchanged lines</span>{:else if part.kind === "added"}<ins>{part.text}</ins>{:else if part.kind === "removed"}<del>{part.text}</del>{:else}{part.text}{/if}{/each}</div>
 		{/if}
 	</section>
 {/each}
