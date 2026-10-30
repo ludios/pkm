@@ -187,6 +187,12 @@ export async function list_notes(
 	for (const term of query?.exclude ?? []) {
 		conditions.push(sql`n.body NOT ILIKE ${like_pattern(term)}`);
 	}
+	if (query !== null && query.from !== null) {
+		conditions.push(sql`n.birth_time >= ${query.from}::timestamptz`);
+	}
+	if (query !== null && query.until !== null) {
+		conditions.push(sql`n.birth_time < ${query.until}::timestamptz`);
+	}
 	const where = conditions.reduce((acc, condition) => sql`${acc} AND ${condition}`);
 
 	const started = performance.now();

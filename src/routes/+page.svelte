@@ -22,7 +22,7 @@
 		query:       searching ? query : null,
 		query_text:  data.q,
 		// A search's results take only a new note which the search would find
-		accepts:     (note) => !searching || matches(query, note.body),
+		accepts:     (note) => !searching || matches(query, note),
 	}));
 
 	/** The thread which the new note will join, as chosen from `similar` */
@@ -148,6 +148,8 @@
 		{/if}
 		{#each query.include as term, i (i)}<span class="term">{term}</span>{/each}
 		{#each query.exclude as term, i (i)}<span class="term excluded">{term}</span>{/each}
+		{#if query.from !== null}<span class="term">from {query.from}</span>{/if}
+		{#if query.until !== null}<span class="term">before {query.until}</span>{/if}
 	</h2>
 {/if}
 

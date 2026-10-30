@@ -83,7 +83,9 @@ Delayed: attachments and images, previews of URLs, the agenda
 
 - Query: words separated by spaces, all of which must appear, each as a
   case-insensitive substring; `"quoted phrase"` keeps spaces; a leading
-  `-` excludes. Results newest first, paged by (birth_time, id).
+  `-` excludes. `before:2024`, `after:2024-03`, `during:2024-03-15` limit
+  when, in UTC: before the period began, after it ended, or within it.
+  Results newest first, paged by (birth_time, id).
 - No index yet: ILIKE over 20K notes takes about 20 ms. pg_trgm's GIN
   index takes it under 6 ms when it's needed.
 - The search box is always visible; `/` or Ctrl/Cmd+K focuses it. It

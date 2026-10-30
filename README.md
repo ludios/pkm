@@ -36,8 +36,9 @@ comments written since:
 - While you write, notes like it appear below the box. ADD TO THREAD
   makes the new note continue that note's thread.
 - `/` or Ctrl+K searches: every word must appear, as a substring,
-  ignoring case; `"a phrase"` keeps its spaces; `-word` excludes. `n`
-  goes back to writing. Escape clears the search.
+  ignoring case; `"a phrase"` keeps its spaces; `-word` excludes;
+  `before:2024`, `after:2024-03`, and `during:2022` limit when. `n` goes
+  back to writing. Escape clears the search.
 - REPLY answers a note; QUOTE puts its URL into the box, which shows the
   note inside yours. EDIT, then MOVE, puts a note into another thread or
   takes it out; DELETE moves its replies up to its parent.
