@@ -7,7 +7,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { launch, type Browser, type ElementHandle, type Page } from "puppeteer-core";
+import { launch, type Browser, type ElementHandle, type HTTPRequest, type Page } from "puppeteer-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connect } from "../../src/lib/server/db.ts";
 import { create_note } from "../../src/lib/server/notes.ts";
@@ -136,6 +136,41 @@ describe("writing", () => {
 		await page.keyboard.type("half written");
 		await page.reload({ waitUntil: "networkidle0" });
 		expect(await composer_text()).toBe("half written");
+		await clear_composer();
+	});
+
+	it("keeps what was typed before the page's script ran, ahead of the draft", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.evaluate(() => localStorage.setItem("pkm-draft:new", "an older draft"));
+		// So that only the page loaded next has a composer to type into
+		await page.goto("about:blank");
+		// Everything but the page itself waits, so the page isn't hydrated while typing
+		let holding = true;
+		const held: HTTPRequest[] = [];
+		const hold = (request: HTTPRequest): void => {
+			if (holding && request.url() !== `${base}/`) {
+				held.push(request);
+			} else {
+				void request.continue();
+			}
+		};
+		await page.setRequestInterception(true);
+		page.on("request", hold);
+		try {
+			const loaded = page.goto(base, { waitUntil: "networkidle0" });
+			await page.waitForSelector("[data-main-composer]");
+			await page.focus("[data-main-composer]");
+			await page.keyboard.type("typed early");
+			holding = false;
+			await Promise.all(held.map((request) => request.continue()));
+			await loaded;
+		} finally {
+			page.off("request", hold);
+			await page.setRequestInterception(false);
+		}
+		await page.keyboard.type(", and later");
+		expect(await composer_text()).toBe("typed early, and later\n\nan older draft");
+		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new"))).toBe("typed early, and later\n\nan older draft");
 		await clear_composer();
 	});
 

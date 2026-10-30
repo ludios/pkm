@@ -81,13 +81,28 @@
 		},
 	};
 
+	/** Whether the draft has been restored once, which happens just after hydration */
+	let restored = false;
+
 	// Drafts live in the browser, so they're restored after hydration. A page
 	// can reuse the composer for another draft, as when going from one thread
 	// to another, so this runs again when draft_key changes.
 	$effect(() => {
 		const key = draft_key;
 		untrack(() => {
-			text = load_draft(key) ?? initial;
+			const draft = load_draft(key);
+			if (restored || text === initial) {
+				text = draft ?? initial;
+			} else {
+				// Typed before hydration, and so not saved yet; it goes ahead of any older draft
+				if (draft !== null) {
+					const caret = text.length;
+					text = `${text}\n\n${draft}`;
+					void tick().then(() => textarea?.setSelectionRange(caret, caret));
+				}
+				save_draft(key, text);
+			}
+			restored = true;
 			error = null;
 			ontext?.(text);
 		});
