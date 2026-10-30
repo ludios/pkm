@@ -16,7 +16,7 @@
 </script>
 
 <script lang="ts">
-	import { tick, type Snippet } from "svelte";
+	import { tick, untrack, type Snippet } from "svelte";
 	import { load_draft, save_draft } from "#lib/client/drafts.ts";
 
 	interface Props {
@@ -69,13 +69,19 @@
 		},
 	};
 
+	// Drafts live in the browser, so they're restored after hydration. A page
+	// can reuse the composer for another draft, as when going from one thread
+	// to another, so this runs again when draft_key changes.
 	$effect(() => {
-		// Drafts live in the browser, so they're restored after hydration.
-		const draft = load_draft(draft_key);
-		if (draft !== null) {
-			text = draft;
+		const key = draft_key;
+		untrack(() => {
+			text = load_draft(key) ?? initial;
+			error = null;
 			ontext?.(text);
-		}
+		});
+	});
+
+	$effect(() => {
 		if (main) {
 			main_composer = self;
 		}
