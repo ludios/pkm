@@ -41,6 +41,12 @@ describe("parse_query's dates", () => {
 		expect(parse_query("during:2022 before:2022-07")).toMatchObject({ from: "2022-01-01", until: "2022-07-01" });
 	});
 
+	it("takes years 1 to 9998 as they are", () => {
+		expect(parse_query("during:0001")).toMatchObject({ from: "0001-01-01", until: "0002-01-01" });
+		expect(parse_query("during:9998-12-31")).toMatchObject({ from: "9998-12-31", until: "9999-01-01" });
+		expect(parse_query("during:9999 before:0000")).toMatchObject({ include: ["during:9999", "before:0000"], from: null, until: null });
+	});
+
 	it("takes an impossible date, or a negated one, as a word", () => {
 		expect(parse_query("during:2023-02-29 -after:2020")).toEqual({
 			include: ["during:2023-02-29"], exclude: ["after:2020"], from: null, until: null,

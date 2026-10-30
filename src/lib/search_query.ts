@@ -20,6 +20,16 @@ const TERM = /(-?)(?:"([^"]*)"?|(\S+))/g;
 const DATE_TERM = /^(before|after|during):(\d{4})(?:-(\d\d)(?:-(\d\d))?)?$/;
 
 /**
+ * @returns midnight UTC at the start of the day; unlike Date.UTC, it doesn't
+ *          take years 0 to 99 for 1900 to 1999
+ */
+function utc(year: number, month: number, day: number): Date {
+	const date = new Date(0);
+	date.setUTCFullYear(year, month, day);
+	return date;
+}
+
+/**
  * @returns the UTC dates on which the year, month, or day which `match` names
  *          begins and after which it ends, as ISO 8601; null if there's no such date
  */
@@ -27,11 +37,15 @@ function period(match: RegExpExecArray): [string, string] | null {
 	const year = Number(match[2]);
 	const month = match[3] === undefined ? null : Number(match[3]) - 1;
 	const day = match[4] === undefined ? null : Number(match[4]);
-	const start = new Date(Date.UTC(year, month ?? 0, day ?? 1));
+	// Its end must still have a four-digit year
+	if (year < 1 || year > 9998) {
+		return null;
+	}
+	const start = utc(year, month ?? 0, day ?? 1);
 	if (start.getUTCMonth() !== (month ?? 0) || start.getUTCDate() !== (day ?? 1)) {
 		return null;
 	}
-	const end = new Date(Date.UTC(year + (month === null ? 1 : 0), (month ?? 0) + (month !== null && day === null ? 1 : 0), (day ?? 1) + (day === null ? 0 : 1)));
+	const end = utc(year + (month === null ? 1 : 0), (month ?? 0) + (month !== null && day === null ? 1 : 0), (day ?? 1) + (day === null ? 0 : 1));
 	return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
 }
 
