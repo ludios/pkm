@@ -7,7 +7,6 @@ import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import type postgres from "postgres";
 import { like_pattern } from "../search_query.ts";
-import { thread_members } from "./notes.ts";
 
 const log = getLogger(["pkm", "gist"]);
 
@@ -108,16 +107,17 @@ export interface GistReport {
 	/** The thread's first note */
 	root_id:  number;
 	imported: number;
-	/** Comments no newer than the thread's newest note, which an earlier import brought in */
+	/** Comments which an earlier import brought in */
 	already:  number;
 }
 
 /**
  * Import a gist as a thread, or continue the thread an earlier import of it
  * made with the comments written since. The thread's first note is the one
- * which has the gist's URL and was written at the gist's time, to the
- * second, wherever it was moved; a comment is in the thread already if a
- * note in it was written at the comment's time, to the second.
+ * which has the gist's URL and was written at the gist's time, wherever it
+ * was moved; new comments continue from the newest note below it. A comment
+ * was imported before if any of the owner's notes, even one since moved or
+ * deleted, was written at its time: GitHub gives times to the second.
  */
 export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, comments }: { gist: Gist; comments: GistComment[] }): Promise<GistReport> {
 	return await sql.begin(async (tx) => {
@@ -127,8 +127,8 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			ORDER BY id LIMIT 1
 		`;
 		let last_id: number;
-		/** The times of the thread's notes, in milliseconds */
-		const times = new Set<number>();
+		/** The times, in milliseconds, of the comments which an earlier import brought in */
+		const imported_times = new Set<number>();
 		if (root === undefined) {
 			const [row] = await tx`
 				INSERT INTO pkm.notes (owner_id, birth_time, format, body)
@@ -137,12 +137,24 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			`;
 			last_id = row!["id"] as number;
 		} else {
-			const thread = (await thread_members(tx, owner_id, [root["id"] as number])).get(root["id"] as number);
-			const newest = thread?.at(-1);
-			A(thread !== undefined && newest !== undefined, "a thread has its first note");
-			last_id = newest.id;
-			for (const member of thread) {
-				times.add(Date.parse(member.birth_time));
+			const [newest] = await tx`
+				WITH RECURSIVE below AS (
+					SELECT id FROM pkm.notes WHERE id = ${root["id"] as number}
+					UNION ALL
+					SELECT n.id FROM pkm.notes AS n JOIN below ON n.parent_id = below.id
+				)
+				SELECT n.id FROM below JOIN pkm.notes AS n ON n.id = below.id
+				ORDER BY n.birth_time DESC, n.id DESC LIMIT 1
+			`;
+			A(newest !== undefined, "the first note is below itself");
+			last_id = newest["id"] as number;
+			const times = await tx`
+				SELECT DISTINCT to_json(birth_time) #>> '{}' AS birth_time
+				FROM pkm.notes_with_history
+				WHERE owner_id = ${owner_id} AND birth_time = ANY (${comments.map((c) => c.created_at)}::timestamptz[])
+			`;
+			for (const row of times) {
+				imported_times.add(Date.parse(row["birth_time"] as string));
 			}
 		}
 		const root_id = (root?.["id"] as number | undefined) ?? last_id;
@@ -150,7 +162,7 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 		let imported = 0;
 		let already = 0;
 		for (const comment of comments) {
-			if (times.has(Date.parse(comment.created_at))) {
+			if (imported_times.has(Date.parse(comment.created_at))) {
 				already++;
 				continue;
 			}
