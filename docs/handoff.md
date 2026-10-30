@@ -23,18 +23,27 @@ Built in one session, from the schema which was already here:
   for agents; `--agent` marks what an agent writes.
 - The owner's Twitter archive imports whole: 19,302 tweets, 3,367 of them
   threaded, in 1.9 s. A gist's 101 comments import as a thread in 1 s.
-- Tests: `pnpm test` (the schema's rules, and the shared code, 75 tests)
+- Tests: `pnpm test` (the schema's rules, and the shared code, 87 tests)
   and `pnpm test:e2e` (8 scenarios in headless Chrome, or Firefox with
   PKM_E2E_BROWSER=firefox, on a database and server of their own). pglite-eval's run of the schema tests still
   passes, skipping three which PGlite can't run.
 - Times on this machine, against the imported tweets: pages 3–31 ms,
   search 10–15 ms, similar notes about 75 ms, posting 20–30 ms.
 
-Every commit went through the five reviewers in AGENTS.md, in three
-batches, and their findings were fixed (about 40 of them, many found by
-several reviewers), except where a commit says why not. The last batch,
-of fe43dbf..7b5c3d2, may still have been running at the end; its output
-is in ~/.ai-code-reviews/*/fe43dbf..7b5c3d2.
+The commits went through the five reviewers in AGENTS.md in four
+batches (0b2ebc4..6a81d62, 5a93774..fdfa83a, fdfa83a..fe43dbf,
+fe43dbf..7b5c3d2, and a last one from 7b5c3d2), whose output is in
+~/.ai-code-reviews/. About 60 findings were fixed, many found by several
+reviewers. Left as they are, on purpose:
+
+- A search's highlighting uses JavaScript's case folding, which doesn't
+  match İ to i, though PostgreSQL's ILIKE, and so the search, does. The
+  note is listed, unmarked.
+- The `[[` picker's lookups go through /api/notes, which also finds the
+  notes they refer to, a few milliseconds per 150 ms pause, and logs them
+  as searches.
+- Making the FK from parent_id DEFERRABLE, for a future sync which
+  copies notes in id order.
 
 Tried in Chrome 156 and Firefox 159, headless, on Linux. Not on a real
 iPhone: Chrome's emulation shows the layout at 440 px, but not iOS
