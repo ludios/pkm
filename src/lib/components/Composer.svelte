@@ -185,6 +185,12 @@
 		if (picking === null || choices.length === 0) {
 			return false;
 		}
+		// The caret may have left the "[[" without typing, as by a click; then the key is the text's
+		const caret = textarea?.selectionStart;
+		if (caret === undefined || picker_query(text, caret)?.start !== picking.start) {
+			close_picker();
+			return false;
+		}
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 			choice = (choice + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length;
 		} else if ((event.key === "Enter" && !event.ctrlKey && !event.metaKey) || event.key === "Tab") {

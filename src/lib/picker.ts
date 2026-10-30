@@ -34,11 +34,13 @@ export function picker_query(text: string, caret: number): PickerQuery | null {
  * @param picked what `picker_query` found
  * @param url    the chosen note's URL
  * @returns the text with "[[…" replaced by the URL, which gets a line of its
- *          own if the "[[" started one, and where the caret goes after it
+ *          own if the "[[" started one, and where the caret goes after it;
+ *          the rest of a word the caret is in goes too, as part of the query
  */
 export function insert_picked(text: string, caret: number, picked: PickerQuery, url: string): { text: string; caret: number } {
 	const before = text.slice(0, picked.start);
-	const after = text.slice(caret);
+	const rest_of_word = /^[^\s[\]]*/.exec(text.slice(caret))![0];
+	const after = text.slice(caret + rest_of_word.length);
 	const inserted = picked.line_start && !after.startsWith("\n") ? url + "\n" : url;
 	return { text: before + inserted + after, caret: before.length + inserted.length };
 }

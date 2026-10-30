@@ -24,6 +24,11 @@ describe("insert_picked", () => {
 		});
 	});
 
+	it("takes the rest of the word the caret is in as part of the query", () => {
+		const text = "see [[tomatoes later";
+		expect(insert_picked(text, 9, picker_query(text, 9)!, "U")).toEqual({ text: "see U later", caret: 5 });
+	});
+
 	it("puts the URL inline otherwise, keeping what follows the caret", () => {
 		const text = "see [[pgl and more";
 		expect(insert_picked(text, 9, picker_query(text, 9)!, "https://p.example/n/5")).toEqual({
