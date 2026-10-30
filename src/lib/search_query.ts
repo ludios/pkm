@@ -20,6 +20,9 @@ const TERM = /(-?)(?:"([^"]*)"?|(\S+))/g;
 const DATE_TERM = /^(before|after|during):(\d{4})(?:-(\d\d)(?:-(\d\d))?)?$/;
 
 /**
+ * @param year  a year as written, e.g. 50 for the year 50
+ * @param month 0 for January, as JavaScript counts; 12 is next January
+ * @param day   1 for the first day; one past the month's last is the next month's first
  * @returns midnight UTC at the start of the day; unlike Date.UTC, it doesn't
  *          take years 0 to 99 for 1900 to 1999
  */
@@ -31,14 +34,14 @@ function utc(year: number, month: number, day: number): Date {
 
 /**
  * @returns the UTC dates on which the year, month, or day which `match` names
- *          begins and after which it ends, as ISO 8601; null if there's no such date
+ *          begins and after which it ends, as ISO 8601, the end null if it
+ *          would be in the year 10000; null if there's no such date
  */
-function period(match: RegExpExecArray): [string, string] | null {
+function period(match: RegExpExecArray): [string, string | null] | null {
 	const year = Number(match[2]);
 	const month = match[3] === undefined ? null : Number(match[3]) - 1;
 	const day = match[4] === undefined ? null : Number(match[4]);
-	// Its end must still have a four-digit year
-	if (year < 1 || year > 9998) {
+	if (year < 1) {
 		return null;
 	}
 	const start = utc(year, month ?? 0, day ?? 1);
@@ -46,7 +49,7 @@ function period(match: RegExpExecArray): [string, string] | null {
 		return null;
 	}
 	const end = utc(year + (month === null ? 1 : 0), (month ?? 0) + (month !== null && day === null ? 1 : 0), (day ?? 1) + (day === null ? 0 : 1));
-	return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
+	return [start.toISOString().slice(0, 10), end.getUTCFullYear() > 9999 ? null : end.toISOString().slice(0, 10)];
 }
 
 /**
@@ -69,7 +72,8 @@ export function parse_query(text: string): SearchQuery {
 		}
 		const date = minus === "" && word !== undefined ? DATE_TERM.exec(word) : null;
 		const bounds = date === null ? null : period(date);
-		if (date !== null && bounds !== null) {
+		// after: and during: need the period's end, which PostgreSQL can't take past 9999
+		if (date !== null && bounds !== null && (date[1] === "before" || bounds[1] !== null)) {
 			const [start, end] = bounds;
 			const [from, until] = date[1] === "before" ? [null, start] : date[1] === "after" ? [end, null] : [start, end];
 			if (from !== null && (query.from === null || from > query.from)) {

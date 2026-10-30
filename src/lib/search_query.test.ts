@@ -41,10 +41,13 @@ describe("parse_query's dates", () => {
 		expect(parse_query("during:2022 before:2022-07")).toMatchObject({ from: "2022-01-01", until: "2022-07-01" });
 	});
 
-	it("takes years 1 to 9998 as they are", () => {
+	it("takes the years 1 to 9999 as they are, but no end in the year 10000", () => {
 		expect(parse_query("during:0001")).toMatchObject({ from: "0001-01-01", until: "0002-01-01" });
-		expect(parse_query("during:9998-12-31")).toMatchObject({ from: "9998-12-31", until: "9999-01-01" });
-		expect(parse_query("during:9999 before:0000")).toMatchObject({ include: ["during:9999", "before:0000"], from: null, until: null });
+		expect(parse_query("before:9999")).toMatchObject({ include: [], from: null, until: "9999-01-01" });
+		expect(parse_query("during:9999-06")).toMatchObject({ include: [], from: "9999-06-01", until: "9999-07-01" });
+		expect(parse_query("during:9999 after:9999-12-31 before:0000")).toMatchObject({
+			include: ["during:9999", "after:9999-12-31", "before:0000"], from: null, until: null,
+		});
 	});
 
 	it("takes an impossible date, or a negated one, as a word", () => {
