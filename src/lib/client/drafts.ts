@@ -27,8 +27,11 @@ export function load_draft(key: string): string | null {
 	return storage()?.getItem(PREFIX + key) ?? null;
 }
 
-/** Save `text` as the draft for `key`; an empty text removes it */
-export function save_draft(key: string, text: string): void {
+/**
+ * Save `text` as the draft for `key`; an empty text removes it
+ * @returns whether it was saved, which it isn't when storage is unavailable or full
+ */
+export function save_draft(key: string, text: string): boolean {
 	const s = storage();
 	try {
 		if (text === "") {
@@ -36,18 +39,20 @@ export function save_draft(key: string, text: string): void {
 		} else {
 			s?.setItem(PREFIX + key, text);
 		}
+		return s !== null;
 	} catch (error) {
 		log.warn("could not save the draft {key}; it won't survive a reload: {error}", { key, error });
+		return false;
 	}
 }
 
 /**
- * Move the draft for `from` to `to`, unless `to` has one of its own
+ * Move the draft for `from` to `to`, unless `to` has one of its own; if it
+ * can't be saved as `to`'s, it stays `from`'s
  */
 export function move_draft(from: string, to: string): void {
 	const text = load_draft(from);
-	if (text !== null && load_draft(to) === null) {
-		save_draft(to, text);
+	if (text !== null && load_draft(to) === null && save_draft(to, text)) {
 		save_draft(from, "");
 	}
 }
