@@ -111,9 +111,10 @@ Delayed: attachments and images, previews of URLs, the agenda
 - `/n/<id>`: the note's whole thread, flat in time order, with the note
   highlighted and scrolled to; a reply whose parent isn't the note above
   it says which it replies to. A thread of more than 1000 notes shows the
-  1000 around the note, with links to its first and newest. At the
-  bottom, a composer which continues the thread from its newest note.
-  Below the thread: notes which quote this one.
+  1000 around the note, with links to the 1000 before and after, and to
+  its first and newest. At the bottom, a composer which continues the
+  thread from its newest note, with one draft per thread. Below the
+  thread: notes which quote this one.
 - `/login`, `/logout`.
 
 Each note: its body; a meta line with its time (a link to its page) and
