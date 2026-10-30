@@ -19,9 +19,6 @@ const log = getLogger(["pkm", "notes"]);
 /** The most notes a page may hold */
 export const MAX_PAGE = 200;
 
-/** The most notes a thread page shows; more would be a slow page */
-export const MAX_THREAD = 2000;
-
 /** A note which doesn't exist, or isn't the owner's */
 export class NoteNotFoundError extends Error {
 	readonly note_id: number;
@@ -214,7 +211,7 @@ export async function list_notes(
 
 /**
  * The thread which a note is in: its first note and every reply below,
- * oldest first, at most MAX_THREAD of them.
+ * oldest first. All of it: the longest imported thread has 102 notes.
  *
  * @throws NoteNotFoundError
  */
@@ -233,10 +230,9 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		FROM pkm.notes AS n
 		WHERE n.id IN (SELECT id FROM down)
 		ORDER BY n.birth_time, n.id
-		LIMIT ${MAX_THREAD}
 	`);
 	if (!notes.some((n) => n.id === note_id)) {
-		// Missing, or another owner's, or past MAX_THREAD
+		// Missing, or another owner's
 		throw new NoteNotFoundError(note_id);
 	}
 	return { notes, related: await find_related(sql, owner_id, notes, origins), next: null };
@@ -375,15 +371,16 @@ export async function quoted_by(sql: Sql, owner_id: number, id: number, origins:
 	const tweet_ids = (await sql`
 		SELECT id::text FROM pkm.tweets WHERE owner_id = ${owner_id} AND note_id = ${id}
 	`).map((row) => row["id"] as string);
-	const patterns = [`%/n/${id}%`, ...tweet_ids.map((tweet_id) => `%/status%/${tweet_id}%`)];
+	// Each pattern ends where the id does, so that /n/1 doesn't find /n/10
+	const patterns = [`/n/${id}([^0-9]|$)`, ...tweet_ids.map((tweet_id) => `/status(es)?/${tweet_id}([^0-9]|$)`)];
 	const candidates = to_notes(await sql`
 		SELECT ${note_columns(sql)}
 		FROM pkm.notes AS n
-		WHERE n.owner_id = ${owner_id} AND n.id != ${id} AND n.body ILIKE ANY (${patterns}::text[])
+		WHERE n.owner_id = ${owner_id} AND n.id != ${id} AND n.body ~ ANY (${patterns}::text[])
 		ORDER BY n.birth_time DESC, n.id DESC
 		LIMIT ${MAX_PAGE}
 	`);
-	// The patterns also match /n/<id>0 and URLs at other origins
+	// The patterns also match URLs at other origins
 	return candidates.filter((note) => find_refs(note.body, origins).some((ref) =>
 		ref.kind === "note" ? ref.id === id : tweet_ids.includes(ref.id),
 	));
