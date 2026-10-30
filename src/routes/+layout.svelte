@@ -43,6 +43,10 @@
 			q = "";
 			search?.blur();
 			run_search();
+		} else if (event.key === "ArrowDown") {
+			event.preventDefault();
+			search?.blur();
+			select(1);
 		} else if (event.key === "Enter") {
 			event.preventDefault();
 			run_search();
@@ -51,6 +55,34 @@
 				search?.blur();
 			}
 		}
+	}
+
+	/** @returns the notes on the page which j and k move between: not embeds, and not ones being edited */
+	function selectable(): HTMLElement[] {
+		return [...document.querySelectorAll<HTMLElement>("article.note")];
+	}
+
+	/**
+	 * Select the note `step` notes after the selected one, or the first.
+	 * @param step 1 for the next note, -1 for the one before
+	 */
+	function select(step: number): void {
+		const notes = selectable();
+		const current = notes.findIndex((n) => n.hasAttribute("data-selected"));
+		const next = notes[current === -1 ? 0 : Math.min(Math.max(current + step, 0), notes.length - 1)];
+		if (next === undefined) {
+			return;
+		}
+		notes[current]?.removeAttribute("data-selected");
+		next.setAttribute("data-selected", "");
+		next.scrollIntoView({ block: "nearest" });
+	}
+
+	/** Press the selected note's button or link marked with data-key=`key` */
+	function act(key: string): boolean {
+		const target = document.querySelector<HTMLElement>(`article.note[data-selected] > .meta [data-key="${key}"]`);
+		target?.click();
+		return target !== null;
 	}
 
 	function is_typing(target: EventTarget | null): boolean {
@@ -77,6 +109,13 @@
 				event.preventDefault();
 				composer.focus();
 				composer.scrollIntoView({ block: "center" });
+			}
+		} else if (event.key === "j" || event.key === "k") {
+			event.preventDefault();
+			select(event.key === "j" ? 1 : -1);
+		} else if (["o", "r", "q", "e"].includes(event.key) || event.key === "Enter") {
+			if (act(event.key === "Enter" ? "o" : event.key)) {
+				event.preventDefault();
 			}
 		}
 	}

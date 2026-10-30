@@ -145,7 +145,7 @@
 
 	{#if !editing}
 		<div class="meta label">
-			<a class="time" href={note_path(note.id)}><Time iso={note.birth_time} full={focused} /></a>
+			<a class="time" href={note_path(note.id)} data-key="o"><Time iso={note.birth_time} full={focused} /></a>
 			{#if note.agent !== null}
 				<span class="agent">by {note.agent}</span>
 			{/if}
@@ -153,9 +153,9 @@
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
 			{/if}
 			<span class="actions">
-				<button type="button" class="label-button" onclick={() => { replying = !replying; }}>Reply</button>
-				<button type="button" class="label-button" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
-				<button type="button" class="label-button" onclick={start_editing}>Edit</button>
+				<button type="button" class="label-button" data-key="r" onclick={() => { replying = !replying; }}>Reply</button>
+				<button type="button" class="label-button" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
+				<button type="button" class="label-button" data-key="e" onclick={start_editing}>Edit</button>
 			</span>
 		</div>
 	{/if}
@@ -182,8 +182,20 @@
 
 <style>
 	.note {
+		position: relative;
 		padding: 14px 0 10px;
 		border-bottom: 1px solid var(--rule);
+	}
+
+	/* Chosen with j and k (see +layout.svelte): a bar in the gutter, inset from the rules */
+	.note:global([data-selected])::before {
+		content: "";
+		position: absolute;
+		left: -12px;
+		top: 14px;
+		bottom: 10px;
+		width: 2px;
+		background-color: var(--accent);
 	}
 
 	.focused {
