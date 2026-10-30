@@ -20,10 +20,13 @@ const COMMON = new Set(`
  * @param text a draft
  * @param max  how many words, at most
  * @returns the draft's longest words of four or more letters, lowercased,
- *          leaving out common ones; longer words are rarer, so tell more
+ *          leaving out common ones and URLs; longer words are rarer, so tell
+ *          more. A URL's host, such as this site's in a quoted note's URL,
+ *          says nothing about what the draft is about.
  */
 export function distinctive_words(text: string, max = 6): string[] {
-	const words = new Set(text.toLowerCase().match(/[\p{L}\p{N}_'-]{4,}/gu) ?? []);
+	const prose = text.toLowerCase().replace(/[a-z][a-z0-9+.-]*:\/\/\S+/g, " ");
+	const words = new Set(prose.match(/[\p{L}\p{N}][\p{L}\p{N}_'-]{3,}/gu) ?? []);
 	return [...words]
 		.filter((w) => !COMMON.has(w) && !/^\d+$/.test(w))
 		.toSorted((a, b) => b.length - a.length)
