@@ -106,7 +106,7 @@
 <svelte:window {onpageshow} />
 
 <section class="compose">
-	<Composer draft_key="new" placeholder="Write a note" submit_label="Post" main onsubmit={post} {ontext}>
+	<Composer draft_key="new" placeholder="Write a note — [[ to refer to another" submit_label="Post" main onsubmit={post} {ontext} url_of={(id) => store.url_of(id)}>
 		{#snippet header()}
 			{#if joining}
 				<div class="joining">

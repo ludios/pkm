@@ -146,6 +146,7 @@
 			initial={note.body}
 			autofocus
 			onsubmit={save}
+			url_of={(id) => store.url_of(id)}
 			oncancel={stop_editing}
 		/>
 		<div class="actions label">
@@ -191,6 +192,7 @@
 				submit_label="Reply"
 				autofocus
 				onsubmit={reply}
+				url_of={(id) => store.url_of(id)}
 				oncancel={stop_replying}
 			/>
 		</div>

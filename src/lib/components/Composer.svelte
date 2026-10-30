@@ -17,7 +17,10 @@
 
 <script lang="ts">
 	import { tick, untrack, type Snippet } from "svelte";
+	import { api } from "#lib/client/api.ts";
 	import { load_draft, save_draft } from "#lib/client/drafts.ts";
+	import { excerpt, type Note, type NotesPage } from "#lib/note.ts";
+	import { insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
 
 	interface Props {
 		/** Where the draft is saved, e.g. "new", "reply:12", "edit:12" */
@@ -37,9 +40,11 @@
 		ontext?:      (text: string) => void;
 		/** Shown above the text, e.g. what it will reply to */
 		header?:      Snippet;
+		/** Makes the URL which refers to a note; without it, "[[" looks for nothing */
+		url_of?:      (id: number) => string;
 	}
 
-	let { draft_key, placeholder, submit_label, initial = "", main = false, autofocus = false, onsubmit, oncancel, ontext, header }: Props = $props();
+	let { draft_key, placeholder, submit_label, initial = "", main = false, autofocus = false, onsubmit, oncancel, ontext, header, url_of }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let text = $state(initial);
@@ -113,6 +118,81 @@
 		ontext?.(text);
 	}
 
+	// "[[" and some words look for a note, whose URL replaces them when picked
+	let picking = $state<PickerQuery | null>(null);
+	let choices = $state<Note[]>([]);
+	let choice  = $state(0);
+	let picker_timer: ReturnType<typeof setTimeout> | undefined;
+	let picker_asked = 0;
+
+	function close_picker(): void {
+		clearTimeout(picker_timer);
+		picker_asked++;
+		picking = null;
+		choices = [];
+	}
+
+	function update_picker(): void {
+		const caret = textarea?.selectionStart;
+		const query = url_of === undefined || caret === undefined ? null : picker_query(text, caret);
+		if (query === null || query.query.trim().length < 2) {
+			close_picker();
+			picking = query;
+			return;
+		}
+		picking = query;
+		clearTimeout(picker_timer);
+		picker_timer = setTimeout(async () => {
+			const asked = ++picker_asked;
+			try {
+				const page = await api<NotesPage>("GET", `/api/notes?limit=6&q=${encodeURIComponent(query.query)}`);
+				// A slower answer to what was typed before mustn't replace a newer one
+				if (asked === picker_asked) {
+					choices = page.notes;
+					choice = 0;
+				}
+			} catch {
+				// Nothing to pick from, then; the text is still there
+			}
+		}, 150);
+	}
+
+	async function pick(note: Note): Promise<void> {
+		const el = textarea;
+		if (picking === null || url_of === undefined || el === undefined) {
+			return;
+		}
+		const result = insert_picked(text, el.selectionStart, picking, url_of(note.id));
+		text = result.text;
+		changed();
+		close_picker();
+		el.focus();
+		await tick();
+		el.setSelectionRange(result.caret, result.caret);
+	}
+
+	function onpickerkey(event: KeyboardEvent): boolean {
+		if (picking === null || choices.length === 0) {
+			return false;
+		}
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			choice = (choice + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length;
+		} else if ((event.key === "Enter" && !event.ctrlKey && !event.metaKey) || event.key === "Tab") {
+			void pick(choices[choice]!);
+		} else if (event.key === "Escape") {
+			close_picker();
+		} else {
+			return false;
+		}
+		event.preventDefault();
+		return true;
+	}
+
+	function oninput(): void {
+		changed();
+		update_picker();
+	}
+
 	async function submit(): Promise<void> {
 		if (busy || text.trim() === "") {
 			return;
@@ -145,6 +225,9 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
+		if (onpickerkey(event)) {
+			return;
+		}
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
 			event.preventDefault();
 			void submit();
@@ -168,10 +251,21 @@
 		rows={main ? 3 : 2}
 		readonly={busy}
 		data-main-composer={main ? "" : undefined}
-		oninput={changed}
+		{oninput}
+		onblur={close_picker}
 		{onfocus}
 		{onkeydown}
 	></textarea>
+	{#if picking !== null && choices.length > 0}
+		<ul class="picker" role="listbox" aria-label="Notes to refer to">
+			{#each choices as note, i (note.id)}
+				<li role="option" aria-selected={i === choice}>
+					<!-- mousedown would take the focus from the text, and close the list -->
+					<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => pick(note)}>{excerpt(note.body, 100)}</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	<div class="row">
 		{#if error}
 			<span class="error">{error}</span>
@@ -197,6 +291,30 @@
 		resize: none;
 		line-height: 1.45;
 		overflow-wrap: anywhere;
+	}
+
+	.picker {
+		list-style: none;
+		margin: -6px 0 0;
+		padding: 4px 0;
+		border: 1px solid var(--rule-strong);
+		border-top: none;
+	}
+
+	.picker button {
+		display: block;
+		width: 100%;
+		text-align: left;
+		border: none;
+		padding: 6px 10px;
+		font-size: 14px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.picker [aria-selected="true"] button {
+		background-color: var(--tint);
 	}
 
 	.row {

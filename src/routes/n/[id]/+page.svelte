@@ -71,7 +71,7 @@
 </div>
 
 <section class="continue">
-	<Composer draft_key="thread:{store.notes[0]?.id ?? data.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} />
+	<Composer draft_key="thread:{store.notes[0]?.id ?? data.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} url_of={(id) => store.url_of(id)} />
 </section>
 
 {#if quoting.notes.length > 0}
