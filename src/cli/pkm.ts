@@ -162,7 +162,7 @@ async function run(command: string, args: string[], options: Options): Promise<v
 				break;
 			case "thread": {
 				const id = parse_id(args[0]);
-				print_notes((await get_thread(sql, await owner_of(sql, options), id, [])).notes, options, id);
+				print_notes((await get_thread(sql, await owner_of(sql, options), id, [], Infinity)).notes, options, id);
 				break;
 			}
 			case "recent":

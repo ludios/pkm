@@ -50,11 +50,19 @@ describe("get_thread", () => {
 		expect([page.before, page.after]).toEqual([5, 5]);
 		expect(page.first.id).toBe(chain[0]);
 		expect(page.end.id).toBe(chain.at(-1));
+		expect([page.previous_id, page.next_id]).toEqual([chain[4], chain[1005]]);
 	});
 
 	it("keeps the window inside the thread at its end", async () => {
 		const page = await get_thread(sql, owner_id, chain.at(-1)!, []);
 		expect(page.notes.at(-1)!.id).toBe(chain.at(-1));
 		expect([page.before, page.after]).toEqual([10, 0]);
+		expect(page.next_id).toBeNull();
+	});
+
+	it("gives the whole thread when asked to", async () => {
+		const page = await get_thread(sql, owner_id, chain[505]!, [], Infinity);
+		expect(page.notes).toHaveLength(chain.length);
+		expect([page.previous_id, page.next_id]).toEqual([null, null]);
 	});
 });

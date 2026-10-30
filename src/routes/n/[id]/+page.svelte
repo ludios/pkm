@@ -62,8 +62,12 @@
 </svelte:head>
 
 <div class="thread">
-	{#if data.thread.before > 0}
-		<p class="more label"><a href={note_path(data.thread.first.id)}>{data.thread.before} earlier notes, from the first</a></p>
+	{#if data.thread.previous_id !== null}
+		<p class="more label">
+			{data.thread.before} earlier notes:
+			<a href={note_path(data.thread.previous_id)}>the ones before these</a> ·
+			<a href={note_path(data.thread.first.id)}>the first</a>
+		</p>
 	{/if}
 	{#each store.notes as note, i (note.id)}
 		<NoteView
@@ -76,8 +80,15 @@
 			ondeleted={() => deleted(note)}
 		/>
 	{/each}
-	{#if data.thread.after > 0}
-		<p class="more label"><a href={note_path(data.thread.end.id)}>{data.thread.after} later notes, to the newest</a></p>
+	{#if data.thread.next_id !== null}
+		<p class="more label">
+			{data.thread.after} later notes:
+			<a href={note_path(data.thread.next_id)}>the ones after these</a> ·
+			<a href={note_path(data.thread.end.id)}>the newest</a>
+		</p>
+	{/if}
+	{#if store.last_added !== null && !store.notes.some((n) => n.id === store.last_added?.id)}
+		<p class="more label">Posted, after the notes shown · <a href={note_path(store.last_added.id)}>see it</a></p>
 	{/if}
 </div>
 

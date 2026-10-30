@@ -250,11 +250,12 @@ export async function thread_members(sql: Sql, owner_id: number, note_ids: reado
 
 /**
  * The thread which a note is in, oldest first: all of it, or for a thread
- * of more than MAX_THREAD notes, the MAX_THREAD around the note.
+ * of more than `max` notes, the `max` around the note.
  *
+ * @param max how many notes at most; Infinity for all of them
  * @throws NoteNotFoundError
  */
-export async function get_thread(sql: Sql, owner_id: number, note_id: number, origins: readonly string[]): Promise<ThreadPage> {
+export async function get_thread(sql: Sql, owner_id: number, note_id: number, origins: readonly string[], max = MAX_THREAD): Promise<ThreadPage> {
 	const members = (await thread_members(sql, owner_id, [note_id])).get(note_id);
 	if (members === undefined) {
 		// Missing, or another owner's
@@ -262,8 +263,8 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 	}
 	const at = members.findIndex((m) => m.id === note_id);
 	A.gte(at, 0);
-	const from = Math.max(0, Math.min(at - MAX_THREAD / 2, members.length - MAX_THREAD));
-	const shown = members.slice(from, from + MAX_THREAD);
+	const from = Math.max(0, Math.min(at - Math.floor(max / 2), members.length - max));
+	const shown = members.slice(from, from + max);
 	const by_id = new Map((await get_notes(sql, owner_id, shown.map((m) => m.id))).map((n) => [n.id, n]));
 	const notes = shown.flatMap((m) => by_id.get(m.id) ?? []);
 	return {
@@ -274,6 +275,8 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		end:     members.at(-1)!,
 		before:  from,
 		after:   members.length - from - shown.length,
+		previous_id: members[from - 1]?.id ?? null,
+		next_id:     members[from + shown.length]?.id ?? null,
 	};
 }
 
