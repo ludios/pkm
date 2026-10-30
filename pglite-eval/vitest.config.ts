@@ -16,8 +16,10 @@ export default defineConfig({
 		// PGlite has one backend, which runs one transaction at a time, so a
 		// test which commits on one connection while another's transaction is
 		// open can only time out, and leaves that transaction to break the
-		// rest of its file.
-		testNamePattern: /^(?!.*while an edit which began earlier is uncommitted)/,
+		// rest of its file. And its clock ticks in milliseconds, so updates
+		// within one share a row_start, and periods keeps no history for the
+		// empty periods between them.
+		testNamePattern: /^(?!.*(while an edit which began earlier is uncommitted|under REPEATABLE READ which another move|records the agent which wrote each revision))/,
 		testTimeout: 10_000,
 	},
 });
