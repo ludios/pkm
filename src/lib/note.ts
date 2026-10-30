@@ -1,0 +1,69 @@
+// Model-output: Claude Opus 5.5
+
+// A note as the server sends it to the browser and the CLI prints it.
+
+export type Format = "text" | "markdown" | "html";
+
+export const FORMATS: readonly Format[] = ["text", "markdown", "html"];
+
+export interface Note {
+	id:          number;
+	/** When it was written, ISO 8601 with microseconds and +00:00 */
+	birth_time:  string;
+	/** The note it replies to, or null */
+	parent_id:   number | null;
+	revision:    number;
+	format:      Format;
+	body:        string;
+	/** The agent which wrote this revision, or null for the owner */
+	agent:       string | null;
+	/** How many notes reply to this one directly */
+	reply_count: number;
+}
+
+/**
+ * A place in a list of notes ordered by (birth_time, id): a list continues
+ * after the note it names.
+ */
+export interface Cursor {
+	birth_time: string;
+	id:         number;
+}
+
+/**
+ * Notes which a page refers to without listing them itself: the notes which
+ * its notes reply to, and the ones they transclude, two deep.
+ */
+export interface Related {
+	/** Notes by id. An id which a note refers to but which is missing here doesn't exist. */
+	notes:       Record<number, Note>;
+	/** The note which each imported tweet became, by tweet id; a tweet missing here wasn't imported */
+	tweet_notes: Record<string, number>;
+}
+
+/** A page of notes: a timeline, search results, or a thread */
+export interface NotesPage {
+	notes:   Note[];
+	related: Related;
+	/** Where the next page starts, or null if this is the last */
+	next:    Cursor | null;
+}
+
+/**
+ * @returns the note's first line which has any text, without markdown's
+ *          leading markers, cut to about `max` characters; a line which is
+ *          only a URL counts only if the note has nothing else
+ */
+export function excerpt(body: string, max = 120): string {
+	const lines = body.split("\n").map((l) => l.replace(/^\s*(?:[#>*+-]+|\d+\.)\s+/, "").trim()).filter((l) => l !== "");
+	const line = lines.find((l) => !/^https?:\/\/\S+$/.test(l)) ?? lines[0] ?? "";
+	if (line.length <= max) {
+		return line;
+	}
+	return line.slice(0, max - 1).trimEnd() + "…";
+}
+
+/** @returns the path of the note's page */
+export function note_path(id: number): string {
+	return `/n/${id}`;
+}
