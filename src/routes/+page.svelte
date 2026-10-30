@@ -93,12 +93,15 @@
 	async function post(body: string): Promise<void> {
 		// The page may show another search by the time the server answers
 		const list = store;
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
+		// The next note, typed while this one is on its way, may join a thread of its own
+		const joined = joining;
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joined?.thread_end ?? null });
 		list.add(result.note, result.related);
 		// The page may show another list by now, which may not have it
 		posted_unlisted = list === store && list.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
-		joining = null;
-		similar = [];
+		if (joining === joined) {
+			joining = null;
+		}
 	}
 </script>
 

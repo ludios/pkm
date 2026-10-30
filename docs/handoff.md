@@ -75,9 +75,12 @@ Astra (consulted at the start) agreed on. So, all revisable:
 - A TypeScript CLI on PostgreSQL directly, with the server's own queries
   (Fable; Astra preferred HTTP, for auth and conflicts). It starts in
   50 ms, so Rust would buy nothing.
-- Posting isn't optimistic: the composer keeps its text, read-only,
-  until the server answers. No outbox, so no duplicate posts on retry;
-  an outbox with an idempotency key would need a column.
+- Posting isn't optimistic: a note is listed once the server answers.
+  The main composers empty at once, to take the next note meanwhile,
+  and their draft keeps the note until the server has it (Fable and
+  Astra agreed on this later that night). No outbox. A post whose answer
+  is lost after the server committed it is posted again if retried; an
+  idempotency key would prevent that, but needs a column.
 - New notes are markdown with GitHub-comment line breaks; links only for
   URLs with a scheme (fuzzy linking made links of foo.ts and README.md).
 - Search is substrings, all must match, newest first, without an index

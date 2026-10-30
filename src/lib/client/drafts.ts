@@ -46,6 +46,24 @@ export function save_draft(key: string, text: string): boolean {
 	}
 }
 
+/** @returns two texts as one draft: the first, a blank line, and the second; either may be empty */
+export function join_drafts(first: string, second: string): string {
+	return first === "" || second === "" ? first + second : `${first}\n\n${second}`;
+}
+
+/**
+ * @param draft a draft which may start with `sent`, as join_drafts put it there
+ * @param sent the text of a note posted from the draft
+ * @returns the rest of the draft, or all of it if it doesn't start with `sent`
+ */
+export function unsent(draft: string, sent: string): string {
+	if (!draft.startsWith(sent)) {
+		return draft;
+	}
+	const rest = draft.slice(sent.length);
+	return rest.startsWith("\n\n") ? rest.slice(2) : rest;
+}
+
 /**
  * Move the draft for `from` to `to`, unless `to` has one of its own; if it
  * can't be saved as `to`'s, it stays `from`'s

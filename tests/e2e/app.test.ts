@@ -125,8 +125,8 @@ describe("writing", () => {
 		await page.keyboard.press("n");
 		await page.keyboard.type("a first note\nwith `code`");
 		await ctrl_enter();
-		await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.value === "");
-		expect(await page.$eval("article.note .body", (e) => e.textContent?.trim())).toBe("a first note\nwith code");
+		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "a first note\nwith code");
+		expect(await composer_text()).toBe("");
 		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new"))).toBeNull();
 	});
 
@@ -136,6 +136,54 @@ describe("writing", () => {
 		await page.keyboard.type("half written");
 		await page.reload({ waitUntil: "networkidle0" });
 		expect(await composer_text()).toBe("half written");
+		await clear_composer();
+	});
+
+	it("takes the next note while one is on its way, and gives back one which failed", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		const draft = async () => await page.evaluate(() => localStorage.getItem("pkm-draft:new"));
+		// Posts wait for the test to let them through, or fail them
+		let posting: HTTPRequest | null = null;
+		const hold = (request: HTTPRequest): void => {
+			if (request.method() === "POST" && new URL(request.url()).pathname === "/api/notes") {
+				posting = request;
+			} else {
+				void request.continue();
+			}
+		};
+		const posted = async (): Promise<HTTPRequest> => {
+			await page.waitForFunction(() => document.querySelector("form.composer button[type=submit]")?.textContent === "…");
+			expect(posting).not.toBeNull();
+			const request = posting!;
+			posting = null;
+			return request;
+		};
+		await page.setRequestInterception(true);
+		page.on("request", hold);
+		try {
+			await page.click("[data-main-composer]");
+			await page.keyboard.type("on its way");
+			await ctrl_enter();
+			const first = await posted();
+			await page.keyboard.type("typed meanwhile");
+			expect(await composer_text()).toBe("typed meanwhile");
+			expect(await draft()).toBe("on its way\n\ntyped meanwhile");
+			await first.continue();
+			await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "on its way");
+			expect(await composer_text()).toBe("typed meanwhile");
+			expect(await draft()).toBe("typed meanwhile");
+
+			await ctrl_enter();
+			const second = await posted();
+			await page.keyboard.type("and more");
+			await second.abort();
+			await page.waitForSelector("form.composer .error");
+			expect(await composer_text()).toBe("typed meanwhile\n\nand more");
+			expect(await draft()).toBe("typed meanwhile\n\nand more");
+		} finally {
+			page.off("request", hold);
+			await page.setRequestInterception(false);
+		}
 		await clear_composer();
 	});
 
@@ -180,7 +228,7 @@ describe("writing", () => {
 		expect(await composer_text()).toBe(`${base}/n/${seed.postgres}\n`);
 		await page.keyboard.type("quoting it");
 		await ctrl_enter();
-		await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.value === "");
+		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.includes("quoting it"));
 		const embedded = await page.$eval("article.note .embed", (e) => e.textContent);
 		expect(embedded).toContain("PostgreSQL has system versioning");
 	});
