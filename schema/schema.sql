@@ -17,5 +17,6 @@ $$ LANGUAGE plpgsql;
 \ir users.sql
 \ir sessions.sql
 \ir notes.sql
+\ir tweets.sql
 \ir date_mentions.sql
 \ir viewings.sql
