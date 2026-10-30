@@ -24,6 +24,11 @@ second import skips the tweets already imported:
 
 	pnpm -s pkm import-twitter ~/twitter-archive.zip
 
+A gist and its comments become a thread; run it again later to add the
+comments written since:
+
+	pnpm -s pkm import-gist https://gist.github.com/someone/c5e71df6…
+
 ## Using it
 
 - Write in the box at the top; Ctrl+Enter (⌘+Enter) posts. What's typed
