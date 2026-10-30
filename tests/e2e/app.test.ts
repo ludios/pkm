@@ -299,6 +299,38 @@ describe("finding", () => {
 		await page.waitForFunction(() => location.search === "");
 	});
 
+	it("leaves a search with Escape while the search is still on its way", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		// The search's data waits until after Escape
+		let holding = true;
+		const held: HTTPRequest[] = [];
+		const hold = (request: HTTPRequest): void => {
+			if (holding && request.url().includes("__data.json")) {
+				held.push(request);
+			} else {
+				void request.continue();
+			}
+		};
+		await page.setRequestInterception(true);
+		page.on("request", hold);
+		try {
+			await page.focus("input.search");
+			await page.keyboard.type("tomat");
+			while (held.length === 0) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+			await page.keyboard.press("Escape");
+			holding = false;
+			await Promise.all(held.map((request) => request.continue()));
+			await page.waitForNetworkIdle();
+		} finally {
+			page.off("request", hold);
+			await page.setRequestInterception(false);
+		}
+		expect(new URL(page.url()).search).toBe("");
+		expect(await page.$eval("input.search", (e) => (e as HTMLInputElement).value)).toBe("");
+	});
+
 	it("shows a search's words in the box before any script runs", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		const rendered = await page.evaluate(async () => {

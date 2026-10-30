@@ -1,7 +1,7 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { afterNavigate, goto } from "$app/navigation";
-	import { page } from "$app/state";
+	import { navigating, page } from "$app/state";
 	import { is_composing } from "#lib/client/keys.ts";
 	import type { LayoutProps } from "./$types";
 	import "./layout.css";
@@ -27,7 +27,9 @@
 	async function search_now(): Promise<void> {
 		clearTimeout(timer);
 		const text = q.trim();
-		const on_results = page.url.pathname === "/" && page.url.searchParams.has("q");
+		// A search still on its way counts as shown, so that emptying the box leaves it too
+		const shown = navigating.to?.url ?? page.url;
+		const on_results = shown.pathname === "/" && shown.searchParams.has("q");
 		// Emptying the box leaves a page which shows no search as it is
 		if (text === "" && !on_results) {
 			return;
