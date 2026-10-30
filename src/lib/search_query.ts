@@ -77,15 +77,28 @@ export function is_empty(query: SearchQuery): boolean {
 }
 
 /**
+ * @returns `text` lowercased one character for one, as PostgreSQL's ILIKE
+ *          compares: İ becomes i, where toLowerCase makes it i and a dot
+ */
+function fold(text: string): string {
+	let folded = "";
+	for (const c of text) {
+		const lower = c.toLowerCase().codePointAt(0);
+		folded += lower === undefined ? c : String.fromCodePoint(lower);
+	}
+	return folded;
+}
+
+/**
  * @param note a note's body and birth_time
  * @returns whether the query matches it, as the server's search would,
  *          comparing case-insensitively
  */
 export function matches(query: SearchQuery, note: { body: string; birth_time: string }): boolean {
-	const lower = note.body.toLowerCase();
+	const body = fold(note.body);
 	const time = new Date(note.birth_time).getTime();
-	return query.include.every((t) => lower.includes(t.toLowerCase()))
-		&& !query.exclude.some((t) => lower.includes(t.toLowerCase()))
+	return query.include.every((t) => body.includes(fold(t)))
+		&& !query.exclude.some((t) => body.includes(fold(t)))
 		&& (query.from === null || time >= Date.parse(query.from))
 		&& (query.until === null || time < Date.parse(query.until));
 }

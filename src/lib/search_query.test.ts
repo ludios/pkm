@@ -60,6 +60,10 @@ describe("matches", () => {
 		expect(matches(query, note("postgres alone"))).toBe(false);
 		expect(matches(query, note("postgres has two words", "2025-01-01T00:00:00+00:00"))).toBe(false);
 	});
+
+	it("folds case as PostgreSQL's ILIKE does, one character for one", () => {
+		expect(matches(parse_query("istanbul"), note("İstanbul"))).toBe(true);
+	});
 });
 
 describe("like_pattern", () => {
