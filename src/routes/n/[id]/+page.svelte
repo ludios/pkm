@@ -1,0 +1,93 @@
+<!-- Model-output: Claude Opus 5.5 -->
+<script lang="ts">
+	import { goto, refreshAll } from "$app/navigation";
+	import { api } from "#lib/client/api.ts";
+	import { NoteStore } from "#lib/client/store.svelte.ts";
+	import Composer from "#lib/components/Composer.svelte";
+	import NoteView from "#lib/components/Note.svelte";
+	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
+	import type { PageProps } from "./$types";
+
+	let { data }: PageProps = $props();
+
+	const options = $derived({ origins: data.origins, link_origin: data.link_origin, query: null, query_text: "" });
+	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest" }));
+	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest" }));
+	const focused = $derived(store.find(data.id));
+	/** The newest note in the thread, which a new note continues */
+	const newest  = $derived(store.notes.reduce<Note | undefined>((a, n) => a === undefined || n.birth_time >= a.birth_time ? n : a, undefined));
+
+	/**
+	 * @param i the note's index in the thread
+	 * @returns what it replies to, if that isn't the note just above it
+	 */
+	function context_of(note: Note, i: number): Note | "missing" | null {
+		if (note.parent_id === null || note.parent_id === store.notes[i - 1]?.id) {
+			return null;
+		}
+		return store.find(note.parent_id) ?? "missing";
+	}
+
+	$effect(() => {
+		// Show the note this page is about, unless it starts the thread
+		if (store.notes[0]?.id !== data.id) {
+			document.getElementById(`n${data.id}`)?.scrollIntoView({ block: "start" });
+		}
+	});
+
+	async function post(body: string): Promise<void> {
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: newest?.id ?? data.id });
+		store.add(result.note, result.related);
+	}
+
+	function deleted(note: Note): void {
+		if (note.id === data.id) {
+			void goto(note.parent_id === null ? "/" : note_path(note.parent_id), { replace: true });
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>{focused ? excerpt(focused.body, 60) : "Note"} · pkm</title>
+</svelte:head>
+
+<div class="thread">
+	{#each store.notes as note, i (note.id)}
+		<NoteView
+			{note}
+			{store}
+			terms={[]}
+			context={context_of(note, i)}
+			focused={note.id === data.id}
+			onmoved={() => refreshAll()}
+			ondeleted={() => deleted(note)}
+		/>
+	{/each}
+</div>
+
+<section class="continue">
+	<Composer draft_key="thread:{store.notes[0]?.id ?? data.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} />
+</section>
+
+{#if quoting.notes.length > 0}
+	<h2 class="label">Quoted by</h2>
+	{#each quoting.notes as note (note.id)}
+		<NoteView {note} store={quoting} terms={[]} context={null} />
+	{/each}
+{/if}
+
+<style>
+	.thread {
+		padding-top: 4px;
+	}
+
+	.continue {
+		padding: 16px 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	h2 {
+		margin: 32px 0 0;
+		color: var(--text-muted);
+	}
+</style>

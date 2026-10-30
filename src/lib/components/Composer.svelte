@@ -1,0 +1,192 @@
+<!-- Model-output: Claude Opus 5.5 -->
+<script lang="ts" module>
+	interface Insertable {
+		insert(text: string): void;
+	}
+
+	/** The composer focused last, which QUOTE inserts into */
+	let last_focused: Insertable | null = null;
+	/** The page's main composer, which QUOTE inserts into when none was focused */
+	let main_composer: Insertable | null = null;
+
+	/** Put `text` on a line of its own in the composer used last, or the main one */
+	export function insert_into_composer(text: string): void {
+		(last_focused ?? main_composer)?.insert(text);
+	}
+</script>
+
+<script lang="ts">
+	import { load_draft, save_draft } from "#lib/client/drafts.ts";
+
+	interface Props {
+		/** Where the draft is saved, e.g. "new", "reply:12", "edit:12" */
+		draft_key:    string;
+		placeholder:  string;
+		submit_label: string;
+		/** For an edit, the text being edited; a saved draft takes precedence */
+		initial?:     string;
+		/** The page's main composer: `n` focuses it, and QUOTE falls back on it */
+		main?:        boolean;
+		autofocus?:   boolean;
+		/** Called with the text; throw to keep the text and show the error */
+		onsubmit:     (text: string) => Promise<void>;
+		/** For a reply or an edit: called on Escape, or Cancel */
+		oncancel?:    () => void;
+	}
+
+	let { draft_key, placeholder, submit_label, initial = "", main = false, autofocus = false, onsubmit, oncancel }: Props = $props();
+
+	// svelte-ignore state_referenced_locally
+	let text = $state(initial);
+	let busy = $state(false);
+	let error = $state<string | null>(null);
+	let textarea = $state<HTMLTextAreaElement>();
+
+	const is_mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+	const self: Insertable = {
+		insert(inserted: string) {
+			const el = textarea;
+			if (el === undefined) {
+				return;
+			}
+			const at = el.selectionStart ?? text.length;
+			const before = text.slice(0, at);
+			const after = text.slice(at);
+			const lead = before === "" || before.endsWith("\n") ? "" : "\n";
+			const trail = after.startsWith("\n") ? "" : "\n";
+			text = before + lead + inserted + trail + after;
+			save_draft(draft_key, text);
+			const caret = (before + lead + inserted + trail).length;
+			el.focus();
+			requestAnimationFrame(() => el.setSelectionRange(caret, caret));
+		},
+	};
+
+	$effect(() => {
+		// Drafts live in the browser, so they're restored after hydration.
+		const draft = load_draft(draft_key);
+		if (draft !== null) {
+			text = draft;
+		}
+		if (main) {
+			main_composer = self;
+		}
+		if (autofocus) {
+			textarea?.focus();
+		}
+		return () => {
+			if (main_composer === self) {
+				main_composer = null;
+			}
+			if (last_focused === self) {
+				last_focused = null;
+			}
+		};
+	});
+
+	// Grow with the text, up to most of the screen
+	$effect(() => {
+		void text;
+		const el = textarea;
+		if (el !== undefined) {
+			el.style.height = "auto";
+			el.style.height = `${el.scrollHeight + 2}px`;
+		}
+	});
+
+	async function submit(): Promise<void> {
+		if (busy || text.trim() === "") {
+			return;
+		}
+		busy = true;
+		error = null;
+		try {
+			await onsubmit(text);
+			text = "";
+			save_draft(draft_key, "");
+		} catch (e) {
+			error = e instanceof Error ? e.message : String(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	function onkeydown(event: KeyboardEvent): void {
+		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+			event.preventDefault();
+			void submit();
+		} else if (event.key === "Escape") {
+			event.preventDefault();
+			if (oncancel) {
+				oncancel();
+			} else {
+				textarea?.blur();
+			}
+		}
+	}
+</script>
+
+<form class="composer" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+	<textarea
+		bind:this={textarea}
+		bind:value={text}
+		{placeholder}
+		rows={main ? 3 : 2}
+		readonly={busy}
+		data-main-composer={main ? "" : undefined}
+		oninput={() => save_draft(draft_key, text)}
+		onfocus={() => { last_focused = self; }}
+		{onkeydown}
+	></textarea>
+	<div class="row">
+		{#if error}
+			<span class="error">{error}</span>
+		{/if}
+		<span class="hint label">{is_mac ? "⌘" : "Ctrl"}+Enter</span>
+		{#if oncancel}
+			<button type="button" class="label-button" onclick={oncancel}>Cancel</button>
+		{/if}
+		<button type="submit" disabled={busy || text.trim() === ""}>{busy ? "…" : submit_label}</button>
+	</div>
+</form>
+
+<style>
+	.composer {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	textarea {
+		width: 100%;
+		max-height: 70dvh;
+		resize: none;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+
+	.row {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 16px;
+		min-height: 32px;
+	}
+
+	.error {
+		margin-right: auto;
+		font-size: 14px;
+	}
+
+	.hint {
+		color: var(--text-muted);
+	}
+
+	/* No keyboard shortcuts to hint at on a phone */
+	@media (hover: none) {
+		.hint {
+			display: none;
+		}
+	}
+</style>

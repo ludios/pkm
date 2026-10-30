@@ -1,0 +1,259 @@
+<!-- Model-output: Claude Opus 5.5 -->
+<script lang="ts">
+	import { ApiError, api } from "#lib/client/api.ts";
+	import type { NoteStore } from "#lib/client/store.svelte.ts";
+	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
+	import { parse_ref } from "#lib/refs.ts";
+	import Composer, { insert_into_composer } from "./Composer.svelte";
+	import NoteBody from "./NoteBody.svelte";
+	import Time from "./Time.svelte";
+
+	interface Props {
+		note:     Note;
+		store:    NoteStore;
+		/** What the note replies to, shown above it: a note, "missing" if it's gone, or null to show nothing */
+		context:  Note | "missing" | null;
+		/** The note a thread page is about */
+		focused?: boolean;
+		/** A search's terms, to mark */
+		terms:    string[];
+		/** Called after the note moved, e.g. so a thread page can reload */
+		onmoved?:   () => void;
+		/** Called after the note was deleted */
+		ondeleted?: () => void;
+	}
+
+	let { note, store, context, focused = false, terms, onmoved, ondeleted }: Props = $props();
+
+	let replying = $state(false);
+	let editing  = $state(false);
+	let moving   = $state(false);
+	/** The reply just posted from here, shown as a link where the timeline wouldn't show it nearby */
+	let replied  = $state<number | null>(null);
+	let move_target = $state("");
+	let action_error = $state<string | null>(null);
+	/** The revision an edit is based on; a conflict moves it to the current one */
+	let base_revision = $state(0);
+
+	async function reply(body: string): Promise<void> {
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: note.id });
+		store.add(result.note, result.related);
+		replying = false;
+		replied = result.note.id;
+	}
+
+	function start_editing(): void {
+		base_revision = note.revision;
+		editing = true;
+		replying = false;
+	}
+
+	async function save(body: string): Promise<void> {
+		try {
+			const result = await api<{ note: Note; related: Related }>("PATCH", `/api/notes/${note.id}`, { body, expected_revision: base_revision });
+			store.update(result.note, result.related);
+			editing = false;
+			moving = false;
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 409) {
+				const current = e.body["current"] as Note;
+				base_revision = current.revision;
+				throw new Error(`This note was changed elsewhere (now revision ${current.revision}); saving again replaces that.`, { cause: e });
+			}
+			throw e;
+		}
+	}
+
+	/** @returns the id of the note which `target` names: an id, #id, or a note's URL; null for none */
+	function parse_target(target: string): number | null | "invalid" {
+		const t = target.trim();
+		if (t === "") {
+			return null;
+		}
+		const id = /^#?([1-9]\d{0,8})$/.exec(t);
+		if (id) {
+			return Number(id[1]);
+		}
+		const ref = parse_ref(t, store.options.origins);
+		return ref?.kind === "note" ? ref.id : "invalid";
+	}
+
+	async function move(): Promise<void> {
+		action_error = null;
+		const parent_id = parse_target(move_target);
+		if (parent_id === "invalid") {
+			action_error = "Give a note's id or URL, or nothing to make it start a thread.";
+			return;
+		}
+		try {
+			const result = await api<{ note: Note; related: Related }>("PATCH", `/api/notes/${note.id}`, { parent_id });
+			store.update(result.note, result.related);
+			moving = false;
+			editing = false;
+			onmoved?.();
+		} catch (e) {
+			action_error = e instanceof Error ? e.message : String(e);
+		}
+	}
+
+	async function remove(): Promise<void> {
+		const replies = note.reply_count === 0 ? "" : ` Its ${note.reply_count === 1 ? "reply" : `${note.reply_count} replies`} will move up to what it replies to.`;
+		if (!confirm(`Delete this note?${replies}`)) {
+			return;
+		}
+		action_error = null;
+		try {
+			await api("DELETE", `/api/notes/${note.id}`);
+			store.remove(note.id);
+			ondeleted?.();
+		} catch (e) {
+			action_error = e instanceof Error ? e.message : String(e);
+		}
+	}
+</script>
+
+<article class="note" class:focused id="n{note.id}">
+	{#if context === "missing"}
+		<div class="context">↳ replying to a note which is gone</div>
+	{:else if context !== null}
+		<a class="context" href={note_path(context.id)}>↳ {excerpt(context.body) || "…"}</a>
+	{/if}
+
+	{#if editing}
+		<Composer
+			draft_key="edit:{note.id}"
+			placeholder="Edit the note"
+			submit_label="Save"
+			initial={note.body}
+			autofocus
+			onsubmit={save}
+			oncancel={() => { editing = false; moving = false; }}
+		/>
+		<div class="actions label">
+			<button type="button" class="label-button" onclick={() => { moving = !moving; }}>Move</button>
+			<button type="button" class="label-button" onclick={remove}>Delete</button>
+		</div>
+		{#if moving}
+			<form class="move" onsubmit={(e) => { e.preventDefault(); void move(); }}>
+				<input type="text" bind:value={move_target} placeholder="Reply to: a note's id or URL; empty to start a thread" autocapitalize="none" spellcheck="false" />
+				<button type="submit">Move</button>
+			</form>
+		{/if}
+	{:else}
+		<NoteBody {note} {store} ancestors={[]} {terms} />
+	{/if}
+
+	{#if !editing}
+		<div class="meta label">
+			<a class="time" href={note_path(note.id)}><Time iso={note.birth_time} full={focused} /></a>
+			{#if note.agent !== null}
+				<span class="agent">by {note.agent}</span>
+			{/if}
+			{#if note.reply_count > 0 && !focused}
+				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
+			{/if}
+			<span class="actions">
+				<button type="button" class="label-button" onclick={() => { replying = !replying; }}>Reply</button>
+				<button type="button" class="label-button" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
+				<button type="button" class="label-button" onclick={start_editing}>Edit</button>
+			</span>
+		</div>
+	{/if}
+
+	{#if action_error}
+		<p class="error">{action_error}</p>
+	{/if}
+
+	{#if replying}
+		<div class="reply">
+			<Composer
+				draft_key="reply:{note.id}"
+				placeholder="Reply"
+				submit_label="Reply"
+				autofocus
+				onsubmit={reply}
+				oncancel={() => { replying = false; }}
+			/>
+		</div>
+	{:else if replied !== null && store.options.order === "newest"}
+		<p class="replied label">Replied · <a href={note_path(replied)}>see it in the thread</a></p>
+	{/if}
+</article>
+
+<style>
+	.note {
+		padding: 14px 0 10px;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.focused {
+		background-color: var(--tint);
+		margin: 0 calc(-1 * var(--gutter));
+		padding-left: var(--gutter);
+		padding-right: var(--gutter);
+	}
+
+	.context {
+		display: block;
+		margin-bottom: 4px;
+		font-size: 14px;
+		color: var(--text-muted);
+		text-decoration: none;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	a.context:hover {
+		color: var(--accent);
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 16px;
+		margin-top: 6px;
+		color: var(--text-muted);
+	}
+
+	.meta a {
+		color: var(--text-muted);
+		text-decoration: none;
+	}
+
+	.meta a:hover {
+		color: var(--accent);
+	}
+
+	.actions {
+		display: flex;
+		gap: 16px;
+		margin-left: auto;
+	}
+
+	.reply {
+		margin: 8px 0 4px;
+	}
+
+	.move {
+		display: flex;
+		gap: 8px;
+		margin: 4px 0 8px;
+	}
+
+	.move input {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.replied {
+		margin: 6px 0 0;
+		color: var(--text-muted);
+	}
+
+	.error {
+		margin: 6px 0 0;
+		font-size: 14px;
+	}
+</style>
