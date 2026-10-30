@@ -5,7 +5,7 @@
 	import { NoteStore } from "#lib/client/store.svelte.ts";
 	import Composer from "#lib/components/Composer.svelte";
 	import NoteView from "#lib/components/Note.svelte";
-	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
+	import { excerpt, note_path, type Note, type NoteTime, type Related } from "#lib/note.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -16,8 +16,8 @@
 	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest", accepts: (note, s) => s.notes.some((n) => n.id === note.parent_id) }));
 	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest", accepts: () => false }));
 	const focused = $derived(store.find(data.id));
-	/** The newest note in the thread, which a new note continues */
-	const newest  = $derived(store.notes.reduce<Note | undefined>((a, n) => a === undefined || n.birth_time >= a.birth_time ? n : a, undefined));
+	/** The newest note in the thread, which a new note continues: the server's, or one posted since */
+	const newest  = $derived(store.notes.reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
 
 	/**
 	 * @param i the note's index in the thread
@@ -40,7 +40,7 @@
 	async function post(body: string): Promise<void> {
 		// The page may show another thread by the time the server answers
 		const thread = store;
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: newest?.id ?? data.id });
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: newest.id });
 		thread.add(result.note, result.related);
 	}
 
@@ -59,6 +59,9 @@
 </svelte:head>
 
 <div class="thread">
+	{#if data.thread.before > 0}
+		<p class="more label"><a href={note_path(data.thread.first.id)}>{data.thread.before} earlier notes, from the first</a></p>
+	{/if}
 	{#each store.notes as note, i (note.id)}
 		<NoteView
 			{note}
@@ -70,10 +73,14 @@
 			ondeleted={() => deleted(note)}
 		/>
 	{/each}
+	{#if data.thread.after > 0}
+		<p class="more label"><a href={note_path(data.thread.end.id)}>{data.thread.after} later notes, to the newest</a></p>
+	{/if}
 </div>
 
 <section class="continue">
-	<Composer draft_key="thread:{store.notes[0]?.id ?? data.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} url_of={(id) => store.url_of(id)} />
+	<!-- Named by this page's note, which, unlike the thread's first, stays put when notes move -->
+	<Composer draft_key="thread:{data.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} url_of={(id) => store.url_of(id)} />
 </section>
 
 {#if quoting.notes.length > 0}
@@ -86,6 +93,11 @@
 <style>
 	.thread {
 		padding-top: 4px;
+	}
+
+	.more {
+		margin: 12px 0;
+		text-align: center;
 	}
 
 	.continue {

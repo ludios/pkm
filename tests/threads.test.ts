@@ -1,0 +1,60 @@
+// Model-output: Claude Opus 5.5
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type postgres from "postgres";
+import { MAX_THREAD, get_thread, thread_members } from "../src/lib/server/notes.ts";
+import { fresh_database, insert_note, insert_user } from "./test_db.ts";
+
+let sql: postgres.Sql;
+let owner_id: number;
+/** The ids of a chain of MAX_THREAD + 10 notes, each replying to the one before, oldest first */
+let chain: number[];
+
+beforeAll(async () => {
+	sql = fresh_database();
+	owner_id = await insert_user(sql, "threader");
+	chain = [];
+	await sql.begin(async (tx) => {
+		let parent: number | null = null;
+		for (let i = 0; i < MAX_THREAD + 10; i++) {
+			const [note]: { id: number }[] = await tx`
+				INSERT INTO pkm.notes (owner_id, birth_time, parent_id, format, body)
+				VALUES (${owner_id}, ${new Date(Date.UTC(2020, 0, 1, 0, i))}, ${parent}, 'text', ${`note ${i}`})
+				RETURNING id
+			`;
+			parent = note!.id;
+			chain.push(parent);
+		}
+	});
+}, 60_000);
+
+afterAll(async () => {
+	await sql?.end();
+});
+
+describe("thread_members", () => {
+	it("gives each note's whole thread, oldest first, and nothing for another owner's", async () => {
+		const other = await insert_note(sql, await insert_user(sql, "other"), "theirs");
+		const threads = await thread_members(sql, owner_id, [chain[5]!, other]);
+		expect(threads.get(chain[5]!)?.map((m) => m.id)).toEqual(chain);
+		expect(threads.has(other)).toBe(false);
+	});
+});
+
+describe("get_thread", () => {
+	it("shows the MAX_THREAD notes around the note, and where the rest are", async () => {
+		// Centered on the note, as far as the thread allows
+		const page = await get_thread(sql, owner_id, chain[505]!, []);
+		expect(page.notes).toHaveLength(MAX_THREAD);
+		expect(page.notes[0]!.id).toBe(chain[5]);
+		expect([page.before, page.after]).toEqual([5, 5]);
+		expect(page.first.id).toBe(chain[0]);
+		expect(page.end.id).toBe(chain.at(-1));
+	});
+
+	it("keeps the window inside the thread at its end", async () => {
+		const page = await get_thread(sql, owner_id, chain.at(-1)!, []);
+		expect(page.notes.at(-1)!.id).toBe(chain.at(-1));
+		expect([page.before, page.after]).toEqual([10, 0]);
+	});
+});

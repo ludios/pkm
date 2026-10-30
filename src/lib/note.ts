@@ -49,6 +49,24 @@ export interface NotesPage {
 	next:    Cursor | null;
 }
 
+/** A note's place in time, enough to put it in order */
+export interface NoteTime {
+	id:         number;
+	birth_time: string;
+}
+
+/**
+ * A thread, or for a long one, the part of it around one note, oldest first
+ */
+export interface ThreadPage extends NotesPage {
+	/** The thread's first note, and its newest, which a note continuing the thread replies to */
+	first:  NoteTime;
+	end:    NoteTime;
+	/** How many of the thread's notes come before the first one listed, and after the last */
+	before: number;
+	after:  number;
+}
+
 /**
  * @returns the note's first line which has any text, without markdown's
  *          leading markers, cut to about `max` characters; a line which is

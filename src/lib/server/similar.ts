@@ -6,7 +6,7 @@
 
 import type { Note } from "../note.ts";
 import { like_pattern } from "../search_query.ts";
-import { get_notes, type Sql } from "./notes.ts";
+import { get_notes, thread_members, type Sql } from "./notes.ts";
 
 // Words too common to tell notes apart, and the parts of URLs
 const COMMON = new Set(`
@@ -63,24 +63,10 @@ export async function similar_notes(sql: Sql, owner_id: number, text: string, li
 	if (ids.length === 0) {
 		return [];
 	}
-	const ends = await sql`
-		WITH RECURSIVE up AS (
-			SELECT id AS start, id, parent_id FROM pkm.notes WHERE id = ANY (${ids}::int[])
-			UNION ALL
-			SELECT up.start, n.id, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
-		), down AS (
-			SELECT start, id FROM up WHERE parent_id IS NULL
-			UNION ALL
-			SELECT down.start, n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
-		)
-		SELECT DISTINCT ON (down.start) down.start, n.id
-		FROM down JOIN pkm.notes AS n ON n.id = down.id
-		ORDER BY down.start, n.birth_time DESC, n.id DESC
-	`;
-	const end_of = new Map(ends.map((row) => [row["start"] as number, row["id"] as number]));
+	const threads = await thread_members(sql, owner_id, ids);
 	const notes = new Map((await get_notes(sql, owner_id, ids)).map((n) => [n.id, n]));
 	return ids.flatMap((id) => {
 		const note = notes.get(id);
-		return note === undefined ? [] : [{ note, thread_end: end_of.get(id) ?? id }];
+		return note === undefined ? [] : [{ note, thread_end: threads.get(id)?.at(-1)?.id ?? id }];
 	});
 }

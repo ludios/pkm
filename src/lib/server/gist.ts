@@ -7,6 +7,7 @@ import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import type postgres from "postgres";
 import { like_pattern } from "../search_query.ts";
+import { thread_members } from "./notes.ts";
 
 const log = getLogger(["pkm", "gist"]);
 
@@ -136,21 +137,12 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			`;
 			last_id = row!["id"] as number;
 		} else {
-			const thread = await tx`
-				WITH RECURSIVE down AS (
-					SELECT id FROM pkm.notes WHERE id = ${root["id"] as number}
-					UNION ALL
-					SELECT n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
-				)
-				SELECT n.id, to_json(n.birth_time) #>> '{}' AS birth_time
-				FROM down JOIN pkm.notes AS n ON n.id = down.id
-				ORDER BY n.birth_time, n.id
-			`;
-			const newest = thread.at(-1);
-			A(newest !== undefined, "a thread has its first note");
-			last_id = newest["id"] as number;
-			for (const row of thread) {
-				times.add(Date.parse(row["birth_time"] as string));
+			const thread = (await thread_members(tx, owner_id, [root["id"] as number])).get(root["id"] as number);
+			const newest = thread?.at(-1);
+			A(thread !== undefined && newest !== undefined, "a thread has its first note");
+			last_id = newest.id;
+			for (const member of thread) {
+				times.add(Date.parse(member.birth_time));
 			}
 		}
 		const root_id = (root?.["id"] as number | undefined) ?? last_id;

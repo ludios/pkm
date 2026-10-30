@@ -7,7 +7,7 @@
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import postgres from "postgres";
-import type { Cursor, Format, Note, NotesPage, Related } from "../note.ts";
+import type { Cursor, Format, Note, NotesPage, NoteTime, Related, ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
 
@@ -18,6 +18,9 @@ const log = getLogger(["pkm", "notes"]);
 
 /** The most notes a page may hold */
 export const MAX_PAGE = 200;
+
+/** The most notes a thread page shows; a gist with thousands of comments makes a thread that long */
+export const MAX_THREAD = 1000;
 
 /** A note which doesn't exist, or isn't the owner's */
 export class NoteNotFoundError extends Error {
@@ -216,32 +219,62 @@ export async function list_notes(
 }
 
 /**
- * The thread which a note is in: its first note and every reply below,
- * oldest first. All of it: the longest imported thread has 102 notes.
+ * @param note_ids notes' ids
+ * @returns for each of them which is the owner's, every note of its thread,
+ *          oldest first: the first note, and every reply below it
+ */
+export async function thread_members(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, NoteTime[]>> {
+	const rows = await sql`
+		WITH RECURSIVE up AS (
+			SELECT id AS start, id, parent_id FROM pkm.notes WHERE id = ANY (${note_ids}::int[]) AND owner_id = ${owner_id}
+			UNION ALL
+			SELECT up.start, n.id, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
+		), down AS (
+			SELECT start, id FROM up WHERE parent_id IS NULL
+			UNION ALL
+			SELECT down.start, n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
+		)
+		SELECT down.start, n.id, to_json(n.birth_time) #>> '{}' AS birth_time
+		FROM down JOIN pkm.notes AS n ON n.id = down.id
+		ORDER BY down.start, n.birth_time, n.id
+	`;
+	const threads = new Map<number, NoteTime[]>();
+	for (const row of rows) {
+		const start = row["start"] as number;
+		const members = threads.get(start) ?? [];
+		members.push({ id: row["id"] as number, birth_time: row["birth_time"] as string });
+		threads.set(start, members);
+	}
+	return threads;
+}
+
+/**
+ * The thread which a note is in, oldest first: all of it, or for a thread
+ * of more than MAX_THREAD notes, the MAX_THREAD around the note.
  *
  * @throws NoteNotFoundError
  */
-export async function get_thread(sql: Sql, owner_id: number, note_id: number, origins: readonly string[]): Promise<NotesPage> {
-	const notes = to_notes(await sql`
-		WITH RECURSIVE up AS (
-			SELECT id, parent_id FROM pkm.notes WHERE id = ${note_id} AND owner_id = ${owner_id}
-			UNION ALL
-			SELECT n.id, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
-		), down AS (
-			SELECT id FROM up WHERE parent_id IS NULL
-			UNION ALL
-			SELECT n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
-		)
-		SELECT ${note_columns(sql)}
-		FROM pkm.notes AS n
-		WHERE n.id IN (SELECT id FROM down)
-		ORDER BY n.birth_time, n.id
-	`);
-	if (!notes.some((n) => n.id === note_id)) {
+export async function get_thread(sql: Sql, owner_id: number, note_id: number, origins: readonly string[]): Promise<ThreadPage> {
+	const members = (await thread_members(sql, owner_id, [note_id])).get(note_id);
+	if (members === undefined) {
 		// Missing, or another owner's
 		throw new NoteNotFoundError(note_id);
 	}
-	return { notes, related: await find_related(sql, owner_id, notes, origins), next: null };
+	const at = members.findIndex((m) => m.id === note_id);
+	A.gte(at, 0);
+	const from = Math.max(0, Math.min(at - MAX_THREAD / 2, members.length - MAX_THREAD));
+	const shown = members.slice(from, from + MAX_THREAD);
+	const by_id = new Map((await get_notes(sql, owner_id, shown.map((m) => m.id))).map((n) => [n.id, n]));
+	const notes = shown.flatMap((m) => by_id.get(m.id) ?? []);
+	return {
+		notes,
+		related: await find_related(sql, owner_id, notes, origins),
+		next:    null,
+		first:   members[0]!,
+		end:     members.at(-1)!,
+		before:  from,
+		after:   members.length - from - shown.length,
+	};
 }
 
 /**
