@@ -1,7 +1,7 @@
 // Model-output: Claude Opus 5.5
 
 import { describe, expect, it } from "vitest";
-import { find_refs, parse_ref } from "./refs.ts";
+import { find_refs, parse_ref, parse_typed_note } from "./refs.ts";
 
 const origins = ["https://pkm.example.org", "http://localhost:5173"];
 
@@ -31,6 +31,13 @@ describe("parse_ref", () => {
 
 	it("rejects what isn't a URL", () => {
 		expect(parse_ref("not a url", origins)).toBeNull();
+	});
+});
+
+describe("parse_typed_note", () => {
+	it("takes an id, #id, or a note's URL at any origin", () => {
+		expect(["12", " #12 ", "https://elsewhere.example/n/12", "http://xclank:3000/n/12/"].map(parse_typed_note)).toEqual([12, 12, 12, 12]);
+		expect(["", "0", "12a", "https://x.com/a/status/12", "/n/12"].map(parse_typed_note)).toEqual([null, null, null, null, null]);
 	});
 });
 

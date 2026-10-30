@@ -1,7 +1,7 @@
 // Model-output: Claude Opus 5.5
 
 import { error, json } from "@sveltejs/kit";
-import { api_error, db, origins_for, owner_id } from "#lib/server/app.ts";
+import { api_error, db, is_note_number, origins_for, owner_id } from "#lib/server/app.ts";
 import { delete_note, edit_note, find_related, move_note } from "#lib/server/notes.ts";
 import type { RequestHandler } from "./$types";
 
@@ -24,15 +24,15 @@ export const PATCH: RequestHandler = async ({ params, request, url, locals }) =>
 	try {
 		let note;
 		if (input.body !== undefined) {
-			if (typeof input.body !== "string" || !Number.isSafeInteger(input.expected_revision)) {
+			if (typeof input.body !== "string" || !is_note_number(input.expected_revision)) {
 				error(400, "body should be a string, with the expected_revision it was edited from");
 			}
-			note = await edit_note(db(), owner, id, { body: input.body, expected_revision: input.expected_revision as number, agent: null });
+			note = await edit_note(db(), owner, id, { body: input.body, expected_revision: input.expected_revision, agent: null });
 		} else if (input.parent_id !== undefined) {
-			if (input.parent_id !== null && !Number.isSafeInteger(input.parent_id)) {
+			if (input.parent_id !== null && !is_note_number(input.parent_id)) {
 				error(400, "parent_id should be a note's id, or null");
 			}
-			note = await move_note(db(), owner, id, input.parent_id as number | null);
+			note = await move_note(db(), owner, id, input.parent_id);
 		} else {
 			error(400, "send body and expected_revision, or parent_id");
 		}

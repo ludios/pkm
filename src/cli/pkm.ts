@@ -11,7 +11,8 @@ import { parseArgs } from "node:util";
 import type postgres from "postgres";
 import { connect } from "#lib/server/db.ts";
 import type { Note } from "#lib/note.ts";
-import { parse_ref } from "#lib/refs.ts";
+import { parse_typed_note } from "#lib/refs.ts";
+import { configured_origins } from "#lib/server/origins.ts";
 import { is_empty, parse_query } from "#lib/search_query.ts";
 import {
 	EmptyNoteError, NoteNotFoundError, RevisionConflictError, ThreadCycleError,
@@ -73,16 +74,11 @@ function parse_id(text: string | undefined, what = "ID"): number {
 	if (text === undefined) {
 		throw new UsageError(`missing ${what}`);
 	}
-	const plain = /^#?([1-9]\d{0,8})$/.exec(text);
-	if (plain) {
-		return Number(plain[1]);
+	const id = parse_typed_note(text);
+	if (id === null) {
+		throw new UsageError(`${what} should be a note's id or URL, not ${JSON.stringify(text)}`);
 	}
-	// Any origin will do: the URL was copied from somewhere this database is served
-	const ref = parse_ref(text, [URL.canParse(text) ? new URL(text).origin : ""]);
-	if (ref?.kind === "note") {
-		return ref.id;
-	}
-	throw new UsageError(`${what} should be a note's id or URL, not ${JSON.stringify(text)}`);
+	return id;
 }
 
 function parse_revision(text: string): number {
@@ -186,7 +182,10 @@ async function run(command: string, args: string[], options: Options): Promise<v
 			}
 			case "quoted-by": {
 				const id = parse_id(args[0]);
-				const origins = (process.env["PKM_ORIGINS"] ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
+				const origins = configured_origins();
+				if (origins.length === 0) {
+					process.stderr.write("pkm: PKM_ORIGINS isn't set, so only quotes by a tweet's URL can be found\n");
+				}
 				print_notes(await quoted_by(sql, await owner_of(sql, options), id, origins), options);
 				break;
 			}

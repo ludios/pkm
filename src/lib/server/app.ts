@@ -7,6 +7,7 @@ import { error, json } from "@sveltejs/kit";
 import type postgres from "postgres";
 import { connect } from "./db.ts";
 import { EmptyNoteError, NoteNotFoundError, RevisionConflictError, ThreadCycleError } from "./notes.ts";
+import { configured_origins } from "./origins.ts";
 
 /** The cookie which carries a session's id and secret */
 export const SESSION_COOKIE = "pkm_session";
@@ -19,21 +20,6 @@ export function db(): postgres.Sql {
 	return pool;
 }
 
-/**
- * @returns the origins in PKM_ORIGINS, a comma-separated list such as
- *          "https://pkm.example.org,http://xclank:3000"
- * @throws if one isn't an origin
- */
-function configured_origins(): string[] {
-	const list = (process.env["PKM_ORIGINS"] ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
-	for (const origin of list) {
-		if (new URL(origin).origin !== origin) {
-			throw new Error(`PKM_ORIGINS has ${JSON.stringify(origin)}, which isn't an origin such as https://pkm.example.org`);
-		}
-	}
-	return list;
-}
-
 /** @returns the origins whose /n/<id> URLs are notes: PKM_ORIGINS's, and the request's own */
 export function origins_for(url: URL): string[] {
 	return [...new Set([...configured_origins(), url.origin])];
@@ -42,6 +28,14 @@ export function origins_for(url: URL): string[] {
 /** @returns the origin to make notes' URLs with: PKM_ORIGINS's first, or the request's own */
 export function link_origin(url: URL): string {
 	return configured_origins()[0] ?? url.origin;
+}
+
+/**
+ * @returns whether `value` can be a note's id or revision: an integer from 1
+ *          to below 1B, which the schema's CHECKs allow
+ */
+export function is_note_number(value: unknown): value is number {
+	return Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) < 1_000_000_000;
 }
 
 /** @returns the logged-in user's id; hooks.server.ts lets no one else reach a page or the API */

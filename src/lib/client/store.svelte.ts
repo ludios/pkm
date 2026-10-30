@@ -5,6 +5,7 @@
 
 import { A } from "ayy";
 import type { Cursor, Note, NotesPage, Related } from "../note.ts";
+import { note_url } from "../refs.ts";
 import type { RenderContext } from "../render.ts";
 import type { SearchQuery } from "../search_query.ts";
 import { api } from "./api.ts";
@@ -53,7 +54,7 @@ export class NoteStore {
 
 	/** @returns the URL which another note uses to refer to the note */
 	url_of(id: number): string {
-		return `${this.options.link_origin}/n/${id}`;
+		return note_url(this.options.link_origin, id);
 	}
 
 	merge(related: Related): void {

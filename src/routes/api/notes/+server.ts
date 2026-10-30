@@ -2,7 +2,7 @@
 
 import { error, json } from "@sveltejs/kit";
 import { FORMATS, type Cursor, type Format } from "#lib/note.ts";
-import { api_error, db, origins_for, owner_id } from "#lib/server/app.ts";
+import { api_error, db, is_note_number, origins_for, owner_id } from "#lib/server/app.ts";
 import { MAX_PAGE, create_note, find_related, list_notes } from "#lib/server/notes.ts";
 import { is_empty, parse_query } from "#lib/search_query.ts";
 import type { RequestHandler } from "./$types";
@@ -45,12 +45,12 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
 		error(400, "body should be a string, and format one of " + FORMATS.join(", "));
 	}
 	const parent_id = input.parent_id ?? null;
-	if (parent_id !== null && !Number.isSafeInteger(parent_id)) {
+	if (parent_id !== null && !is_note_number(parent_id)) {
 		error(400, "parent_id should be a note's id");
 	}
 	const owner = owner_id(locals);
 	try {
-		const note = await create_note(db(), owner, { body: input.body, format: format as Format, parent_id: parent_id as number | null, agent: null });
+		const note = await create_note(db(), owner, { body: input.body, format: format as Format, parent_id, agent: null });
 		return json({ note, related: await find_related(db(), owner, [note], origins_for(url)) }, { status: 201 });
 	} catch (e) {
 		return api_error(e);

@@ -3,7 +3,7 @@
 	import { ApiError, api } from "#lib/client/api.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
-	import { parse_ref } from "#lib/refs.ts";
+	import { parse_typed_note } from "#lib/refs.ts";
 	import Composer, { insert_into_composer } from "./Composer.svelte";
 	import NoteBody from "./NoteBody.svelte";
 	import Time from "./Time.svelte";
@@ -92,18 +92,9 @@
 		}
 	}
 
-	/** @returns the id of the note which `target` names: an id, #id, or a note's URL; null for none */
+	/** @returns the id of the note which `target` names, null for none, or "invalid" */
 	function parse_target(target: string): number | null | "invalid" {
-		const t = target.trim();
-		if (t === "") {
-			return null;
-		}
-		const id = /^#?([1-9]\d{0,8})$/.exec(t);
-		if (id) {
-			return Number(id[1]);
-		}
-		const ref = parse_ref(t, store.options.origins);
-		return ref?.kind === "note" ? ref.id : "invalid";
+		return target.trim() === "" ? null : parse_typed_note(target) ?? "invalid";
 	}
 
 	async function move(): Promise<void> {

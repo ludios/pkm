@@ -69,6 +69,24 @@ export function find_refs(body: string, origins: readonly string[]): Ref[] {
 }
 
 /**
+ * @param text what someone typed to name a note: its id, #id, or its URL at
+ *             any origin, since it may be copied from another device's
+ * @returns the note's id, or null if `text` names none
+ */
+export function parse_typed_note(text: string): number | null {
+	const t = text.trim();
+	const id = /^#?([1-9][0-9]{0,8})$/.exec(t);
+	if (id) {
+		return Number(id[1]);
+	}
+	if (!URL.canParse(t)) {
+		return null;
+	}
+	const match = NOTE_PATH.exec(new URL(t).pathname);
+	return match ? Number(match[1]) : null;
+}
+
+/**
  * @param origin an origin from PKM_ORIGINS or a request, e.g. "https://pkm.example.org"
  * @param id     a note's id
  * @returns the URL which another note uses to refer to the note
