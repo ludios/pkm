@@ -18,9 +18,11 @@ function in_embed(root: HTMLElement, node: Node): boolean {
 /** Remove the marks which `highlight` added under `root`, but not in its embeds */
 function unhighlight(root: HTMLElement): void {
 	for (const mark of root.querySelectorAll(`mark.${MARK_CLASS}`)) {
+		const parent = mark.parentNode;
 		if (!in_embed(root, mark)) {
 			mark.replaceWith(...mark.childNodes);
-			mark.parentNode?.normalize();
+			// So that a longer term can match across where the mark was
+			parent?.normalize();
 		}
 	}
 }
