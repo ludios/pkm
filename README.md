@@ -55,6 +55,14 @@ PGDATABASE, ...).
 With more than one user, say whose notes with --user or PKM_USER. An
 agent should set --agent or PKM_AGENT, so its notes say who wrote them.
 
+## Testing
+
+	pnpm lint && pnpm check && pnpm test   # the schema, and the shared code
+	pnpm test:e2e                          # the web app in a headless Chrome
+
+The end-to-end tests make their own database with pg_tmp and start their
+own dev server, so they leave the development database alone.
+
 ## Deploying
 
 	pnpm build
