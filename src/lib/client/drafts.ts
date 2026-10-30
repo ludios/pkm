@@ -40,3 +40,14 @@ export function save_draft(key: string, text: string): void {
 		log.warn("could not save the draft {key}; it won't survive a reload: {error}", { key, error });
 	}
 }
+
+/**
+ * Move the draft for `from` to `to`, unless `to` has one of its own
+ */
+export function move_draft(from: string, to: string): void {
+	const text = load_draft(from);
+	if (text !== null && load_draft(to) === null) {
+		save_draft(to, text);
+		save_draft(from, "");
+	}
+}

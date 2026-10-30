@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { goto, refreshAll } from "$app/navigation";
 	import { api } from "#lib/client/api.ts";
+	import { move_draft } from "#lib/client/drafts.ts";
 	import { NoteStore } from "#lib/client/store.svelte.ts";
 	import Composer from "#lib/components/Composer.svelte";
 	import NoteView from "#lib/components/Note.svelte";
@@ -32,6 +33,18 @@
 		}
 		return store.find(note.parent_id) ?? "missing";
 	}
+
+	// The draft is the thread's, named by its first note; if that changes while
+	// this page stays, as when it's deleted or moved, the draft goes along.
+	// Before the composer's own effect, which loads the draft of the new name.
+	let shown: { id: number; first: number } | null = null;
+	$effect.pre(() => {
+		const now = { id: data.id, first: data.thread.first.id };
+		if (shown !== null && shown.id === now.id && shown.first !== now.first) {
+			move_draft(`thread:${shown.first}`, `thread:${now.first}`);
+		}
+		shown = now;
+	});
 
 	$effect(() => {
 		// Show the note this page is about, unless it starts the thread
