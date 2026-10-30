@@ -34,6 +34,11 @@
 	let action_error = $state<string | null>(null);
 	/** The revision an edit is based on; a conflict moves it to the current one */
 	let base_revision = $state(0);
+	/**
+	 * The revision the edit started from, which names its draft, so that a draft
+	 * of an edit abandoned before the note changed elsewhere isn't saved over it
+	 */
+	let started_from = $state(0);
 
 	async function reply(body: string): Promise<void> {
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: note.id });
@@ -44,6 +49,7 @@
 
 	function start_editing(): void {
 		base_revision = note.revision;
+		started_from = note.revision;
 		editing = true;
 		replying = false;
 	}
@@ -121,7 +127,7 @@
 
 	{#if editing}
 		<Composer
-			draft_key="edit:{note.id}"
+			draft_key="edit:{note.id}@{started_from}"
 			placeholder="Edit the note"
 			submit_label="Save"
 			initial={note.body}
