@@ -498,6 +498,12 @@ describe("finding", () => {
 		await page.waitForSelector("dialog[open]");
 		await page.keyboard.press("Escape");
 		await page.waitForSelector("dialog:not([open])");
+		await page.keyboard.press("?");
+		const box = (await (await page.waitForSelector("dialog[open]"))!.boundingBox())!;
+		await page.mouse.click(box.x + 3, box.y + 3);
+		expect(await page.$("dialog[open]")).not.toBeNull();
+		await page.mouse.click(5, 5);
+		await page.waitForSelector("dialog:not([open])");
 	});
 
 	it("comes back to the note it showed after another page was loaded", async () => {

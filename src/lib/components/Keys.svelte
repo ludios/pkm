@@ -40,9 +40,16 @@
 			dialog?.showModal();
 		}
 	}
+
+	/** Hide the keys on a click outside them, which the dialog itself gets, as the table fills it */
+	function onclick(event: MouseEvent & { currentTarget: HTMLDialogElement }): void {
+		if (event.target === event.currentTarget) {
+			event.currentTarget.close();
+		}
+	}
 </script>
 
-<dialog bind:this={dialog} closedby="any" aria-label="Keys">
+<dialog bind:this={dialog} aria-label="Keys" {onclick}>
 	<table>
 		{#each groups as { where, keys } (where)}
 			<tbody>
@@ -66,7 +73,7 @@
 	dialog {
 		width: min(32rem, calc(100vw - 2 * var(--gutter)));
 		max-height: calc(100dvh - 2 * var(--gutter));
-		padding: 8px 24px 24px;
+		padding: 0;
 		color: var(--text);
 		background-color: var(--card);
 		border: 1px solid var(--rule-strong);
@@ -80,7 +87,8 @@
 
 	table {
 		width: 100%;
-		border-collapse: collapse;
+		padding: 8px 24px 24px;
+		border-spacing: 0;
 	}
 
 	th {
