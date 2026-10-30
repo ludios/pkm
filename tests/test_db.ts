@@ -8,6 +8,12 @@ import postgres from "postgres";
 
 const schema_dir = fileURLToPath(new URL("../schema/", import.meta.url));
 
+// The libpq environment may be for another database, as scripts/dev-db.sh's
+// is; the tests' connections, pg_tmp, and the e2e dev server get their own.
+for (const name of Object.keys(process.env).filter((n) => n.startsWith("PG"))) {
+	delete process.env[name];
+}
+
 /**
  * The libpq environment for a database from `fresh_database_dir`. It names
  * the user too, so that a PGUSER meant for another database, such as the
@@ -18,10 +24,6 @@ export function test_database_env(socket_dir: string): { PGHOST: string; PGPORT:
 	return { PGHOST: socket_dir, PGPORT: "5432", PGDATABASE: "test", PGUSER: userInfo().username };
 }
 
-/** @returns the process's environment without the libpq variables, which may be for another database */
-export function env_without_pg(): Record<string, string | undefined> {
-	return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("PG")));
-}
 
 /**
  * Start an ephemeral PostgreSQL with pg_tmp and load the schema into it.
@@ -30,13 +32,11 @@ export function env_without_pg(): Record<string, string | undefined> {
  *          named "test"
  */
 export function fresh_database_dir(): string {
-	// pg_tmp and psql would take PGUSER and the like, as scripts/dev-db.sh sets them, for their own
-	const env = env_without_pg();
 	// e.g. "postgresql:///test?host=%2Ftmp%2Fephemeralpg.Xha6ii"
-	const url = execFileSync("pg_tmp", { encoding: "utf8", env }).trim();
+	const url = execFileSync("pg_tmp", { encoding: "utf8" }).trim();
 	// stdio: "pipe" keeps psql's NOTICE chatter out of the test output; it is
 	// still attached to the error which execFileSync throws on failure.
-	execFileSync("psql", ["-X", url, "-v", "ON_ERROR_STOP=1", "-f", "extensions.sql", "-f", "schema.sql"], { cwd: schema_dir, stdio: "pipe", env });
+	execFileSync("psql", ["-X", url, "-v", "ON_ERROR_STOP=1", "-f", "extensions.sql", "-f", "schema.sql"], { cwd: schema_dir, stdio: "pipe" });
 
 	const parsed = new URL(url);
 	const socket_dir = parsed.searchParams.get("host");

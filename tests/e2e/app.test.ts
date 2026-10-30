@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connect } from "../../src/lib/server/db.ts";
 import { create_note } from "../../src/lib/server/notes.ts";
 import { create_user } from "../../src/lib/server/users.ts";
-import { env_without_pg, fresh_database_dir, test_database_env } from "../test_db.ts";
+import { fresh_database_dir, test_database_env } from "../test_db.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 let server: ChildProcess;
@@ -82,11 +82,8 @@ async function composer_text(): Promise<string> {
 }
 
 beforeAll(async () => {
+	// test_db.ts dropped any other database's libpq environment
 	const env = test_database_env(fresh_database_dir());
-	// This process's connections, and the dev server's, are for the test database alone
-	for (const name of Object.keys(process.env).filter((n) => n.startsWith("PG"))) {
-		delete process.env[name];
-	}
 	Object.assign(process.env, env);
 	const db = connect(1);
 	const owner = await create_user(db, "tester", "test-password");
@@ -101,7 +98,7 @@ beforeAll(async () => {
 	base = `http://localhost:${port}`;
 	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort"], {
 		cwd:   root,
-		env:   { ...env_without_pg(), ...env, PKM_ORIGINS: base },
+		env:   { ...process.env, PKM_ORIGINS: base },
 		stdio: "ignore",
 	});
 	await wait_for_server(`${base}/login`);
