@@ -13,9 +13,10 @@ logs. One owner per deployment for now; the schema allows more.
    composer is never lost: every keystroke is saved to localStorage.
    Posting empties the box at once, and the focus stays in it, so the
    next note can be typed while the server takes the last (about 20 ms
-   on a LAN); the draft keeps the note being posted until the server has
-   it. A post which fails comes back into the box, ahead of what was
-   typed since, with the error. A reply or an edit keeps its text,
+   on a LAN); the note being posted is kept aside in the browser until
+   the server has it. A post which fails comes back into the box, ahead
+   of what was typed since, with the error, as does one which was on its
+   way when the page was left, as by a reload. A reply or an edit keeps its text,
    read-only, until the server answers, as its box then closes.
 2. **Threads.** Any note can be replied to; a thread is a note and all its
    replies, shown flat in time order like a gist's comments. Adding to an
@@ -106,21 +107,23 @@ Delayed: attachments and images, previews of URLs, the agenda
 ## Screens
 
 - `/`: composer, then the timeline (newest first, infinite scroll). Back
-  to it, or to a search, or a reload, shows the note which was at the top
-  of the view where it was, with the notes above it loaded afresh. A
-  reply shows a one-line excerpt of what it replies to. Under the
-  composer, once typing pauses: up to three notes with the most of the
-  draft's longest uncommon words (substrings, at least two of them);
-  ADD TO THREAD makes the new note reply to the newest note of that
-  note's thread. Coming back to the tab after 30 s reloads the timeline,
-  unless the owner is typing or has scrolled down.
+  to it, or to a search, or a reload, shows the note which was at the
+  top of the view where it was, with the notes above it loaded afresh;
+  or the top, if it was there, with whatever was written since. A reply
+  shows a one-line excerpt of what it replies to. Under the composer,
+  once typing pauses: up to three notes with the most of the draft's
+  longest uncommon words (substrings, at least two of them); ADD TO
+  THREAD makes the new note reply to the newest note of that note's
+  thread. Coming back to the tab after 30 s reloads the timeline, unless
+  the owner is typing or has scrolled down.
 - `/n/<id>`: the note's whole thread, flat in time order, with the note
-  highlighted and scrolled to; a reply whose parent isn't the note above
-  it says which it replies to. A thread of more than 1000 notes shows the
-  1000 around the note, with links to the 1000 before and after, and to
-  its first and newest. At the bottom, a composer which continues the
-  thread from its newest note, with one draft per thread. Below the
-  thread: notes which quote this one.
+  highlighted and scrolled to, except by Back, Forward, or a reload,
+  which keep the page where it was; a reply whose parent isn't the note
+  above it says which it replies to. A thread of more than 1000 notes
+  shows the 1000 around the note, with links to the 1000 before and
+  after, and to its first and newest. At the bottom, a composer which
+  continues the thread from its newest note, with one draft per thread.
+  Below the thread: notes which quote this one.
 - `/login`, `/logout`.
 
 Each note: its body; a meta line with its time (a link to its page) and
