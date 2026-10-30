@@ -8,14 +8,19 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	/** @returns the query of the search which the page shows, or "" */
+	function shown_query(): string {
+		return page.url.pathname === "/" ? page.url.searchParams.get("q") ?? "" : "";
+	}
+
 	let search = $state<HTMLInputElement>();
-	let q = $state("");
+	let q = $state(shown_query());
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	// The box shows the search being shown, unless it's being typed into
 	afterNavigate(() => {
 		if (document.activeElement !== search) {
-			q = page.url.pathname === "/" ? page.url.searchParams.get("q") ?? "" : "";
+			q = shown_query();
 		}
 	});
 

@@ -205,6 +205,15 @@ describe("finding", () => {
 		await page.waitForFunction(() => location.search === "");
 	});
 
+	it("shows a search's words in the box before any script runs", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		const rendered = await page.evaluate(async () => {
+			const html = await (await fetch("/?q=tomat%20-sun")).text();
+			return new DOMParser().parseFromString(html, "text/html").querySelector<HTMLInputElement>("input.search")?.value;
+		});
+		expect(rendered).toBe("tomat -sun");
+	});
+
 	it("selects notes with j and k, and opens one with Enter", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		await page.keyboard.press("j");
