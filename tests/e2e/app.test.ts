@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connect } from "../../src/lib/server/db.ts";
 import { create_note } from "../../src/lib/server/notes.ts";
 import { create_user } from "../../src/lib/server/users.ts";
-import { fresh_database_dir } from "../test_db.ts";
+import { fresh_database_dir, test_database_env } from "../test_db.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 let server: ChildProcess;
@@ -81,9 +81,8 @@ async function composer_text(): Promise<string> {
 }
 
 beforeAll(async () => {
-	const host = fresh_database_dir();
-	process.env["PGHOST"] = host;
-	process.env["PGDATABASE"] = "test";
+	const env = test_database_env(fresh_database_dir());
+	Object.assign(process.env, env);
 	const db = connect(1);
 	const owner = await create_user(db, "tester", "test-password");
 	const note = (body: string, parent_id: number | null = null) => create_note(db, owner, { body, format: "markdown", parent_id, agent: null });
@@ -97,7 +96,7 @@ beforeAll(async () => {
 	base = `http://localhost:${port}`;
 	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort"], {
 		cwd:   root,
-		env:   { ...process.env, PGHOST: host, PGDATABASE: "test", PKM_ORIGINS: base },
+		env:   { ...process.env, ...env, PKM_ORIGINS: base },
 		stdio: "ignore",
 	});
 	await wait_for_server(`${base}/login`);

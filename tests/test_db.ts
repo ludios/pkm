@@ -1,11 +1,22 @@
 // Model-output: Claude Opus 5.5
 
 import { execFileSync } from "node:child_process";
+import { userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
 import { A } from "ayy";
 import postgres from "postgres";
 
 const schema_dir = fileURLToPath(new URL("../schema/", import.meta.url));
+
+/**
+ * The libpq environment for a database from `fresh_database_dir`. It names
+ * the user too, so that a PGUSER meant for another database, such as the
+ * one scripts/dev-db.sh sets, doesn't apply: pg_tmp's only role is the
+ * user who ran it.
+ */
+export function test_database_env(socket_dir: string): { PGHOST: string; PGDATABASE: string; PGUSER: string } {
+	return { PGHOST: socket_dir, PGDATABASE: "test", PGUSER: userInfo().username };
+}
 
 /**
  * Start an ephemeral PostgreSQL with pg_tmp and load the schema into it.
@@ -14,11 +25,13 @@ const schema_dir = fileURLToPath(new URL("../schema/", import.meta.url));
  *          named "test"
  */
 export function fresh_database_dir(): string {
+	// pg_tmp and psql would take PGUSER and the like, as scripts/dev-db.sh sets them, for their own
+	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("PG")));
 	// e.g. "postgresql:///test?host=%2Ftmp%2Fephemeralpg.Xha6ii"
-	const url = execFileSync("pg_tmp", { encoding: "utf8" }).trim();
+	const url = execFileSync("pg_tmp", { encoding: "utf8", env }).trim();
 	// stdio: "pipe" keeps psql's NOTICE chatter out of the test output; it is
 	// still attached to the error which execFileSync throws on failure.
-	execFileSync("psql", ["-X", url, "-v", "ON_ERROR_STOP=1", "-f", "extensions.sql", "-f", "schema.sql"], { cwd: schema_dir, stdio: "pipe" });
+	execFileSync("psql", ["-X", url, "-v", "ON_ERROR_STOP=1", "-f", "extensions.sql", "-f", "schema.sql"], { cwd: schema_dir, stdio: "pipe", env });
 
 	const parsed = new URL(url);
 	const socket_dir = parsed.searchParams.get("host");
@@ -37,7 +50,8 @@ export function fresh_database_dir(): string {
 export function fresh_database(): postgres.Sql {
 	// postgres.js ignores the `host` query parameter of a URL and would quietly
 	// connect to localhost:5432 instead, so it gets the socket's directory.
-	return postgres({ host: fresh_database_dir(), database: "test", onnotice: () => {} });
+	const env = test_database_env(fresh_database_dir());
+	return postgres({ host: env.PGHOST, database: env.PGDATABASE, username: env.PGUSER, onnotice: () => {} });
 }
 
 /**
