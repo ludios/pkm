@@ -8,6 +8,8 @@
 	let last_focused: Insertable | null = null;
 	/** The page's main composer, which QUOTE inserts into when none was focused */
 	let main_composer: Insertable | null = null;
+	/** The drafts from which a main composer on this page is posting a note */
+	const posting = new Set<string>();
 
 	/** Put `text` on a line of its own in the composer used last, or the main one */
 	export function insert_into_composer(text: string): void {
@@ -16,9 +18,9 @@
 </script>
 
 <script lang="ts">
-	import { tick, untrack, type Snippet } from "svelte";
+	import { onDestroy, tick, untrack, type Snippet } from "svelte";
 	import { api } from "#lib/client/api.ts";
-	import { join_drafts, load_draft, save_draft, unsent } from "#lib/client/drafts.ts";
+	import { join_drafts, load_draft, save_draft } from "#lib/client/drafts.ts";
 	import { is_composing } from "#lib/client/keys.ts";
 	import { excerpt, type Note, type NotesPage } from "#lib/note.ts";
 	import { caret_in_query, insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
@@ -55,16 +57,22 @@
 
 	const is_mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
+	let destroyed = false;
+	onDestroy(() => {
+		destroyed = true;
+	});
+
 	/**
-	 * A main composer's post on its way: its text, and the draft it's from.
-	 * The box is free for the next note meanwhile, while the draft holds the
-	 * post ahead of what's typed since, until the server has it.
+	 * @param key a main composer's draft key
+	 * @returns where the note being posted from that draft is kept, until the server has it
 	 */
-	let sending: { text: string; key: string } | null = null;
+	function posting_key(key: string): string {
+		return `${key}~posting`;
+	}
 
 	/** Save the text as the draft, and tell the page */
 	function changed(): void {
-		save_draft(draft_key, sending?.key === draft_key ? join_drafts(sending.text, text) : text);
+		save_draft(draft_key, text);
 		ontext?.(text);
 	}
 
@@ -97,9 +105,17 @@
 	$effect(() => {
 		const key = draft_key;
 		untrack(() => {
-			const saved = load_draft(key);
-			// The page came back to the draft of a post still on its way, which isn't in the box
-			const draft = saved !== null && sending?.key === key ? unsent(saved, sending.text) : saved;
+			let draft = load_draft(key);
+			// A note which was on its way when its page was left, as by a reload,
+			// may not have arrived, and one which failed after the box moved on to
+			// another draft didn't; it goes ahead of the draft
+			const left = posting.has(key) ? null : load_draft(posting_key(key));
+			if (left !== null) {
+				draft = join_drafts(left, draft ?? "");
+				if (save_draft(key, draft)) {
+					save_draft(posting_key(key), "");
+				}
+			}
 			if (restored || text === initial) {
 				text = draft ?? initial;
 			} else {
@@ -249,32 +265,40 @@
 		busy = true;
 		error = null;
 		// The page may give this composer another draft while the post is on its way
-		const sent = { text, key: draft_key };
+		const key = draft_key;
+		const sent = text;
 		if (main) {
-			sending = sent;
+			// The box takes the next note at once; the note on its way is kept aside
+			posting.add(key);
+			save_draft(posting_key(key), sent);
 			text = "";
 			changed();
 			close_picker();
 		}
 		try {
-			await onsubmit(sent.text);
-			sending = null;
-			if (draft_key === sent.key) {
-				// A main composer keeps what was typed since; the others were read-only
-				text = main ? text : "";
-				changed();
-				close_picker();
+			await onsubmit(sent);
+			if (main) {
+				save_draft(posting_key(key), "");
 			} else {
-				save_draft(sent.key, unsent(load_draft(sent.key) ?? "", sent.text));
+				save_draft(key, "");
+				if (draft_key === key) {
+					text = "";
+					ontext?.(text);
+					close_picker();
+				}
 			}
 		} catch (e) {
-			sending = null;
-			if (main && draft_key === sent.key) {
-				text = join_drafts(sent.text, text);
+			// The note comes back ahead of what was typed since; if the box shows
+			// another draft now, it comes back when its own draft is shown next
+			if (main && draft_key === key && !destroyed) {
+				text = join_drafts(sent, text);
 				changed();
+				close_picker();
+				save_draft(posting_key(key), "");
 			}
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
+			posting.delete(key);
 			busy = false;
 		}
 	}

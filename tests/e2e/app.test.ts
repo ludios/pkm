@@ -131,10 +131,11 @@ class HeldRequests {
 		await Promise.all(this.#held.splice(0).map((request) => request.continue().catch(() => {})));
 	}
 
+	/** Hold no more; the requests still held go on, as interception ends */
 	async stop(): Promise<void> {
-		await this.release();
-		await page.setRequestInterception(false);
+		this.#holding = false;
 		page.off("request", this.#on_request);
+		await page.setRequestInterception(false);
 	}
 }
 
@@ -198,7 +199,7 @@ describe("writing", () => {
 
 	it("takes the next note while one is on its way, and gives back one which failed", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
-		const draft = async () => await page.evaluate(() => localStorage.getItem("pkm-draft:new"));
+		const draft = async (key: string) => await page.evaluate((k) => localStorage.getItem(`pkm-draft:${k}`), key);
 		// Posts wait for the test to let them through, or fail them
 		const posts = await HeldRequests.start((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/notes");
 		try {
@@ -209,11 +210,12 @@ describe("writing", () => {
 			const first = posts.take();
 			await page.keyboard.type("typed meanwhile");
 			expect(await composer_text()).toBe("typed meanwhile");
-			expect(await draft()).toBe("on its way\n\ntyped meanwhile");
+			expect(await draft("new")).toBe("typed meanwhile");
+			expect(await draft("new~posting")).toBe("on its way");
 			await first.continue();
 			await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "on its way");
 			expect(await composer_text()).toBe("typed meanwhile");
-			expect(await draft()).toBe("typed meanwhile");
+			expect(await draft("new~posting")).toBeNull();
 
 			await ctrl_enter();
 			await posts.until(2);
@@ -222,10 +224,24 @@ describe("writing", () => {
 			await second.abort();
 			await page.waitForSelector("form.composer .error");
 			expect(await composer_text()).toBe("typed meanwhile\n\nand more");
-			expect(await draft()).toBe("typed meanwhile\n\nand more");
+			expect(await draft("new")).toBe("typed meanwhile\n\nand more");
+			expect(await draft("new~posting")).toBeNull();
 		} finally {
 			await posts.stop();
 		}
+		await clear_composer();
+	});
+
+	it("gives back a note which was on its way when the page was left", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		// As a reload leaves them while a note is on its way
+		await page.evaluate(() => {
+			localStorage.setItem("pkm-draft:new~posting", "never arrived");
+			localStorage.setItem("pkm-draft:new", "typed meanwhile");
+		});
+		await page.reload({ waitUntil: "networkidle0" });
+		expect(await composer_text()).toBe("never arrived\n\ntyped meanwhile");
+		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new~posting"))).toBeNull();
 		await clear_composer();
 	});
 
