@@ -268,7 +268,8 @@ const OPTIONS = {
 /**
  * @param argv the arguments after the script
  * @returns the same, with pkm's options first and everything else after a
- *          "--", so that a search's "-excluded" words stay words
+ *          "--", so that a search's "-excluded" words stay words; an option
+ *          is --name, --name=value, or -h
  * @throws UsageError for an option without its value
  */
 function options_first(argv: string[]): string[] {
@@ -276,8 +277,8 @@ function options_first(argv: string[]): string[] {
 	const rest: string[] = [];
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i]!;
-		const name = arg.replace(/^--?/, "").split("=")[0]!;
-		const option = arg.startsWith("-") ? Object.entries(OPTIONS).find(([n, o]) => n === name || ("short" in o && o.short === name)) : undefined;
+		const name = arg.startsWith("--") ? arg.slice(2).split("=")[0]! : arg === "-h" ? "help" : null;
+		const option = Object.entries(OPTIONS).find(([n]) => n === name);
 		if (arg === "--") {
 			rest.push(...argv.slice(i + 1));
 			break;
