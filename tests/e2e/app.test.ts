@@ -1,0 +1,226 @@
+// Model-output: Claude Opus 5.5
+
+// The web app in a headless Chrome, against a fresh database and a dev
+// server of its own: `pnpm test:e2e`. Needs google-chrome in $PATH.
+
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+import { launch, type Browser, type ElementHandle, type Page } from "puppeteer-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { connect } from "../../src/lib/server/db.ts";
+import { create_note } from "../../src/lib/server/notes.ts";
+import { create_user } from "../../src/lib/server/users.ts";
+import { fresh_database_dir } from "../test_db.ts";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+let server: ChildProcess;
+let browser: Browser;
+let page: Page;
+let base: string;
+/** Notes made before the tests: a thread of three, and one about PostgreSQL */
+const seed: Record<"root" | "middle" | "last" | "postgres", number> = { root: 0, middle: 0, last: 0, postgres: 0 };
+
+/** @returns a TCP port which nothing listens on just now */
+async function free_port(): Promise<number> {
+	return await new Promise((resolve) => {
+		const probe = createServer().listen(0, () => {
+			const address = probe.address();
+			probe.close(() => resolve(typeof address === "object" && address !== null ? address.port : 0));
+		});
+	});
+}
+
+/** Wait until the dev server answers, for up to a minute */
+async function wait_for_server(url: string): Promise<void> {
+	const deadline = Date.now() + 60_000;
+	while (Date.now() < deadline) {
+		try {
+			await fetch(url, { redirect: "manual" });
+			return;
+		} catch {
+			await new Promise((resolve) => setTimeout(resolve, 200));
+		}
+	}
+	throw new Error(`no answer from ${url}`);
+}
+
+async function ctrl_enter(): Promise<void> {
+	await page.keyboard.down("Control");
+	await page.keyboard.press("Enter");
+	await page.keyboard.up("Control");
+}
+
+/** @returns the article of the note with `id` */
+async function article(id: number): Promise<ElementHandle> {
+	const element = await page.waitForSelector(`#n${id}`);
+	return element!;
+}
+
+/** Press the button labeled `label` in a note's meta line */
+async function act(note: ElementHandle, label: string): Promise<void> {
+	for (const button of await note.$$(".meta button")) {
+		if (await button.evaluate((b) => b.textContent) === label) {
+			await button.click();
+			return;
+		}
+	}
+	throw new Error(`no ${label} button`);
+}
+
+async function clear_composer(): Promise<void> {
+	await page.click("[data-main-composer]");
+	await page.keyboard.down("Control");
+	await page.keyboard.press("a");
+	await page.keyboard.up("Control");
+	await page.keyboard.press("Backspace");
+}
+
+async function composer_text(): Promise<string> {
+	return await page.$eval("[data-main-composer]", (e) => (e as HTMLTextAreaElement).value);
+}
+
+beforeAll(async () => {
+	const host = fresh_database_dir();
+	process.env["PGHOST"] = host;
+	process.env["PGDATABASE"] = "test";
+	const db = connect(1);
+	const owner = await create_user(db, "tester", "test-password");
+	const note = (body: string, parent_id: number | null = null) => create_note(db, owner, { body, format: "markdown", parent_id, agent: null });
+	seed.root     = (await note("A thread about gardening")).id;
+	seed.middle   = (await note("Tomatoes need sun", seed.root)).id;
+	seed.last     = (await note("And water", seed.middle)).id;
+	seed.postgres = (await note("PostgreSQL has system versioning with periods")).id;
+	await db.end();
+
+	const port = await free_port();
+	base = `http://localhost:${port}`;
+	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort"], {
+		cwd:   root,
+		env:   { ...process.env, PGHOST: host, PGDATABASE: "test", PKM_ORIGINS: base },
+		stdio: "ignore",
+	});
+	await wait_for_server(`${base}/login`);
+
+	const chrome = execFileSync("which", ["google-chrome"], { encoding: "utf8" }).trim();
+	browser = await launch({ executablePath: chrome, headless: true, args: ["--no-sandbox"] });
+	page = await browser.newPage();
+	await page.setViewport({ width: 1280, height: 900 });
+	await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
+	await page.type("input[name=username]", "tester");
+	await page.type("input[name=password]", "test-password");
+	await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("button[type=submit]")]);
+}, 120_000);
+
+afterAll(async () => {
+	await browser?.close();
+	server?.kill();
+});
+
+describe("writing", () => {
+	it("posts with Ctrl+Enter and empties the composer and its draft", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.keyboard.press("n");
+		await page.keyboard.type("a first note\nwith `code`");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.value === "");
+		expect(await page.$eval("article.note .body", (e) => e.textContent?.trim())).toBe("a first note\nwith code");
+		expect(await page.evaluate(() => localStorage.getItem("pkm-draft:new"))).toBeNull();
+	});
+
+	it("keeps a draft through a reload", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.click("[data-main-composer]");
+		await page.keyboard.type("half written");
+		await page.reload({ waitUntil: "networkidle0" });
+		expect(await composer_text()).toBe("half written");
+		await clear_composer();
+	});
+
+	it("embeds a note which QUOTE put in", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await act(await article(seed.postgres), "Quote");
+		expect(await composer_text()).toBe(`${base}/n/${seed.postgres}\n`);
+		await page.keyboard.type("quoting it");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.value === "");
+		const embedded = await page.$eval("article.note .embed", (e) => e.textContent);
+		expect(embedded).toContain("PostgreSQL has system versioning");
+	});
+
+	it("refers to a note picked after [[", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.click("[data-main-composer]");
+		await page.keyboard.type("[[tomat");
+		await page.waitForSelector(".picker li");
+		await page.keyboard.press("Enter");
+		expect(await composer_text()).toBe(`${base}/n/${seed.middle}\n`);
+		await clear_composer();
+	});
+
+	it("says when an edit was overtaken, and saving again wins", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		const note = await article(seed.postgres);
+		await act(note, "Edit");
+		const status = await page.evaluate(async (id) => {
+			const response = await fetch(`/api/notes/${id}`, {
+				method:  "PATCH",
+				headers: { "content-type": "application/json" },
+				body:    JSON.stringify({ body: "edited elsewhere", expected_revision: 1 }),
+			});
+			return response.status;
+		}, seed.postgres);
+		expect(status).toBe(200);
+		await page.keyboard.type(" (mine)");
+		await ctrl_enter();
+		await page.waitForSelector(`#n${seed.postgres} .composer .error`);
+		await ctrl_enter();
+		await page.waitForFunction((id) => document.querySelector(`#n${id} .composer`) === null, {}, seed.postgres);
+		expect(await page.$eval(`#n${seed.postgres} .body`, (e) => e.textContent?.trim())).toBe("PostgreSQL has system versioning with periods (mine)");
+	});
+});
+
+describe("finding", () => {
+	it("searches as you type, marks matches, and Escape goes back", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		// "/" does nothing until the page is hydrated
+		await page.waitForFunction(() => {
+			document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }));
+			return document.activeElement?.classList.contains("search");
+		});
+		await page.keyboard.type("tomat");
+		await page.waitForFunction(() => location.search === "?q=tomat");
+		await page.waitForNetworkIdle();
+		expect(await page.$$eval("article.note", (e) => e.map((a) => a.id))).toEqual([`n${seed.middle}`]);
+		expect(await page.$$eval("mark.hl", (e) => e.map((m) => m.textContent))).toEqual(["Tomat"]);
+		await page.keyboard.press("Escape");
+		await page.waitForFunction(() => location.search === "");
+	});
+
+	it("selects notes with j and k, and opens one with Enter", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.keyboard.press("j");
+		await page.keyboard.press("j");
+		await page.keyboard.press("k");
+		const first = await page.$eval("article.note", (e) => e.id);
+		expect(await page.$eval("article.note[data-selected]", (e) => e.id)).toBe(first);
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.keyboard.press("Enter")]);
+		expect(new URL(page.url()).pathname).toBe(`/n/${first.slice(1)}`);
+	});
+});
+
+describe("threads", () => {
+	it("shows the whole thread and continues it from its newest note", async () => {
+		await page.goto(`${base}/n/${seed.middle}`, { waitUntil: "networkidle0" });
+		expect(await page.$$eval(".thread article.note", (e) => e.map((a) => a.id))).toEqual([seed.root, seed.middle, seed.last].map((id) => `n${id}`));
+		await page.keyboard.press("n");
+		await page.keyboard.type("and patience");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelectorAll(".thread article.note").length === 4);
+		await page.reload({ waitUntil: "networkidle0" });
+		const notes = await page.$$eval(".thread article.note", (e) => e.map((a) => a.querySelector(".body")?.textContent?.trim()));
+		expect(notes.at(-1)).toBe("and patience");
+		// It follows the newest note, so it says nothing about what it replies to
+		expect(await page.$$eval(".thread article.note:last-child .context", (e) => e.length)).toBe(0);
+	});
+});

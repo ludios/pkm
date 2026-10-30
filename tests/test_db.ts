@@ -9,25 +9,35 @@ const schema_dir = fileURLToPath(new URL("../schema/", import.meta.url));
 
 /**
  * Start an ephemeral PostgreSQL with pg_tmp and load the schema into it.
- * The connection's search_path deliberately lacks `pkm`, like an arbitrary
- * client's, so functions and triggers which forget to schema-qualify fail.
  *
- * @returns a postgres.js pool for the new database; `end()` it when done
+ * @returns the directory of its Unix socket, for PGHOST; the database is
+ *          named "test"
  */
-export function fresh_database(): postgres.Sql {
+export function fresh_database_dir(): string {
 	// e.g. "postgresql:///test?host=%2Ftmp%2Fephemeralpg.Xha6ii"
 	const url = execFileSync("pg_tmp", { encoding: "utf8" }).trim();
 	// stdio: "pipe" keeps psql's NOTICE chatter out of the test output; it is
 	// still attached to the error which execFileSync throws on failure.
 	execFileSync("psql", ["-X", url, "-v", "ON_ERROR_STOP=1", "-f", "extensions.sql", "-f", "schema.sql"], { cwd: schema_dir, stdio: "pipe" });
 
-	// postgres.js ignores the `host` query parameter and would quietly
-	// connect to localhost:5432 instead, so pass the socket's directory.
 	const parsed = new URL(url);
 	const socket_dir = parsed.searchParams.get("host");
 	A(socket_dir, url);
 	A.eq(parsed.pathname, "/test");
-	return postgres({ host: socket_dir, database: "test", onnotice: () => {} });
+	return socket_dir;
+}
+
+/**
+ * Start an ephemeral PostgreSQL with pg_tmp and load the schema into it.
+ * The connection's search_path deliberately lacks `pkm`, like an arbitrary
+ * client's, so functions and triggers which forget to schema-qualify fail.
+ *
+ * @returns a postgres.js pool for the new database; `end()` it when done
+ */
+export function fresh_database(): postgres.Sql {
+	// postgres.js ignores the `host` query parameter of a URL and would quietly
+	// connect to localhost:5432 instead, so it gets the socket's directory.
+	return postgres({ host: fresh_database_dir(), database: "test", onnotice: () => {} });
 }
 
 /**

@@ -17,7 +17,8 @@ export default defineConfig({
 		},
 	},
 	test: {
-		// pglite-eval runs the schema tests on PGlite with a config of its own.
-		exclude: ["**/node_modules/**", "pglite-eval/**", ".worktrees/**", ".claude/worktrees/**"],
+		// pglite-eval runs the schema tests on PGlite with a config of its own;
+		// tests/e2e runs with vitest.e2e.config.ts.
+		exclude: ["**/node_modules/**", "pglite-eval/**", "tests/e2e/**", ".worktrees/**", ".claude/worktrees/**"],
 	},
 });

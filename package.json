@@ -15,7 +15,8 @@
 		"lint": "oxlint",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"test": "vitest run",
-		"pkm": "node src/cli/pkm.ts"
+		"pkm": "node src/cli/pkm.ts",
+		"test:e2e": "vitest run --config vitest.e2e.config.ts"
 	},
 	"dependencies": {
 		"@logtape/logtape": "^2.4.2",
@@ -32,6 +33,7 @@
 		"fast-check": "^4.10.2",
 		"oxlint": "^1.90.0",
 		"oxlint-tsgolint": "^7.0.2005",
+		"puppeteer-core": "^25.16.0",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.7",
 		"typescript": "^6.0.3",
