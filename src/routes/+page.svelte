@@ -29,6 +29,8 @@
 	let joining = $state<Similar | null>(null);
 	/** Old notes like the one being written */
 	let similar = $state<Similar[]>([]);
+	/** A note just posted which the list doesn't show, as one which a search wouldn't find */
+	let posted_unlisted = $state<number | null>(null);
 	let similar_timer: ReturnType<typeof setTimeout> | undefined;
 	let similar_asked = 0;
 
@@ -90,6 +92,7 @@
 	async function post(body: string): Promise<void> {
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
 		store.add(result.note, result.related);
+		posted_unlisted = store.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
 		joining = null;
 		similar = [];
 	}
@@ -114,6 +117,9 @@
 			{/if}
 		{/snippet}
 	</Composer>
+	{#if posted_unlisted !== null}
+		<p class="posted label">Posted · <a href={note_path(posted_unlisted)}>see it</a></p>
+	{/if}
 	{#if similar.length > 0}
 		<ul class="similar">
 			<li class="label muted">Like this</li>
@@ -172,6 +178,11 @@
 		text-overflow: ellipsis;
 		color: var(--text);
 		text-decoration: none;
+	}
+
+	.posted {
+		margin: 4px 0 0;
+		color: var(--text-muted);
 	}
 
 	.similar {
