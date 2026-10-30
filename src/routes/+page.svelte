@@ -90,9 +90,11 @@
 	}
 
 	async function post(body: string): Promise<void> {
+		// The page may show another search by the time the server answers
+		const list = store;
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
-		store.add(result.note, result.related);
-		posted_unlisted = store.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
+		list.add(result.note, result.related);
+		posted_unlisted = list.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
 		joining = null;
 		similar = [];
 	}

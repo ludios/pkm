@@ -38,8 +38,10 @@
 	});
 
 	async function post(body: string): Promise<void> {
+		// The page may show another thread by the time the server answers
+		const thread = store;
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: newest?.id ?? data.id });
-		store.add(result.note, result.related);
+		thread.add(result.note, result.related);
 	}
 
 	/** Deleting a note can split the thread, if it had several replies, so the page reloads */
