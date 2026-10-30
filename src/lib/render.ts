@@ -52,6 +52,8 @@ function ctx_of(env: Env | undefined): RenderContext {
 // would turn file names such as foo.ts and README.md into links.
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false });
+// Nor protocol-relative ones: //foo would be a path in a note about code
+md.linkify.add("//", null);
 
 const Token = md.core.State.prototype.Token;
 type Token = InstanceType<typeof Token>;

@@ -19,6 +19,7 @@ describe("render_body, markdown", () => {
 	});
 
 	it("links only URLs with a scheme, opening them in a new tab", () => {
+		expect(flat("//example.com/a")).toBe("<p>//example.com/a</p>\n");
 		expect(flat("see https://example.com/a and foo.ts")).toBe(
 			'<p>see <a href="https://example.com/a" target="_blank" rel="noopener noreferrer">https://example.com/a</a> and foo.ts</p>\n',
 		);
