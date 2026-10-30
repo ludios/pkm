@@ -16,8 +16,9 @@ logs. One owner per deployment for now; the schema allows more.
    on a LAN); the note being posted is kept aside in the browser until
    the server has it. A post which fails comes back into the box, ahead
    of what was typed since, with the error, as does one which was on its
-   way when the page was left, as by a reload. A reply or an edit keeps its text,
-   read-only, until the server answers, as its box then closes.
+   way when the page was left, as by a reload. A reply or an edit keeps
+   its text, read-only, until the server answers, as its box then
+   closes.
 2. **Threads.** Any note can be replied to; a thread is a note and all its
    replies, shown flat in time order like a gist's comments. Adding to an
    old thread is the normal case: find it, then write at its end.
