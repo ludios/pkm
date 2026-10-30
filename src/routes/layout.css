@@ -104,6 +104,11 @@ code, kbd, samp, pre {
 	font-size: 0.875em;
 }
 
+/* Code indented with tabs shouldn't sprawl */
+pre, code, textarea {
+	tab-size: 4;
+}
+
 /* Small uppercase labels with wide tracking: actions, meta lines, headings of sections. */
 .label {
 	font-size: 11px;
