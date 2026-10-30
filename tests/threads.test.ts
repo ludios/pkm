@@ -57,7 +57,7 @@ describe("get_thread", () => {
 		expect([page.before, page.after]).toEqual([5, 5]);
 		expect(page.first.id).toBe(chain[0]);
 		expect(page.end.id).toBe(chain.at(-1));
-		expect([page.previous_id, page.next_id]).toEqual([chain[4], chain[1005]]);
+		expect([page.previous_id, page.next_id]).toEqual([chain[0], chain[1009]]);
 	});
 
 	it("keeps the window inside the thread at its end", async () => {
@@ -65,6 +65,16 @@ describe("get_thread", () => {
 		expect(page.notes.at(-1)!.id).toBe(chain.at(-1));
 		expect([page.before, page.after]).toEqual([10, 0]);
 		expect(page.next_id).toBeNull();
+	});
+
+	it("links to pages which show the parts right next to it", async () => {
+		// 100 at a time: the last page shows chain[910..1010)
+		const page = await get_thread(sql, owner_id, chain.at(-1)!, [], 100);
+		expect(page.notes[0]!.id).toBe(chain[910]);
+		const previous = await get_thread(sql, owner_id, page.previous_id!, [], 100);
+		expect([previous.notes[0]!.id, previous.notes.at(-1)!.id]).toEqual([chain[810], chain[909]]);
+		const next = await get_thread(sql, owner_id, previous.next_id!, [], 100);
+		expect(next.notes[0]!.id).toBe(chain[910]);
 	});
 
 	it("gives the whole thread when asked to", async () => {

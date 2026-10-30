@@ -288,10 +288,13 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		// Missing, or another owner's
 		throw new NoteNotFoundError(note_id);
 	}
+	A.gte(max, 1);
 	const at = members.findIndex((m) => m.id === note_id);
 	A.gte(at, 0);
-	const from = Math.max(0, Math.min(at - Math.floor(max / 2), members.length - max));
+	const half = Math.floor(max / 2);
+	const from = Math.max(0, Math.min(at - half, members.length - max));
 	const shown = members.slice(from, from + max);
+	const after = from + shown.length;
 	const by_id = new Map((await get_notes(sql, owner_id, shown.map((m) => m.id))).map((n) => [n.id, n]));
 	const notes = shown.flatMap((m) => by_id.get(m.id) ?? []);
 	return {
@@ -301,9 +304,10 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		first:   members[0]!,
 		end:     members.at(-1)!,
 		before:  from,
-		after:   members.length - from - shown.length,
-		previous_id: members[from - 1]?.id ?? null,
-		next_id:     members[from + shown.length]?.id ?? null,
+		after:   members.length - after,
+		// Notes whose windows end where this one starts, and start where it ends
+		previous_id: from === 0 ? null : members[Math.max(0, from - max + half)]!.id,
+		next_id:     after === members.length ? null : members[Math.min(members.length - 1, after + half)]!.id,
 	};
 }
 

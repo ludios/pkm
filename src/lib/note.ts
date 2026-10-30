@@ -65,7 +65,7 @@ export interface ThreadPage extends NotesPage {
 	/** How many of the thread's notes come before the first one listed, and after the last */
 	before: number;
 	after:  number;
-	/** The notes just before and after the ones listed, whose pages show the parts of the thread next to this one; null at its ends */
+	/** Notes whose pages show the parts of the thread just before and after the ones listed; null at its ends */
 	previous_id: number | null;
 	next_id:     number | null;
 }
