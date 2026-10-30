@@ -22,6 +22,10 @@
 		clearTimeout(timer);
 		const text = q.trim();
 		const on_results = page.url.pathname === "/" && page.url.searchParams.has("q");
+		// Emptying the box leaves a page which shows no search as it is
+		if (text === "" && !on_results) {
+			return;
+		}
 		// The first keystroke of a search adds a history entry, so that Back leaves the
 		// search. Focus stays in the box, and the results start at the top.
 		await goto(text === "" ? "/" : `/?q=${encodeURIComponent(q)}`, { replace: on_results, reset: false });
