@@ -3,7 +3,7 @@
 	import { clock, full_time, relative_time } from "#lib/client/clock.svelte.ts";
 
 	interface Props {
-		/** A note's birth_time */
+		/** An ISO 8601 time, as a note's birth_time */
 		iso: string;
 		/** Show the date and time in full, rather than relative to now */
 		full?: boolean;
