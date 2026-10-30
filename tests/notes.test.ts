@@ -92,11 +92,31 @@ describe("notes", () => {
 		});
 	});
 
-	it("rejects an agent name with spaces or capitals", async () => {
+	it("records the agent which wrote each revision", async () => {
+		const id = await insert_note(sql, owner_id, "by the owner");
+		await sql`UPDATE pkm.notes SET agent = 'claude-opus-5.5', body = 'by an agent' WHERE id = ${id}`;
+		await sql`UPDATE pkm.notes SET agent = NULL, body = 'by the owner again' WHERE id = ${id}`;
+		const revisions = await sql`
+			SELECT DISTINCT revision, agent FROM pkm.notes_with_history WHERE id = ${id} ORDER BY revision
+		`;
+		expect(revisions).toEqual([
+			{ revision: 1, agent: null },
+			{ revision: 2, agent: "claude-opus-5.5" },
+			{ revision: 3, agent: null },
+		]);
+	});
+
+	it("forbids changing who wrote a revision", async () => {
+		const id = await insert_note(sql, owner_id, "by the owner");
+		await expect(sql`UPDATE pkm.notes SET agent = 'claude' WHERE id = ${id}`).rejects.toMatchObject({
+			message: "cannot change agent without changing format or body",
+		});
+	});
+
+	it("rejects an agent name which isn't lowercase words joined by - or .", async () => {
 		const id = await insert_note(sql, owner_id, "by an agent");
-		await sql`UPDATE pkm.notes SET agent = 'claude-opus-5.5', body = 'by an agent, edited' WHERE id = ${id}`;
-		for (const agent of ["Claude", "an agent", ""]) {
-			await expect(sql`UPDATE pkm.notes SET agent = ${agent} WHERE id = ${id}`).rejects.toMatchObject({
+		for (const agent of ["Claude", "an agent", "", "-", "..", "claude."]) {
+			await expect(sql`UPDATE pkm.notes SET agent = ${agent}, body = ${agent} WHERE id = ${id}`).rejects.toMatchObject({
 				constraint_name: "notes_agent_check",
 			});
 		}

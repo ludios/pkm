@@ -35,9 +35,10 @@ CREATE TABLE notes (
 	format      text         NOT NULL CHECK (format IN ('text', 'markdown', 'html')),
 	-- Limit of 16 MiB can be raised if needed
 	body        text         NOT NULL CHECK (octet_length(body) <= 16777216),
-	-- The agent which wrote this revision on the owner's behalf, e.g. 'claude'; NULL
-	-- if the owner wrote it. The application sets it with each change to format or body.
-	agent       text         CHECK (agent ~ '\A[-.a-z0-9]{1,64}\Z'),
+	-- The agent which wrote this revision on the owner's behalf, e.g. 'claude'; NULL if
+	-- the owner wrote it. Only the application knows who is writing, so every change to
+	-- format or body must set it; it can't change otherwise.
+	agent       text         CHECK (agent ~ '\A[a-z0-9]([-.a-z0-9]{0,62}[a-z0-9])?\Z'),
 
 	-- For the foreign key which keeps a thread within one owner
 	UNIQUE (owner_id, id),
@@ -122,6 +123,8 @@ BEGIN
 	END IF;
 	IF NEW.format != OLD.format OR NEW.body != OLD.body THEN
 		NEW.revision := OLD.revision + 1;
+	ELSIF NEW.agent IS DISTINCT FROM OLD.agent THEN
+		RAISE EXCEPTION 'cannot change agent without changing format or body';
 	END IF;
 	RETURN NEW;
 END;
