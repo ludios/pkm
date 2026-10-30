@@ -10,7 +10,7 @@ describe("local_path", () => {
 	});
 
 	it("sends anything which a browser would take to another site to /", () => {
-		const nexts = ["//evil.com", "/\\evil.com", "/\\t/evil.com", "/.//evil.com", "/..//evil.com", "/%2e//evil.com", "https://evil.com/", "http://[", "javascript:alert(1)"];
+		const nexts = ["//evil.com", "/\t/evil.com", "/\\evil.com", "/\\t/evil.com", "/.//evil.com", "/..//evil.com", "/%2e//evil.com", "https://evil.com/", "http://[", "javascript:alert(1)"];
 		expect(Object.fromEntries(nexts.map((next) => [next, local_path(next)]))).toEqual(Object.fromEntries(nexts.map((next) => [next, "/"])));
 	});
 });
