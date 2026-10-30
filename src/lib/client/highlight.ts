@@ -5,12 +5,24 @@
 
 const MARK_CLASS = "hl";
 
-/** Remove the marks which `highlight` added under `root` */
+/**
+ * @param node a node under `root`
+ * @returns whether it's in a note which `root`'s note embeds, which marks itself
+ */
+function in_embed(root: HTMLElement, node: Node): boolean {
+	const embed = node.parentElement?.closest(".embed");
+	// root may itself be inside an embed; only an embed within root counts
+	return embed !== null && embed !== undefined && root.contains(embed);
+}
+
+/** Remove the marks which `highlight` added under `root`, but not in its embeds */
 function unhighlight(root: HTMLElement): void {
 	for (const mark of root.querySelectorAll(`mark.${MARK_CLASS}`)) {
-		mark.replaceWith(...mark.childNodes);
+		if (!in_embed(root, mark)) {
+			mark.replaceWith(...mark.childNodes);
+			mark.parentNode?.normalize();
+		}
 	}
-	root.normalize();
 }
 
 /**
@@ -35,11 +47,7 @@ export function highlight(root: HTMLElement, terms: readonly string[]): void {
 		return;
 	}
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-		acceptNode: (node) => {
-			// root may itself be inside an embed; only an embed within root is skipped
-			const embed = node.parentElement?.closest(".embed");
-			return embed && root.contains(embed) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
-		},
+		acceptNode: (node) => in_embed(root, node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
 	});
 	const nodes: Text[] = [];
 	for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
