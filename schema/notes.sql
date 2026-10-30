@@ -22,10 +22,11 @@ CREATE TABLE notes (
 	owner_id    bigint       NOT NULL REFERENCES users (id),
 	-- When the note was written; a note imported from elsewhere keeps the time it was written there
 	birth_time  timestamptz  NOT NULL DEFAULT now(),
-	-- The note this one replies to or continues, in the same thread; NULL for one which
-	-- starts a thread or stands alone. A note may be moved to another thread, or out of
-	-- one, taking its replies along; notes_check_parent keeps it out of its own replies.
-	parent_id   int          REFERENCES notes (id),
+	-- The note this one replies to or continues, in the same thread and of the same owner;
+	-- NULL for one which starts a thread or stands alone. A note may be moved to another
+	-- thread, or out of one, taking its replies along; the notes_check_ancestors triggers
+	-- keep it out of its own replies.
+	parent_id   int,
 
 	-- 1 for the note as inserted, then one more for each change to format or body;
 	-- the notes_check_insert and notes_bump_revision triggers keep the application from choosing it
@@ -36,7 +37,11 @@ CREATE TABLE notes (
 	body        text         NOT NULL CHECK (octet_length(body) <= 16777216),
 	-- The agent which wrote this revision on the owner's behalf, e.g. 'claude'; NULL
 	-- if the owner wrote it. The application sets it with each change to format or body.
-	agent       text         CHECK (agent ~ '\A[-.a-z0-9]{1,64}\Z')
+	agent       text         CHECK (agent ~ '\A[-.a-z0-9]{1,64}\Z'),
+
+	-- For the foreign key which keeps a thread within one owner
+	UNIQUE (owner_id, id),
+	FOREIGN KEY (owner_id, parent_id) REFERENCES notes (owner_id, id)
 );
 SELECT periods.add_system_time_period('notes', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('notes');
@@ -49,8 +54,8 @@ CREATE INDEX notes_history_id_revision_index ON notes_history (id, revision);
 -- transaction, which share birth_time, so the timeline can be paged by (birth_time, id)
 CREATE INDEX notes_owner_id_birth_time_id_index ON notes (owner_id, birth_time, id);
 
--- For a note's replies, and for deleting a note
-CREATE INDEX notes_parent_id_index ON notes (parent_id);
+-- For a note's replies, and for deleting a note; most notes reply to none
+CREATE INDEX notes_parent_id_index ON notes (parent_id) WHERE parent_id IS NOT NULL;
 
 CREATE TRIGGER notes_check_update
 	BEFORE UPDATE ON notes
@@ -68,37 +73,47 @@ CREATE TRIGGER notes_check_insert
 	WHEN (NEW.revision != 1)
 	EXECUTE FUNCTION raise_exception('a new note must have revision 1');
 
--- A note may not reply to another owner's note, nor be moved into its own
--- replies, which would make a thread with no first note
-CREATE OR REPLACE FUNCTION check_note_parent() RETURNS trigger AS $$
+-- A note may not be among its own ancestors, which would make a thread with
+-- no first note. Runs after the statement, when all of its rows are visible,
+-- so that rows inserted together can't form a cycle either.
+CREATE OR REPLACE FUNCTION check_note_ancestors() RETURNS trigger AS $$
 DECLARE
-	parent_owner_id bigint;
-	ancestor_id     int := NEW.parent_id;
+	ancestor_id int   := NEW.parent_id;
+	seen        int[] := ARRAY[NEW.id];
 BEGIN
-	SELECT owner_id INTO parent_owner_id FROM pkm.notes WHERE id = NEW.parent_id;
-	IF parent_owner_id != NEW.owner_id THEN
-		RAISE EXCEPTION 'note % belongs to another owner', NEW.parent_id;
-	END IF;
-	IF TG_OP = 'UPDATE' THEN
-		-- Two moves which each leave the notes acyclic could together make a
-		-- cycle, so they take turns, and each sees the moves committed before it
-		PERFORM pg_advisory_xact_lock('pkm.notes'::regclass::oid::bigint);
-		WHILE ancestor_id IS NOT NULL LOOP
-			IF ancestor_id = NEW.id THEN
-				RAISE EXCEPTION 'note % cannot move into its own replies', NEW.id;
-			END IF;
+	WHILE ancestor_id IS NOT NULL LOOP
+		IF ancestor_id = NEW.id THEN
+			RAISE EXCEPTION 'note % cannot be among its own replies', NEW.id;
+		END IF;
+		IF ancestor_id = ANY (seen) THEN
+			RAISE EXCEPTION 'the notes above note % form a cycle', NEW.id;
+		END IF;
+		seen := seen || ancestor_id;
+		IF TG_OP = 'UPDATE' THEN
+			-- Two moves which each leave no cycle could together make one. FOR SHARE
+			-- waits for a concurrent move of the ancestor and reads where it went, or
+			-- under REPEATABLE READ fails rather than read where it was.
+			SELECT parent_id INTO ancestor_id FROM pkm.notes WHERE id = ancestor_id FOR SHARE;
+		ELSE
+			-- No one else can see a new note, so no one else can move a note under it.
 			SELECT parent_id INTO ancestor_id FROM pkm.notes WHERE id = ancestor_id;
-		END LOOP;
-	END IF;
-	RETURN NEW;
+		END IF;
+	END LOOP;
+	RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER notes_check_parent
-	BEFORE INSERT OR UPDATE OF parent_id ON notes
+CREATE TRIGGER notes_check_ancestors_insert
+	AFTER INSERT ON notes
 	FOR EACH ROW
 	WHEN (NEW.parent_id IS NOT NULL)
-	EXECUTE FUNCTION check_note_parent();
+	EXECUTE FUNCTION check_note_ancestors();
+
+CREATE TRIGGER notes_check_ancestors_update
+	AFTER UPDATE OF parent_id ON notes
+	FOR EACH ROW
+	WHEN (OLD.parent_id IS DISTINCT FROM NEW.parent_id AND NEW.parent_id IS NOT NULL)
+	EXECUTE FUNCTION check_note_ancestors();
 
 CREATE OR REPLACE FUNCTION bump_note_revision() RETURNS trigger AS $$
 BEGIN

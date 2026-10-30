@@ -110,56 +110,72 @@ describe("notes", () => {
 });
 
 describe("threads", () => {
-	/**
-	 * @param parent_id the pkm.notes id of the note being replied to
-	 * @returns the new reply's id
-	 */
-	async function reply(parent_id: number, body: string): Promise<number> {
-		const [row] = await sql`
-			INSERT INTO pkm.notes (owner_id, parent_id, format, body)
-			VALUES (${owner_id}, ${parent_id}, 'text', ${body})
-			RETURNING id
-		`;
-		return row!["id"];
-	}
-
 	it("lets a note move to another thread or out of one", async () => {
 		const first  = await insert_note(sql, owner_id, "first thread");
 		const second = await insert_note(sql, owner_id, "second thread");
-		const note   = await reply(first, "belongs in the second");
+		const note   = await insert_note(sql, owner_id, "belongs in the second", "text", first);
 		await sql`UPDATE pkm.notes SET parent_id = ${second} WHERE id = ${note}`;
+		expect((await sql`SELECT parent_id FROM pkm.notes WHERE id = ${note}`)[0]).toEqual({ parent_id: second });
 		await sql`UPDATE pkm.notes SET parent_id = NULL WHERE id = ${note}`;
-		const [row] = await sql`SELECT parent_id, revision FROM pkm.notes WHERE id = ${note}`;
-		expect(row).toEqual({ parent_id: null, revision: 1 });
+		expect((await sql`SELECT parent_id, revision FROM pkm.notes WHERE id = ${note}`)[0]).toEqual({ parent_id: null, revision: 1 });
 	});
 
 	it("forbids moving a note into its own replies", async () => {
-		const root  = await insert_note(sql, owner_id, "root");
-		const child = await reply(root, "child");
-		const grandchild = await reply(child, "grandchild");
+		const root       = await insert_note(sql, owner_id, "root");
+		const child      = await insert_note(sql, owner_id, "child", "text", root);
+		const grandchild = await insert_note(sql, owner_id, "grandchild", "text", child);
 		for (const parent_id of [root, child, grandchild]) {
 			await expect(sql`UPDATE pkm.notes SET parent_id = ${parent_id} WHERE id = ${root}`).rejects.toMatchObject({
-				message: `note ${root} cannot move into its own replies`,
+				message: `note ${root} cannot be among its own replies`,
 			});
 		}
 	});
 
+	it("forbids inserting notes which form a cycle", async () => {
+		const [row] = await sql`SELECT max(id) + 100 AS next FROM pkm.notes`;
+		const next: number = row!["next"];
+		await expect(sql`
+			INSERT INTO pkm.notes (id, owner_id, parent_id, format, body) OVERRIDING SYSTEM VALUE
+			VALUES (${next}, ${owner_id}, ${next}, 'text', 'its own parent')
+		`).rejects.toMatchObject({
+			message: `note ${next} cannot be among its own replies`,
+		});
+		await expect(sql`
+			INSERT INTO pkm.notes (id, owner_id, parent_id, format, body) OVERRIDING SYSTEM VALUE
+			VALUES (${next}, ${owner_id}, ${next + 1}, 'text', 'one'), (${next + 1}, ${owner_id}, ${next}, 'text', 'two')
+		`).rejects.toMatchObject({
+			message: `note ${next} cannot be among its own replies`,
+		});
+	});
+
+	it("fails a move under REPEATABLE READ which another move has made stale", async () => {
+		const a = await insert_note(sql, owner_id, "a");
+		const b = await insert_note(sql, owner_id, "b");
+		await expect(sql.begin("isolation level repeatable read", async (tx) => {
+			await tx`SELECT 1`;
+			await sql`UPDATE pkm.notes SET parent_id = ${b} WHERE id = ${a}`;
+			await tx`UPDATE pkm.notes SET parent_id = ${a} WHERE id = ${b}`;
+		})).rejects.toMatchObject({
+			code: "40001",
+		});
+	});
+
 	it("forbids replying to another owner's note", async () => {
 		const theirs = await insert_note(sql, other_user_id, "someone else's");
-		await expect(reply(theirs, "a reply")).rejects.toMatchObject({
-			message: `note ${theirs} belongs to another owner`,
+		await expect(insert_note(sql, owner_id, "a reply", "text", theirs)).rejects.toMatchObject({
+			constraint_name: "notes_owner_id_parent_id_fkey",
 		});
 		const mine = await insert_note(sql, owner_id, "mine");
 		await expect(sql`UPDATE pkm.notes SET parent_id = ${theirs} WHERE id = ${mine}`).rejects.toMatchObject({
-			message: `note ${theirs} belongs to another owner`,
+			constraint_name: "notes_owner_id_parent_id_fkey",
 		});
 	});
 
 	it("forbids deleting a note with replies", async () => {
 		const root  = await insert_note(sql, owner_id, "root");
-		const child = await reply(root, "child");
+		const child = await insert_note(sql, owner_id, "child", "text", root);
 		await expect(sql`DELETE FROM pkm.notes WHERE id = ${root}`).rejects.toMatchObject({
-			constraint_name: "notes_parent_id_fkey",
+			constraint_name: "notes_owner_id_parent_id_fkey",
 		});
 		await sql`UPDATE pkm.notes SET parent_id = NULL WHERE id = ${child}`;
 		await sql`DELETE FROM pkm.notes WHERE id = ${root}`;

@@ -45,16 +45,17 @@ export async function insert_user(sql: postgres.Sql, username: string): Promise<
 }
 
 /**
- * @param sql      pool from `fresh_database`
- * @param owner_id a pkm.users id
- * @param body     the note's content, interpreted according to `format`
- * @param format   'text', 'markdown', or 'html'
+ * @param sql       pool from `fresh_database`
+ * @param owner_id  a pkm.users id
+ * @param body      the note's content, interpreted according to `format`
+ * @param format    'text', 'markdown', or 'html'
+ * @param parent_id the pkm.notes id of the note it replies to, or null
  * @returns the new note's id; the note is at revision 1
  */
-export async function insert_note(sql: postgres.Sql, owner_id: number, body: string, format = "text"): Promise<number> {
+export async function insert_note(sql: postgres.Sql, owner_id: number, body: string, format = "text", parent_id: number | null = null): Promise<number> {
 	const [row] = await sql`
-		INSERT INTO pkm.notes (owner_id, format, body)
-		VALUES (${owner_id}, ${format}, ${body})
+		INSERT INTO pkm.notes (owner_id, parent_id, format, body)
+		VALUES (${owner_id}, ${parent_id}, ${format}, ${body})
 		RETURNING id
 	`;
 	return row!["id"];
