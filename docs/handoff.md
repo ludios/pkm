@@ -27,7 +27,7 @@ fixed up in a second and a third that night (below):
 - Tests: `pnpm test` (the schema's rules, and the shared code, 110 tests)
   and `pnpm test:e2e` (20 scenarios in headless Chrome, or Firefox with
   PKM_E2E_BROWSER=firefox, on a database and server of their own).
-  pglite-eval's run of the schema tests still passes, skipping three
+  pglite-eval's run of the schema tests still passes, skipping five
   which PGlite can't run.
 - Times on this machine, against the imported tweets: pages 3–31 ms,
   search 10–15 ms, similar notes about 75 ms, posting 20–30 ms.
@@ -146,6 +146,33 @@ on purpose:
 - The clock's `now` isn't refreshed when a page comes back from the
   back-forward cache or the computer wakes, until its next tick, up to a
   minute later. It was so before.
+
+### Revisions
+
+Another session showed what notes_history had kept all along: EDITED in
+a note's meta line links to `/n/<id>/revisions`, and `pkm revisions ID`
+lists them, a deleted note's too. The owner chose each revision's text
+marked with the words added and removed since the one before, with
+RENDERED a click away, on a page of its own. src/lib/diff.ts finds the
+changes with jsdiff and a tokenizer of its own, for words in any
+script, in the page's load only: its diff gives up after 250 ms, so the
+browser could find otherwise.
+
+Its commits, 609dd76..39cff08, went through the five reviewers as one
+batch (~/.ai-code-reviews/*/7e1fc35..39cff08); the fixes, 306e303..
+172d1e1 but for 348b994, weren't reviewed again. Left as they are, on
+purpose:
+
+- The page sends every revision, each body with its changes, so a note
+  edited thousands of times makes a heavy page. Paging would fix that.
+- The page is a 404 for a deleted note, which no page links to.
+- A rendered revision embeds the notes it refers to as they are now.
+- The note and its revisions are read in two queries, so an edit in
+  between can show newer text in the link back than in the list.
+- EDITED shows for a note past revision 1 even if its earlier revisions
+  were replaced in the transaction which made them, so weren't kept.
+- The API's 404 for a malformed id now says "No such note", as the
+  pages' does, not "no such note".
 
 ## Decisions, and who made them
 
