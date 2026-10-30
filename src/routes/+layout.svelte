@@ -41,26 +41,6 @@
 		timer = setTimeout(run_search, 150);
 	}
 
-	function search_keydown(event: KeyboardEvent): void {
-		if (event.key === "Escape") {
-			event.preventDefault();
-			q = "";
-			search?.blur();
-			run_search();
-		} else if (event.key === "ArrowDown") {
-			event.preventDefault();
-			search?.blur();
-			select(1);
-		} else if (event.key === "Enter") {
-			event.preventDefault();
-			run_search();
-			// On a phone, put the keyboard away to show the results
-			if (matchMedia("(hover: none)").matches) {
-				search?.blur();
-			}
-		}
-	}
-
 	/** @returns the notes on the page which j and k move between: not embeds, and not ones being edited */
 	function selectable(): HTMLElement[] {
 		return [...document.querySelectorAll<HTMLElement>("article.note")];
@@ -89,8 +69,33 @@
 		return target !== null;
 	}
 
+	function search_keydown(event: KeyboardEvent): void {
+		if (event.key === "Escape") {
+			event.preventDefault();
+			q = "";
+			search?.blur();
+			run_search();
+		} else if (event.key === "ArrowDown") {
+			event.preventDefault();
+			search?.blur();
+			select(1);
+		} else if (event.key === "Enter") {
+			event.preventDefault();
+			run_search();
+			// On a phone, put the keyboard away to show the results
+			if (matchMedia("(hover: none)").matches) {
+				search?.blur();
+			}
+		}
+	}
+
 	function is_typing(target: EventTarget | null): boolean {
 		return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+	}
+
+	/** @returns whether `target` is a control which Enter itself activates, such as a button or a link */
+	function is_control(target: EventTarget | null): boolean {
+		return target instanceof HTMLElement && target.closest("a[href], button, summary, [role=button]") !== null;
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
@@ -117,7 +122,7 @@
 		} else if (event.key === "j" || event.key === "k") {
 			event.preventDefault();
 			select(event.key === "j" ? 1 : -1);
-		} else if (["o", "r", "q", "e"].includes(event.key) || event.key === "Enter") {
+		} else if (["o", "r", "q", "e"].includes(event.key) || (event.key === "Enter" && !is_control(event.target))) {
 			if (act(event.key === "Enter" ? "o" : event.key)) {
 				event.preventDefault();
 			}
