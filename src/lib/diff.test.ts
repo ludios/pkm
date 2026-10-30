@@ -58,6 +58,7 @@ describe("revision_diff", () => {
 	it("shows a change of nothing but line breaks as ↵", () => {
 		expect(revision_diff("a\nb", "a\n\nb")).toContainEqual({ kind: "added", text: "↵\n" });
 		expect(revision_diff("a b", "a\nb")).toContainEqual({ kind: "removed", text: " " });
+		expect(revision_diff("a\r\nb", "a\r\n\r\nb")).toContainEqual({ kind: "added", text: "↵\r\n" });
 	});
 
 	it("skips unchanged lines further than two from a change", () => {

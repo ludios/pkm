@@ -71,7 +71,7 @@ function shorten(text: string, before: string | null, after: boolean): DiffPart[
 
 /** @returns `text`, with ↵ before each line break if it's only whitespace, which would otherwise not show */
 function show_breaks(text: string): string {
-	return /^\s+$/.test(text) ? text.replaceAll("\n", "↵\n") : text;
+	return /^\s+$/.test(text) ? text.replaceAll(/\r?\n/g, "↵$&") : text;
 }
 
 /**
