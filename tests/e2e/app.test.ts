@@ -78,6 +78,14 @@ async function composer_text(): Promise<string> {
 	return await page.$eval("[data-main-composer]", (e) => (e as HTMLTextAreaElement).value);
 }
 
+/** @returns the status of a request to the API, made from the page, and the note it answered with */
+async function api_request(method: "POST" | "PATCH", path: string, input: object): Promise<{ status: number; note: { id: number } | undefined }> {
+	return await page.evaluate(async (url, init) => {
+		const response = await fetch(url, init);
+		return { status: response.status, note: (await response.json() as { note?: { id: number } }).note };
+	}, path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+}
+
 /** Holds back the page's requests which `matches` until the test lets them go on, or fails them */
 class HeldRequests {
 	/** The page whose requests it holds, which stays its own though a later test has another */
@@ -342,13 +350,8 @@ describe("writing", () => {
 	});
 
 	it("says which notes have a reply or an edit left unsent, and goes on with the edit from where it began", async () => {
-		/** @returns the status of a request to the API, made from the page, and the note it answered with */
-		const request = (method: "POST" | "PATCH", path: string, input: object) => page.evaluate(async (url, init) => {
-			const response = await fetch(url, init);
-			return { status: response.status, note: (await response.json() as { note?: { id: number } }).note };
-		}, path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
 		await page.goto(base, { waitUntil: "networkidle0" });
-		const { note } = await request("POST", "/api/notes", { body: "Basil by the window" });
+		const { note } = await api_request("POST", "/api/notes", { body: "Basil by the window" });
 		A(note !== undefined);
 		const id = note.id;
 		const labels = () => page.$$eval(`#n${id} .meta button`, (buttons) => buttons.map((b) => b.textContent).join(", "));
@@ -362,7 +365,7 @@ describe("writing", () => {
 		expect(await labels()).toBe("Reply · draft, Quote, Edit · draft");
 
 		// Changed elsewhere since the edit began
-		expect((await request("PATCH", `/api/notes/${id}`, { body: "Basil, not mint", expected_revision: 1 })).status).toBe(200);
+		expect((await api_request("PATCH", `/api/notes/${id}`, { body: "Basil, not mint", expected_revision: 1 })).status).toBe(200);
 		await page.reload({ waitUntil: "networkidle0" });
 		await page.waitForFunction((shown) => document.querySelector(`#n${shown} .meta`)?.textContent?.includes("Edit · draft"), {}, id);
 		await act(await article(id), "Edit · draft");
@@ -551,5 +554,32 @@ describe("threads", () => {
 		await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
 		await page.waitForNetworkIdle();
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
+	});
+});
+
+describe("revisions", () => {
+	it("shows what each edit changed, or the revision rendered, from EDITED", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		const { note } = await api_request("POST", "/api/notes", { body: "Plant out on **Tuesday**" });
+		A(note !== undefined);
+		const id = note.id;
+		expect((await api_request("PATCH", `/api/notes/${id}`, { body: "Plant out on **Thursday**", expected_revision: 1 })).status).toBe(200);
+		await page.reload({ waitUntil: "networkidle0" });
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: "networkidle0" }),
+			page.$eval(`#n${id} .meta a[href$="/revisions"]`, (a) => (a as HTMLElement).click()),
+		]);
+		expect(new URL(page.url()).pathname).toBe(`/n/${id}/revisions`);
+		const marked = (tag: string) => page.$$eval(`.revision ${tag}`, (e) => e.map((m) => m.textContent));
+		expect(await marked("ins")).toEqual(["Thursday"]);
+		expect(await marked("del")).toEqual(["Tuesday"]);
+		expect(await page.$$eval(".revision .diff", (e) => e.map((d) => d.textContent))).toEqual([
+			"Plant out on **TuesdayThursday**",
+			"Plant out on **Tuesday**",
+		]);
+
+		await page.$eval(".revision .meta button", (b) => (b as HTMLElement).click());
+		await page.waitForSelector(".revision .body strong");
+		expect(await page.$eval(".revision .body strong", (e) => e.textContent)).toBe("Thursday");
 	});
 });

@@ -3,7 +3,7 @@
 	import { ApiError, api } from "#lib/client/api.ts";
 	import { load_draft, saved_drafts } from "#lib/client/drafts.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
-	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
+	import { excerpt, note_path, revisions_path, type Note, type Related } from "#lib/note.ts";
 	import { parse_typed_note } from "#lib/refs.ts";
 	import Composer, { insert_into_composer } from "./Composer.svelte";
 	import NoteBody from "./NoteBody.svelte";
@@ -182,6 +182,9 @@
 			<a class="time" href={note_path(note.id)} data-key="o"><Time iso={note.birth_time} full={focused} /></a>
 			{#if note.agent !== null}
 				<span class="agent">by {note.agent}</span>
+			{/if}
+			{#if note.revision > 1}
+				<a href={revisions_path(note.id)}>Edited</a>
 			{/if}
 			{#if note.reply_count > 0 && store.options.order === "newest"}
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>

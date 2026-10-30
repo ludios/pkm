@@ -125,15 +125,21 @@ Delayed: attachments and images, previews of URLs, the agenda
   after, and to its first and newest. At the bottom, a composer which
   continues the thread from its newest note, with one draft per thread.
   Below the thread: notes which quote this one.
+- `/n/<id>/revisions`: the note's revisions, newest first, each with its
+  time and agent, and its text marked with the words added and removed
+  since the one before; unchanged lines more than two from a change are
+  left out. RENDERED shows a revision as the note looked then, embedding
+  the notes it refers to as they are now.
 - `/login`, `/logout`.
 
-Each note: its body; a meta line with its time (a link to its page) and
-agent, if any; actions REPLY, QUOTE, EDIT, and on its page MOVE and
-DELETE. REPLY opens a composer under the note. QUOTE inserts the note's
-URL into the composer which was last used, or the main one. REPLY and
-EDIT say `· DRAFT` when one was left unsent there, in this browser. EDIT
-goes on with such a draft from the revision it began at, so if the note
-changed since, saving says so before it replaces that.
+Each note: its body; a meta line with its time (a link to its page),
+agent, if any, and EDITED (a link to its revisions) if it was; actions
+REPLY, QUOTE, EDIT, and on its page MOVE and DELETE. REPLY opens a
+composer under the note. QUOTE inserts the note's URL into the composer
+which was last used, or the main one. REPLY and EDIT say `· DRAFT` when
+one was left unsent there, in this browser. EDIT goes on with such a
+draft from the revision it began at, so if the note changed since,
+saving says so before it replaces that.
 
 ## Keys
 

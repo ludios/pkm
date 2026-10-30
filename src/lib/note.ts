@@ -102,3 +102,8 @@ export function excerpt(body: string, max = 120): string {
 export function note_path(id: number): string {
 	return `/n/${id}`;
 }
+
+/** @returns the path of the page of the note's revisions */
+export function revisions_path(id: number): string {
+	return `/n/${id}/revisions`;
+}
