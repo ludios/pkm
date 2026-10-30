@@ -52,7 +52,7 @@
 		return target instanceof HTMLElement && target.closest("a[href], button, summary, [role=button]") !== null;
 	}
 
-	/** @returns the notes on the page which j and k move between: not embeds, and not ones being edited */
+	/** @returns the notes on the page which j and k move between, which embeds aren't */
 	function selectable(): HTMLElement[] {
 		return [...document.querySelectorAll<HTMLElement>("article.note")];
 	}
@@ -110,7 +110,6 @@
 	function is_typing(target: EventTarget | null): boolean {
 		return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 	}
-
 
 	function onkeydown(event: KeyboardEvent): void {
 		if ((event.ctrlKey || event.metaKey) && event.key === "k") {
