@@ -37,12 +37,13 @@
 	/** Look for notes like the draft once typing pauses */
 	function ontext(text: string): void {
 		clearTimeout(similar_timer);
+		// An answer about an earlier draft, still on its way, is no longer wanted
+		const asked = ++similar_asked;
 		if (text.trim().length < 12) {
 			similar = [];
 			return;
 		}
 		similar_timer = setTimeout(async () => {
-			const asked = ++similar_asked;
 			try {
 				const result = await api<{ similar: Similar[] }>("POST", "/api/similar", { text });
 				// A slower answer to an older draft mustn't replace a newer one
@@ -94,7 +95,8 @@
 		const list = store;
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
 		list.add(result.note, result.related);
-		posted_unlisted = list.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
+		// The page may show another list by now, which may not have it
+		posted_unlisted = list === store && list.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
 		joining = null;
 		similar = [];
 	}
