@@ -33,6 +33,8 @@ export class NoteStore {
 	loading = $state(false);
 	/** Why loading more failed, or null */
 	load_error = $state<string | null>(null);
+	/** The note written last on this page, which may not be listed, or null */
+	last_added = $state<Note | null>(null);
 
 	readonly options: StoreOptions;
 
@@ -92,6 +94,7 @@ export class NoteStore {
 	 */
 	add(note: Note, related: Related): void {
 		A(!this.notes.some((n) => n.id === note.id), `note ${note.id} is already listed`);
+		this.last_added = note;
 		// Counted on the copy the page had; `related` may bring a fresh copy, already counting it
 		const parent = note.parent_id === null ? undefined : this.find(note.parent_id);
 		if (parent !== undefined) {

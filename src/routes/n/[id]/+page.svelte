@@ -16,8 +16,11 @@
 	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest", accepts: (note, s) => s.notes.some((n) => n.id === note.parent_id) }));
 	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest", accepts: () => false }));
 	const focused = $derived(store.find(data.id));
-	/** The newest note in the thread, which a new note continues: the server's, or one posted since */
-	const newest  = $derived(store.notes.reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
+	/**
+	 * The newest note in the thread, which a new note continues: the server's,
+	 * or one posted since, which a long thread's page may not list
+	 */
+	const newest  = $derived([...store.notes, store.last_added ?? data.thread.end].reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
 
 	/**
 	 * @param i the note's index in the thread
