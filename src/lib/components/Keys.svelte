@@ -1,5 +1,6 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
+	import { A } from "ayy";
 	import { mod_key } from "#lib/client/keys.ts";
 
 	/** Where some keys work, and each one's names, any of which does what it says */
@@ -34,10 +35,11 @@
 
 	/** Show the keys, or hide them if they're shown */
 	export function toggle(): void {
-		if (dialog?.open) {
+		A(dialog, "the list of keys isn't mounted");
+		if (dialog.open) {
 			dialog.close();
 		} else {
-			dialog?.showModal();
+			dialog.showModal();
 		}
 	}
 
@@ -51,15 +53,17 @@
 
 <dialog bind:this={dialog} aria-label="Keys" {onclick}>
 	<table>
-		{#each groups as { where, keys } (where)}
+		{#each groups as { where, keys }}
 			<tbody>
 				<tr>
 					<th colspan="2" class="label">{where}</th>
 				</tr>
-				{#each keys as [names, does] (does)}
+				{#each keys as [names, does]}
 					<tr>
 						<td>
-							{#each names as name, i (name)}{i > 0 ? ", " : ""}<kbd>{name}</kbd>{/each}
+							{#each names as name}
+								<kbd>{name}</kbd>
+							{/each}
 						</td>
 						<td>{does}</td>
 					</tr>
@@ -110,5 +114,9 @@
 	td:first-child {
 		padding-right: 24px;
 		white-space: nowrap;
+	}
+
+	kbd:not(:last-child)::after {
+		content: ", ";
 	}
 </style>
