@@ -240,4 +240,26 @@ describe("threads", () => {
 		// It follows the newest note, so it says nothing about what it replies to
 		expect(await page.$$eval(".thread article.note:last-child .context", (e) => e.length)).toBe(0);
 	});
+
+	it("scrolls to the note it's about, but not again when a note is deleted", async () => {
+		// Short enough that the thread scrolls
+		await page.setViewport({ width: 1280, height: 300 });
+		try {
+			await page.goto(`${base}/n/${seed.root}`, { waitUntil: "networkidle0" });
+			await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#n${seed.last} .meta a`, (a) => (a as HTMLElement).click())]);
+			expect(await page.$eval(`#n${seed.last}`, (e) => e.getBoundingClientRect().top)).toBeLessThan(100);
+			const at_note = await page.evaluate(() => window.scrollY);
+
+			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+			const patience = await page.$$eval(".thread article.note", (e) => e.at(-1)!.id);
+			page.once("dialog", (dialog) => void dialog.accept());
+			await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>(".meta button")].find((b) => b.textContent === "Edit")!.click());
+			await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Delete")!.click());
+			await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
+			await page.waitForNetworkIdle();
+			expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
+		} finally {
+			await page.setViewport({ width: 1280, height: 900 });
+		}
+	});
 });

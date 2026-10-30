@@ -1,6 +1,6 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
-	import { goto, refreshAll } from "$app/navigation";
+	import { afterNavigate, goto, refreshAll } from "$app/navigation";
 	import { api } from "#lib/client/api.ts";
 	import { move_draft } from "#lib/client/drafts.ts";
 	import { NoteStore } from "#lib/client/store.svelte.ts";
@@ -46,9 +46,12 @@
 		shown = now;
 	});
 
-	$effect(() => {
-		// Show the note this page is about, unless it starts the thread
-		if (store.notes[0]?.id !== data.id) {
+	// Show the note this page is about, unless it starts the thread. After
+	// SvelteKit's own scrolling, which would undo it; not when the thread
+	// reloads, as after a delete; and not on Back or Forward, which return to
+	// where the page was.
+	afterNavigate((navigation) => {
+		if (navigation.type !== "popstate" && store.notes[0]?.id !== data.id) {
 			document.getElementById(`n${data.id}`)?.scrollIntoView({ block: "start" });
 		}
 	});
