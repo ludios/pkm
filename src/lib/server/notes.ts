@@ -1,0 +1,390 @@
+// Model-output: Claude Opus 5.5
+
+// An owner's notes in PostgreSQL: what the pages, the API, and the CLI read
+// and write. Every function is scoped to one owner; another owner's note is
+// treated as missing.
+
+import { getLogger } from "@logtape/logtape";
+import { A } from "ayy";
+import postgres from "postgres";
+import type { Cursor, Format, Note, NotesPage, Related } from "../note.ts";
+import { find_refs } from "../refs.ts";
+import { like_pattern, type SearchQuery } from "../search_query.ts";
+
+/** A pool, or a transaction from one */
+export type Sql = postgres.Sql | postgres.TransactionSql;
+
+const log = getLogger(["pkm", "notes"]);
+
+/** The most notes a page may hold */
+export const MAX_PAGE = 200;
+
+/** The most notes a thread page shows; more would be a slow page */
+export const MAX_THREAD = 2000;
+
+/** A note which doesn't exist, or isn't the owner's */
+export class NoteNotFoundError extends Error {
+	readonly note_id: number;
+
+	constructor(note_id: number) {
+		super(`no note ${note_id}`);
+		this.name = "NoteNotFoundError";
+		this.note_id = note_id;
+	}
+}
+
+/** An edit based on a revision which is no longer the note's current one */
+export class RevisionConflictError extends Error {
+	/** The note as it is now */
+	readonly current: Note;
+
+	constructor(current: Note, expected_revision: number) {
+		super(`note ${current.id} is at revision ${current.revision}, not ${expected_revision}`);
+		this.name = "RevisionConflictError";
+		this.current = current;
+	}
+}
+
+/** A move which would put a note among its own replies */
+export class ThreadCycleError extends Error {
+	constructor(note_id: number, parent_id: number) {
+		super(`note ${note_id} can't reply to ${parent_id}, which is among its replies`);
+		this.name = "ThreadCycleError";
+	}
+}
+
+/** A note with nothing in it */
+export class EmptyNoteError extends Error {
+	constructor() {
+		super("a note needs some text");
+		this.name = "EmptyNoteError";
+	}
+}
+
+/** The columns of a Note, from pkm.notes AS n */
+function note_columns(sql: Sql) {
+	return sql`
+		n.id,
+		to_json(n.birth_time) #>> '{}' AS birth_time,
+		n.parent_id,
+		n.revision,
+		n.format,
+		n.body,
+		n.agent,
+		(SELECT count(*) FROM pkm.notes AS r WHERE r.parent_id = n.id)::int AS reply_count
+	`;
+}
+
+function to_notes(rows: postgres.RowList<postgres.Row[]>): Note[] {
+	return rows.map((row) => row as unknown as Note);
+}
+
+/**
+ * @param ids notes' ids, which may repeat
+ * @returns those of them which are the owner's
+ */
+export async function get_notes(sql: Sql, owner_id: number, ids: Iterable<number>): Promise<Note[]> {
+	const unique = [...new Set(ids)];
+	if (unique.length === 0) {
+		return [];
+	}
+	return to_notes(await sql`
+		SELECT ${note_columns(sql)}
+		FROM pkm.notes AS n
+		WHERE n.owner_id = ${owner_id} AND n.id = ANY (${unique}::int[])
+	`);
+}
+
+/** @throws NoteNotFoundError */
+export async function get_note(sql: Sql, owner_id: number, id: number): Promise<Note> {
+	const [note] = await get_notes(sql, owner_id, [id]);
+	if (note === undefined) {
+		throw new NoteNotFoundError(id);
+	}
+	return note;
+}
+
+/**
+ * Find what a page's notes refer to without listing: the notes they reply
+ * to, and the notes they transclude, and the ones those transclude.
+ *
+ * @param notes   the page's notes
+ * @param origins origins whose /n/<id> URLs are notes
+ */
+export async function find_related(sql: Sql, owner_id: number, notes: readonly Note[], origins: readonly string[]): Promise<Related> {
+	const related: Related = { notes: {}, tweet_notes: {} };
+	const listed = new Set(notes.map((n) => n.id));
+	const parent_ids = notes.map((n) => n.parent_id).filter((id): id is number => id !== null && !listed.has(id));
+
+	let level: readonly Note[] = notes;
+	let wanted: number[] = parent_ids;
+	// The page's notes transclude notes, which transclude notes; the page
+	// shows those as links.
+	for (let depth = 0; depth < 2; depth++) {
+		const note_ids: number[] = [];
+		const tweet_ids: string[] = [];
+		for (const note of level) {
+			for (const ref of find_refs(note.body, origins)) {
+				if (ref.kind === "note") {
+					note_ids.push(ref.id);
+				} else if (!(ref.id in related.tweet_notes)) {
+					tweet_ids.push(ref.id);
+				}
+			}
+		}
+		if (tweet_ids.length > 0) {
+			const rows = await sql`
+				SELECT id::text, note_id
+				FROM pkm.tweets
+				WHERE owner_id = ${owner_id} AND id = ANY (${tweet_ids}::bigint[]) AND note_id IS NOT NULL
+			`;
+			for (const row of rows) {
+				related.tweet_notes[row["id"] as string] = row["note_id"] as number;
+				note_ids.push(row["note_id"] as number);
+			}
+		}
+		wanted = [...wanted, ...note_ids].filter((id) => !listed.has(id) && !(id in related.notes));
+		level = await get_notes(sql, owner_id, wanted);
+		for (const note of level) {
+			related.notes[note.id] = note;
+		}
+		wanted = [];
+	}
+	return related;
+}
+
+/**
+ * @param limit how many notes were asked for; a page with fewer is the last
+ * @returns where the page after `notes` starts, or null if there is none
+ */
+function next_cursor(notes: readonly Note[], limit: number): Cursor | null {
+	const last = notes.at(-1);
+	if (notes.length < limit || last === undefined) {
+		return null;
+	}
+	return { birth_time: last.birth_time, id: last.id };
+}
+
+/**
+ * The owner's notes, newest first, or those which match a search.
+ *
+ * @param query   what a search asks for, or null for every note
+ * @param before  where the previous page ended, or null for the newest notes
+ * @param limit   how many notes, at most MAX_PAGE
+ * @param origins origins whose /n/<id> URLs are notes
+ */
+export async function list_notes(
+	sql: Sql,
+	owner_id: number,
+	{ query, before, limit, origins }: { query: SearchQuery | null; before: Cursor | null; limit: number; origins: readonly string[] },
+): Promise<NotesPage> {
+	A.gte(limit, 1);
+	A.lte(limit, MAX_PAGE);
+	const conditions = [sql`n.owner_id = ${owner_id}`];
+	if (before !== null) {
+		conditions.push(sql`(n.birth_time, n.id) < (${before.birth_time}::timestamptz, ${before.id})`);
+	}
+	for (const term of query?.include ?? []) {
+		conditions.push(sql`n.body ILIKE ${like_pattern(term)}`);
+	}
+	for (const term of query?.exclude ?? []) {
+		conditions.push(sql`n.body NOT ILIKE ${like_pattern(term)}`);
+	}
+	const where = conditions.reduce((acc, condition) => sql`${acc} AND ${condition}`);
+
+	const started = performance.now();
+	const notes = to_notes(await sql`
+		SELECT ${note_columns(sql)}
+		FROM pkm.notes AS n
+		WHERE ${where}
+		ORDER BY n.birth_time DESC, n.id DESC
+		LIMIT ${limit}
+	`);
+	if (query !== null) {
+		log.info("search for {query} found {count} notes in {ms} ms", {
+			query, count: notes.length, ms: Math.round(performance.now() - started),
+		});
+	}
+	return {
+		notes,
+		related: await find_related(sql, owner_id, notes, origins),
+		next:    next_cursor(notes, limit),
+	};
+}
+
+/**
+ * The thread which a note is in: its first note and every reply below,
+ * oldest first, at most MAX_THREAD of them.
+ *
+ * @throws NoteNotFoundError
+ */
+export async function get_thread(sql: Sql, owner_id: number, note_id: number, origins: readonly string[]): Promise<NotesPage> {
+	const notes = to_notes(await sql`
+		WITH RECURSIVE up AS (
+			SELECT id, parent_id FROM pkm.notes WHERE id = ${note_id} AND owner_id = ${owner_id}
+			UNION ALL
+			SELECT n.id, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
+		), down AS (
+			SELECT id FROM up WHERE parent_id IS NULL
+			UNION ALL
+			SELECT n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
+		)
+		SELECT ${note_columns(sql)}
+		FROM pkm.notes AS n
+		WHERE n.id IN (SELECT id FROM down)
+		ORDER BY n.birth_time, n.id
+		LIMIT ${MAX_THREAD}
+	`);
+	if (!notes.some((n) => n.id === note_id)) {
+		// Missing, or another owner's, or past MAX_THREAD
+		throw new NoteNotFoundError(note_id);
+	}
+	return { notes, related: await find_related(sql, owner_id, notes, origins), next: null };
+}
+
+/**
+ * @param id an id from an error, or a pkm.notes id
+ * @returns `error` as a domain error, if PostgreSQL said that a parent is
+ *          missing or would make a cycle
+ */
+function thread_error(error: unknown, note_id: number | null, parent_id: number | null): unknown {
+	if (!(error instanceof postgres.PostgresError) || parent_id === null) {
+		return error;
+	}
+	if (error.constraint_name === "notes_owner_id_parent_id_fkey") {
+		return new NoteNotFoundError(parent_id);
+	}
+	if (note_id !== null && error.message.endsWith(" cannot be among its own replies")) {
+		return new ThreadCycleError(note_id, parent_id);
+	}
+	return error;
+}
+
+/**
+ * @param body      the note's text; it may not be only whitespace
+ * @param parent_id the note it replies to, or null
+ * @param agent     the agent writing it, or null for the owner
+ * @throws EmptyNoteError, NoteNotFoundError for a missing parent
+ */
+export async function create_note(
+	sql: Sql,
+	owner_id: number,
+	{ body, format, parent_id, agent }: { body: string; format: Format; parent_id: number | null; agent: string | null },
+): Promise<Note> {
+	if (body.trim() === "") {
+		throw new EmptyNoteError();
+	}
+	let id: number;
+	try {
+		const [row] = await sql`
+			INSERT INTO pkm.notes (owner_id, parent_id, format, body, agent)
+			VALUES (${owner_id}, ${parent_id}, ${format}, ${body}, ${agent})
+			RETURNING id
+		`;
+		id = row!["id"] as number;
+	} catch (error) {
+		throw thread_error(error, null, parent_id);
+	}
+	log.info("created note {id}, replying to {parent_id}, by {agent}", { id, parent_id, agent: agent ?? "the owner" });
+	return await get_note(sql, owner_id, id);
+}
+
+/**
+ * Replace a note's body, if it's still at the revision which the editor saw.
+ *
+ * @param expected_revision the revision which the edit started from
+ * @param agent             the agent writing it, or null for the owner
+ * @throws EmptyNoteError, NoteNotFoundError, RevisionConflictError
+ */
+export async function edit_note(
+	sql: Sql,
+	owner_id: number,
+	id: number,
+	{ body, expected_revision, agent }: { body: string; expected_revision: number; agent: string | null },
+): Promise<Note> {
+	if (body.trim() === "") {
+		throw new EmptyNoteError();
+	}
+	const rows = await sql`
+		UPDATE pkm.notes
+		SET body = ${body}, agent = CASE WHEN body = ${body} THEN agent ELSE ${agent} END
+		WHERE id = ${id} AND owner_id = ${owner_id} AND revision = ${expected_revision}
+		RETURNING revision
+	`;
+	if (rows.length === 0) {
+		const current = await get_note(sql, owner_id, id);
+		throw new RevisionConflictError(current, expected_revision);
+	}
+	log.info("edited note {id}, now at revision {revision}, by {agent}", { id, revision: rows[0]!["revision"], agent: agent ?? "the owner" });
+	return await get_note(sql, owner_id, id);
+}
+
+/**
+ * Move a note, with its replies, to reply to another note, or to no note.
+ *
+ * @param parent_id the note it will reply to, or null
+ * @throws NoteNotFoundError, ThreadCycleError
+ */
+export async function move_note(sql: Sql, owner_id: number, id: number, parent_id: number | null): Promise<Note> {
+	let rows;
+	try {
+		rows = await sql`
+			UPDATE pkm.notes SET parent_id = ${parent_id}
+			WHERE id = ${id} AND owner_id = ${owner_id}
+			RETURNING id
+		`;
+	} catch (error) {
+		throw thread_error(error, id, parent_id);
+	}
+	if (rows.length === 0) {
+		throw new NoteNotFoundError(id);
+	}
+	log.info("moved note {id} to reply to {parent_id}", { id, parent_id });
+	return await get_note(sql, owner_id, id);
+}
+
+/**
+ * Delete a note. Its replies move up to reply to its parent, or to no note,
+ * so the thread stays in one piece.
+ *
+ * @returns how many replies moved
+ * @throws NoteNotFoundError
+ */
+export async function delete_note(sql: postgres.Sql, owner_id: number, id: number): Promise<number> {
+	return await sql.begin(async (tx) => {
+		const [note] = await tx`
+			SELECT parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id} FOR UPDATE
+		`;
+		if (note === undefined) {
+			throw new NoteNotFoundError(id);
+		}
+		const moved = await tx`
+			UPDATE pkm.notes SET parent_id = ${note["parent_id"] as number | null}
+			WHERE parent_id = ${id}
+		`;
+		await tx`DELETE FROM pkm.notes WHERE id = ${id}`;
+		log.info("deleted note {id}, moving {count} replies up", { id, count: moved.count });
+		return moved.count;
+	});
+}
+
+/**
+ * @returns the owner's notes which refer to the note by URL, newest first
+ */
+export async function quoted_by(sql: Sql, owner_id: number, id: number, origins: readonly string[]): Promise<Note[]> {
+	const tweet_ids = (await sql`
+		SELECT id::text FROM pkm.tweets WHERE owner_id = ${owner_id} AND note_id = ${id}
+	`).map((row) => row["id"] as string);
+	const patterns = [`%/n/${id}%`, ...tweet_ids.map((tweet_id) => `%/status%/${tweet_id}%`)];
+	const candidates = to_notes(await sql`
+		SELECT ${note_columns(sql)}
+		FROM pkm.notes AS n
+		WHERE n.owner_id = ${owner_id} AND n.id != ${id} AND n.body ILIKE ANY (${patterns}::text[])
+		ORDER BY n.birth_time DESC, n.id DESC
+		LIMIT ${MAX_PAGE}
+	`);
+	// The patterns also match /n/<id>0 and URLs at other origins
+	return candidates.filter((note) => find_refs(note.body, origins).some((ref) =>
+		ref.kind === "note" ? ref.id === id : tweet_ids.includes(ref.id),
+	));
+}
