@@ -1,6 +1,7 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { ApiError, api } from "#lib/client/api.ts";
+	import { draft_keys, has_draft } from "#lib/client/drafts.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
 	import { parse_typed_note } from "#lib/refs.ts";
@@ -40,6 +41,15 @@
 	 */
 	let started_from = $state(0);
 
+	/** Whether a reply to the note was begun and left unsent */
+	const reply_drafted = $derived(has_draft(`reply:${note.id}`));
+	/** The revision which the oldest edit left unsaved began from, or null if there's none */
+	const edit_drafted = $derived.by(() => {
+		const prefix = `edit:${note.id}@`;
+		const revisions = draft_keys(prefix).map((key) => Number(key.slice(prefix.length))).filter(Number.isInteger);
+		return revisions.length === 0 ? null : Math.min(...revisions);
+	});
+
 	async function reply(body: string): Promise<void> {
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: note.id });
 		store.add(result.note, result.related);
@@ -70,8 +80,10 @@
 	}
 
 	function start_editing(): void {
-		base_revision = note.revision;
-		started_from = note.revision;
+		// An edit left unsaved goes on from where it began, so that if the note
+		// changed since, saving it says so rather than replacing that unseen
+		started_from = edit_drafted ?? note.revision;
+		base_revision = started_from;
 		editing = true;
 		replying = false;
 	}
@@ -173,9 +185,9 @@
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
 			{/if}
 			<span class="actions">
-				<button type="button" class="label-button" data-key="r" onclick={toggle_replying}>Reply</button>
+				<button type="button" class="label-button" data-key="r" onclick={toggle_replying}>Reply{reply_drafted && !replying ? " · draft" : ""}</button>
 				<button type="button" class="label-button" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
-				<button type="button" class="label-button" data-key="e" onclick={start_editing}>Edit</button>
+				<button type="button" class="label-button" data-key="e" onclick={start_editing}>Edit{edit_drafted === null ? "" : " · draft"}</button>
 			</span>
 		</div>
 	{/if}

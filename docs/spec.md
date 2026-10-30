@@ -130,7 +130,10 @@ Delayed: attachments and images, previews of URLs, the agenda
 Each note: its body; a meta line with its time (a link to its page) and
 agent, if any; actions REPLY, QUOTE, EDIT, and on its page MOVE and
 DELETE. REPLY opens a composer under the note. QUOTE inserts the note's
-URL into the composer which was last used, or the main one.
+URL into the composer which was last used, or the main one. REPLY and
+EDIT say `· DRAFT` when one was left unsent there, in this browser. EDIT
+goes on with such a draft from the revision it began at, so if the note
+changed since, saving says so before it replaces that.
 
 ## Keys
 

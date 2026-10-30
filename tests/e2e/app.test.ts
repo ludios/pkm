@@ -324,6 +324,49 @@ describe("writing", () => {
 		await page.waitForFunction((id) => document.querySelector(`#n${id} .composer`) === null, {}, seed.postgres);
 		expect(await page.$eval(`#n${seed.postgres} .body`, (e) => e.textContent?.trim())).toBe("PostgreSQL has system versioning with periods (mine)");
 	});
+
+	it("says which notes have a reply or an edit left unsent, and goes on with the edit from where it began", async () => {
+		/** @returns the status of a request to the API, made from the page, and the note it answered with */
+		const request = (method: "POST" | "PATCH", path: string, input: object) => page.evaluate(async (url, init) => {
+			const response = await fetch(url, init);
+			return { status: response.status, note: (await response.json() as { note?: { id: number } }).note };
+		}, path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+		const { note } = await request("POST", "/api/notes", { body: "Basil by the window" });
+		A(note !== undefined);
+		const id = note.id;
+		const labels = () => page.$$eval(`#n${id} .meta button`, (buttons) => buttons.map((b) => b.textContent).join(", "));
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await act(await article(id), "Reply");
+		await page.keyboard.type("half a reply");
+		await page.keyboard.press("Escape");
+		await act(await article(id), "Edit");
+		await page.keyboard.type(", and parsley");
+		await page.keyboard.press("Escape");
+		expect(await labels()).toBe("Reply · draft, Quote, Edit · draft");
+
+		// Changed elsewhere since the edit began
+		expect((await request("PATCH", `/api/notes/${id}`, { body: "Basil, not mint", expected_revision: 1 })).status).toBe(200);
+		await page.reload({ waitUntil: "networkidle0" });
+		await page.waitForFunction((shown) => document.querySelector(`#n${shown} .meta`)?.textContent?.includes("Edit · draft"), {}, id);
+		await act(await article(id), "Edit · draft");
+		expect(await page.$eval(`#n${id} textarea`, (e) => e.value)).toBe("Basil by the window, and parsley");
+		await ctrl_enter();
+		await page.waitForSelector(`#n${id} .composer .error`);
+		await ctrl_enter();
+		await page.waitForFunction((shown) => document.querySelector(`#n${shown} .composer`) === null, {}, id);
+		expect(await page.$eval(`#n${id} .body`, (e) => e.textContent?.trim())).toBe("Basil by the window, and parsley");
+		expect(await labels()).toBe("Reply · draft, Quote, Edit");
+
+		// Emptying the reply's box leaves no draft
+		await act(await article(id), "Reply · draft");
+		expect(await page.$eval(`#n${id} textarea`, (e) => e.value)).toBe("half a reply");
+		await page.keyboard.down("Control");
+		await page.keyboard.press("a");
+		await page.keyboard.up("Control");
+		await page.keyboard.press("Backspace");
+		await page.keyboard.press("Escape");
+		expect(await labels()).toBe("Reply, Quote, Edit");
+	});
 });
 
 describe("finding", () => {
