@@ -128,9 +128,19 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			WHERE owner_id = ${owner_id} AND birth_time = ${gist.created_at}::timestamptz AND body LIKE ${like_pattern(gist.html_url)}
 			ORDER BY id LIMIT 1
 		`;
-		let last_id: number;
-		/** The times, in milliseconds, of the comments which an earlier import brought in */
+		/** The times, in milliseconds, of the comments which an earlier import brought in, even with the gist's note since deleted */
 		const imported_times = new Set<number>();
+		const times = await tx`
+			SELECT DISTINCT to_json(n.birth_time) #>> '{}' AS birth_time
+			FROM pkm.notes_with_history AS n
+			WHERE n.owner_id = ${owner_id} AND n.birth_time = ANY (${comments.map((c) => c.created_at)}::timestamptz[])
+			AND NOT EXISTS (SELECT FROM pkm.tweets AS t WHERE t.owner_id = n.owner_id AND t.note_id = n.id)
+		`;
+		for (const row of times) {
+			imported_times.add(Date.parse(row["birth_time"] as string));
+		}
+
+		let last_id: number;
 		if (root === undefined) {
 			const [row] = await tx`
 				INSERT INTO pkm.notes (owner_id, birth_time, format, body)
@@ -150,15 +160,6 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			`;
 			A(newest !== undefined, "the first note is below itself");
 			last_id = newest["id"] as number;
-			const times = await tx`
-				SELECT DISTINCT to_json(n.birth_time) #>> '{}' AS birth_time
-				FROM pkm.notes_with_history AS n
-				WHERE n.owner_id = ${owner_id} AND n.birth_time = ANY (${comments.map((c) => c.created_at)}::timestamptz[])
-				AND NOT EXISTS (SELECT FROM pkm.tweets AS t WHERE t.owner_id = n.owner_id AND t.note_id = n.id)
-			`;
-			for (const row of times) {
-				imported_times.add(Date.parse(row["birth_time"] as string));
-			}
 		}
 		const root_id = (root?.["id"] as number | undefined) ?? last_id;
 
