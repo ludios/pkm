@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
 	plugins: [
 		sveltekit({
-			// `node build` serves the app; see docs/handoff.md for its environment.
+			// `node build` serves the app; README.md says with what environment.
 			adapter: adapter(),
 		}),
 	],

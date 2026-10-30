@@ -239,9 +239,11 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 }
 
 /**
- * @param id an id from an error, or a pkm.notes id
- * @returns `error` as a domain error, if PostgreSQL said that a parent is
- *          missing or would make a cycle
+ * @param error     what PostgreSQL threw
+ * @param note_id   the note being moved, or null for a note being inserted
+ * @param parent_id the note it was to reply to
+ * @returns `error` as a domain error, if PostgreSQL said that the parent is
+ *          missing or would make a cycle; otherwise `error`
  */
 function thread_error(error: unknown, note_id: number | null, parent_id: number | null): unknown {
 	if (!(error instanceof postgres.PostgresError) || parent_id === null) {
@@ -340,8 +342,9 @@ export async function move_note(sql: Sql, owner_id: number, id: number, parent_i
 }
 
 /**
- * Delete a note. Its replies move up to reply to its parent, or to no note,
- * so the thread stays in one piece.
+ * Delete a note. Its replies move up to reply to its parent, so a thread
+ * stays in one piece, unless the note started it: then each reply starts a
+ * thread of its own.
  *
  * @returns how many replies moved
  * @throws NoteNotFoundError
