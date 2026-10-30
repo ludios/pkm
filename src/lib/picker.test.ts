@@ -1,7 +1,7 @@
 // Model-output: Claude Opus 5.5
 
 import { describe, expect, it } from "vitest";
-import { insert_picked, picker_query } from "./picker.ts";
+import { caret_in_query, insert_picked, picker_query } from "./picker.ts";
 
 describe("picker_query", () => {
 	it("finds the [[ the caret is in", () => {
@@ -19,22 +19,27 @@ describe("picker_query", () => {
 describe("insert_picked", () => {
 	it("gives the URL its own line where the [[ started one", () => {
 		const text = "first\n[[pgl";
-		expect(insert_picked(text, text.length, picker_query(text, text.length)!, "https://p.example/n/5")).toEqual({
+		expect(insert_picked(text, picker_query(text, text.length)!, "https://p.example/n/5")).toEqual({
 			text: "first\nhttps://p.example/n/5\n", caret: 28,
 		});
 	});
 
-	it("takes the rest of the word the caret is in as part of the query", () => {
-		const text = "see [[tomatoes later";
-		expect(insert_picked(text, 9, picker_query(text, 9)!, "U")).toEqual({ text: "see U later", caret: 5 });
-		const quoted = "See ([[tomat).";
-		expect(insert_picked(quoted, 12, picker_query(quoted, 12)!, "U").text).toBe("See (U).");
+	it("replaces just the [[ and what was searched for, inline otherwise", () => {
+		const text = "See ([[tomato soup).";
+		expect(insert_picked(text, picker_query(text, 18)!, "U")).toEqual({ text: "See (U).", caret: 6 });
+		const before_word = "see [[ab tomatoes, then";
+		expect(insert_picked(before_word, picker_query(before_word, 8)!, "U")?.text).toBe("see U tomatoes, then");
 	});
 
-	it("puts the URL inline otherwise, keeping what follows the caret", () => {
-		const text = "see [[pgl and more";
-		expect(insert_picked(text, 9, picker_query(text, 9)!, "https://p.example/n/5")).toEqual({
-			text: "see https://p.example/n/5 and more", caret: 25,
-		});
+	it("does nothing once the text there has changed", () => {
+		const picked = picker_query("see [[tom", 9)!;
+		expect(insert_picked("see [[to", picked, "U")).toBeNull();
+	});
+});
+
+describe("caret_in_query", () => {
+	it("is true from just after the [[ to the end of the query", () => {
+		const picked = picker_query("see [[tom", 9)!;
+		expect([5, 6, 7, 9, 10].map((caret) => caret_in_query(caret, picked))).toEqual([false, true, true, true, false]);
 	});
 });

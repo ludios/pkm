@@ -20,7 +20,7 @@
 	import { api } from "#lib/client/api.ts";
 	import { load_draft, save_draft } from "#lib/client/drafts.ts";
 	import { excerpt, type Note, type NotesPage } from "#lib/note.ts";
-	import { insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
+	import { caret_in_query, insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
 
 	interface Props {
 		/** Where the draft is saved, e.g. "new", "reply:12", "edit:12" */
@@ -160,15 +160,29 @@
 		}, 150);
 	}
 
+	/**
+	 * After a click or a key which may have moved the caret without typing:
+	 * within the query, the choices stay those for the whole query; elsewhere,
+	 * the picker follows the caret.
+	 */
+	function caret_moved(): void {
+		const caret = textarea?.selectionStart;
+		if (picking !== null && caret !== undefined && caret_in_query(caret, picking) && text.startsWith("[[" + picking.query, picking.start)) {
+			return;
+		}
+		update_picker();
+	}
+
 	async function pick(note: Note): Promise<void> {
 		const el = textarea;
-		// The caret may have moved since the choices were shown
-		const now = el === undefined ? null : picker_query(text, el.selectionStart);
-		if (picking === null || url_of === undefined || el === undefined || now?.start !== picking.start) {
+		if (picking === null || url_of === undefined || el === undefined) {
+			return;
+		}
+		const result = insert_picked(text, picking, url_of(note.id));
+		if (result === null) {
 			close_picker();
 			return;
 		}
-		const result = insert_picked(text, el.selectionStart, now, url_of(note.id));
 		text = result.text;
 		changed();
 		close_picker();
@@ -183,12 +197,6 @@
 	 */
 	function handle_picker_key(event: KeyboardEvent): boolean {
 		if (picking === null || choices.length === 0) {
-			return false;
-		}
-		// The caret may have left the "[[" without typing, as by a click; then the key is the text's
-		const caret = textarea?.selectionStart;
-		if (caret === undefined || picker_query(text, caret)?.start !== picking.start) {
-			close_picker();
 			return false;
 		}
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -271,6 +279,8 @@
 		readonly={busy}
 		data-main-composer={main ? "" : undefined}
 		{oninput}
+		onclick={caret_moved}
+		onkeyup={caret_moved}
 		onblur={close_picker}
 		{onfocus}
 		{onkeydown}

@@ -29,19 +29,30 @@ export function picker_query(text: string, caret: number): PickerQuery | null {
 }
 
 /**
- * @param text   a composer's text
  * @param caret  where the caret is
- * @param picked what `picker_query` found
- * @param url    the chosen note's URL
- * @returns the text with "[[…" replaced by the URL, which gets a line of its
- *          own if the "[[" started one, and where the caret goes after it;
- *          the rest of a word the caret is in goes too, as part of the query
+ * @param picked what `picker_query` found for the text as it is
+ * @returns whether the caret is within the "[[" and its query, so that the
+ *          query stays what was searched for
  */
-export function insert_picked(text: string, caret: number, picked: PickerQuery, url: string): { text: string; caret: number } {
+export function caret_in_query(caret: number, picked: PickerQuery): boolean {
+	return caret >= picked.start + 2 && caret <= picked.start + 2 + picked.query.length;
+}
+
+/**
+ * @param text   a composer's text
+ * @param picked what `picker_query` found, and the choices were searched for
+ * @param url    the chosen note's URL
+ * @returns the text with "[[" and the query replaced by the URL, which gets a
+ *          line of its own if the "[[" started one, and where the caret goes
+ *          after it; null if the text there is no longer "[[" and the query
+ */
+export function insert_picked(text: string, picked: PickerQuery, url: string): { text: string; caret: number } | null {
+	const end = picked.start + 2 + picked.query.length;
+	if (text.slice(picked.start, end) !== "[[" + picked.query) {
+		return null;
+	}
 	const before = text.slice(0, picked.start);
-	// Letters and digits only, so that the ")" of "([[note)" stays
-	const rest_of_word = /^[\p{L}\p{N}_-]*/u.exec(text.slice(caret))![0];
-	const after = text.slice(caret + rest_of_word.length);
+	const after = text.slice(end);
 	const inserted = picked.line_start && !after.startsWith("\n") ? url + "\n" : url;
 	return { text: before + inserted + after, caret: before.length + inserted.length };
 }
