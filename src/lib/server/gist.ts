@@ -26,11 +26,12 @@ export interface GistComment {
 }
 
 /**
- * @param text a gist's URL, e.g. https://gist.github.com/someone/c5e71df6…, or its id
+ * @param text a gist's URL, e.g. https://gist.github.com/someone/c5e71df6…, or its id;
+ *             the oldest gists have short numeric ids, such as 220583
  * @returns the gist's id
  */
 export function gist_id(text: string): string | null {
-	return /^(?:https:\/\/gist\.github\.com\/(?:[\w-]+\/)?)?([0-9a-f]{20,40})\/?(?:#.*)?$/.exec(text.trim())?.[1] ?? null;
+	return /^(?:https:\/\/gist\.github\.com\/(?:[\w-]+\/)?)?([0-9a-f]{1,40})\/?(?:#.*)?$/.exec(text.trim())?.[1] ?? null;
 }
 
 /**
@@ -56,7 +57,11 @@ export async function fetch_gist(id: string, token: string | undefined): Promise
 	for (const file of Object.values(gist.files)) {
 		// The API cuts a file's content at 1 MB
 		if (file.truncated) {
-			file.content = await (await fetch(file.raw_url)).text();
+			const response = await fetch(file.raw_url);
+			if (!response.ok) {
+				throw new Error(`GitHub said ${response.status} to ${file.raw_url}`);
+			}
+			file.content = await response.text();
 		}
 	}
 	const comments: GistComment[] = [];
@@ -108,17 +113,21 @@ export interface GistReport {
 
 /**
  * Import a gist as a thread, or continue the thread an earlier import of it
- * made with the comments written since.
+ * made with the comments written since. The thread's first note is the one
+ * which has the gist's URL and was written at the gist's time, to the
+ * second, wherever it was moved; a comment is in the thread already if a
+ * note in it was written at the comment's time, to the second.
  */
 export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, comments }: { gist: Gist; comments: GistComment[] }): Promise<GistReport> {
 	return await sql.begin(async (tx) => {
 		const [root] = await tx`
 			SELECT id FROM pkm.notes
-			WHERE owner_id = ${owner_id} AND parent_id IS NULL AND body LIKE ${like_pattern(gist.html_url)}
+			WHERE owner_id = ${owner_id} AND birth_time = ${gist.created_at}::timestamptz AND body LIKE ${like_pattern(gist.html_url)}
 			ORDER BY id LIMIT 1
 		`;
 		let last_id: number;
-		let newest: string | null = null;
+		/** The times of the thread's notes, in milliseconds */
+		const times = new Set<number>();
 		if (root === undefined) {
 			const [row] = await tx`
 				INSERT INTO pkm.notes (owner_id, birth_time, format, body)
@@ -127,7 +136,7 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			`;
 			last_id = row!["id"] as number;
 		} else {
-			const [end] = await tx`
+			const thread = await tx`
 				WITH RECURSIVE down AS (
 					SELECT id FROM pkm.notes WHERE id = ${root["id"] as number}
 					UNION ALL
@@ -135,18 +144,21 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 				)
 				SELECT n.id, to_json(n.birth_time) #>> '{}' AS birth_time
 				FROM down JOIN pkm.notes AS n ON n.id = down.id
-				ORDER BY n.birth_time DESC, n.id DESC LIMIT 1
+				ORDER BY n.birth_time, n.id
 			`;
-			A(end !== undefined, "a thread has its first note");
-			last_id = end["id"] as number;
-			newest = end["birth_time"] as string;
+			const newest = thread.at(-1);
+			A(newest !== undefined, "a thread has its first note");
+			last_id = newest["id"] as number;
+			for (const row of thread) {
+				times.add(Date.parse(row["birth_time"] as string));
+			}
 		}
 		const root_id = (root?.["id"] as number | undefined) ?? last_id;
 
 		let imported = 0;
 		let already = 0;
 		for (const comment of comments) {
-			if (newest !== null && new Date(comment.created_at) <= new Date(newest)) {
+			if (times.has(Date.parse(comment.created_at))) {
 				already++;
 				continue;
 			}

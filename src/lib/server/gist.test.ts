@@ -13,6 +13,7 @@ describe("gist_id", () => {
 		]) {
 			expect(gist_id(text)).toBe("c5e71df62248c6697fd8d2558181b258");
 		}
+		expect(gist_id("https://gist.github.com/someone/220583")).toBe("220583");
 		expect(gist_id("https://github.com/someone/c5e71df62248c6697fd8d2558181b258")).toBeNull();
 	});
 });
