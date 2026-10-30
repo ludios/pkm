@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { MAX_THREAD, get_thread, thread_ends, thread_members } from "../src/lib/server/notes.ts";
+import { MAX_THREAD, find_related, get_note, get_thread, move_note, thread_ends, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -81,5 +81,16 @@ describe("get_thread", () => {
 		const page = await get_thread(sql, owner_id, chain[505]!, [], Infinity);
 		expect(page.notes).toHaveLength(chain.length);
 		expect([page.previous_id, page.next_id]).toEqual([null, null]);
+	});
+});
+
+describe("find_related", () => {
+	it("also sends the notes asked for, as the parent a note was moved from, counted afresh", async () => {
+		const parent = await insert_note(sql, owner_id, "a parent");
+		const reply = await insert_note(sql, owner_id, "its reply", "text", parent);
+		await move_note(sql, owner_id, reply, null);
+		const related = await find_related(sql, owner_id, [await get_note(sql, owner_id, reply)], [], [parent]);
+		expect(Object.keys(related.notes)).toEqual([String(parent)]);
+		expect(related.notes[parent]?.reply_count).toBe(0);
 	});
 });

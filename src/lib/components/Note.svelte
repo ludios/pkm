@@ -134,8 +134,8 @@
 		}
 		action_error = null;
 		try {
-			const { moved } = await api<{ moved: number }>("DELETE", `/api/notes/${note.id}`);
-			store.remove(note.id, moved);
+			const { related } = await api<{ moved: number; related: Related }>("DELETE", `/api/notes/${note.id}`);
+			store.remove(note.id, related);
 			ondeleted?.();
 		} catch (e) {
 			action_error = e instanceof Error ? e.message : String(e);

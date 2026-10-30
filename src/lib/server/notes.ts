@@ -107,14 +107,15 @@ export async function get_note(sql: Sql, owner_id: number, id: number): Promise<
  *
  * @param notes   the page's notes
  * @param origins origins whose /n/<id> URLs are notes
+ * @param also    the ids of other notes to send, as the parent a note left
  */
-export async function find_related(sql: Sql, owner_id: number, notes: readonly Note[], origins: readonly string[]): Promise<Related> {
+export async function find_related(sql: Sql, owner_id: number, notes: readonly Note[], origins: readonly string[], also: readonly number[] = []): Promise<Related> {
 	const related: Related = { notes: {}, tweet_notes: {} };
 	const listed = new Set(notes.map((n) => n.id));
 	const parent_ids = notes.map((n) => n.parent_id).filter((id): id is number => id !== null && !listed.has(id));
 
 	let level: readonly Note[] = notes;
-	let wanted: number[] = parent_ids;
+	let wanted: number[] = [...parent_ids, ...also];
 	// The page's notes transclude notes, which transclude notes; the page
 	// shows those as links.
 	for (let depth = 0; depth < 2; depth++) {

@@ -65,9 +65,20 @@ export class NoteStore {
 		return note_url(this.options.link_origin, id);
 	}
 
+	/**
+	 * Take in the server's copies of notes, which replace the page's, listed
+	 * or not, as they count replies afresh. An answer can overtake another,
+	 * so a copy may be older than the one it replaces, until the next.
+	 */
 	merge(related: Related): void {
 		Object.assign(this.related.notes, related.notes);
 		Object.assign(this.related.tweet_notes, related.tweet_notes);
+		for (const [i, note] of this.notes.entries()) {
+			const copy = related.notes[note.id];
+			if (copy !== undefined) {
+				this.notes[i] = copy;
+			}
+		}
 	}
 
 	/**
@@ -124,17 +135,13 @@ export class NoteStore {
 	}
 
 	/**
-	 * Take in a note which was just written: count it as its parent's reply,
-	 * and list it, first if newest first, else last, if it belongs in the list.
+	 * Take in a note which was just written, and list it, first if newest
+	 * first, else last, if it belongs in the list.
+	 * @param related as the server sent it, with the note's parent counting it
 	 */
 	add(note: Note, related: Related): void {
 		A(!this.notes.some((n) => n.id === note.id), `note ${note.id} is already listed`);
 		this.last_added = note;
-		// Counted on the copy the page had; `related` may bring a fresh copy, already counting it
-		const parent = note.parent_id === null ? undefined : this.find(note.parent_id);
-		if (parent !== undefined) {
-			parent.reply_count++;
-		}
 		this.merge(related);
 		if (!this.options.accepts(note, this)) {
 			this.related.notes[note.id] = note;
@@ -145,18 +152,11 @@ export class NoteStore {
 		}
 	}
 
-	/** Show a note's new revision, or where it moved, wherever it's shown */
+	/**
+	 * Show a note's new revision, or where it moved, wherever it's shown
+	 * @param related as the server sent it, with the note's parents, before and after a move, counting it
+	 */
 	update(note: Note, related: Related): void {
-		// Counted on the copies the page had; `related` may bring fresh ones, already counting the move
-		const old = this.find(note.id);
-		if (old !== undefined && old.parent_id !== note.parent_id) {
-			for (const [parent_id, change] of [[old.parent_id, -1], [note.parent_id, 1]] as const) {
-				const parent = parent_id === null ? undefined : this.find(parent_id);
-				if (parent !== undefined) {
-					parent.reply_count += change;
-				}
-			}
-		}
 		this.merge(related);
 		const i = this.notes.findIndex((n) => n.id === note.id);
 		if (i !== -1) {
@@ -169,19 +169,16 @@ export class NoteStore {
 
 	/**
 	 * Stop showing a deleted note; its replies now reply to its parent.
-	 * @param moved how many replies the server moved up
+	 * @param related as the server sent it, with the parent counting the replies moved up
 	 */
-	remove(id: number, moved: number): void {
-		const note = this.find(id);
-		const parent = note?.parent_id === null || note === undefined ? undefined : this.find(note.parent_id);
-		if (parent !== undefined) {
-			parent.reply_count += moved - 1;
-		}
+	remove(id: number, related: Related): void {
+		const parent_id = this.find(id)?.parent_id ?? null;
 		this.notes = this.notes.filter((n) => n.id !== id);
 		delete this.related.notes[id];
+		this.merge(related);
 		for (const n of [...this.notes, ...Object.values(this.related.notes)]) {
 			if (n.parent_id === id) {
-				n.parent_id = note?.parent_id ?? null;
+				n.parent_id = parent_id;
 			}
 		}
 	}
