@@ -1,7 +1,7 @@
 // Model-output: Claude Opus 5.5
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draft_keys, has_draft, join_drafts, load_draft, move_draft, save_draft, watch_drafts } from "./drafts.ts";
+import { join_drafts, load_draft, move_draft, save_draft, saved_drafts } from "./drafts.ts";
 
 /** Enough of a localStorage for drafts, which throws on setItem when `full`, as over quota */
 class FakeStorage {
@@ -33,7 +33,7 @@ class FakeStorage {
 }
 
 let storage: FakeStorage;
-/** Where watch_drafts listens, as the window */
+/** Where saved_drafts listens, as the window */
 let window_events: EventTarget;
 let stop_watching: () => void;
 
@@ -43,7 +43,7 @@ beforeEach(() => {
 	vi.stubGlobal("localStorage", storage);
 	vi.stubGlobal("addEventListener", window_events.addEventListener.bind(window_events));
 	vi.stubGlobal("removeEventListener", window_events.removeEventListener.bind(window_events));
-	stop_watching = watch_drafts();
+	stop_watching = saved_drafts.watch();
 });
 
 afterEach(() => {
@@ -51,7 +51,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/** Tell watch_drafts that another tab changed `key` (null: cleared storage) */
+/** Tell saved_drafts that another tab changed `key` (null: cleared storage) */
 function other_tab(key: string | null, value: string | null): void {
 	if (key === null) {
 		storage.items.clear();
@@ -76,44 +76,57 @@ describe("save_draft", () => {
 	});
 });
 
-describe("has_draft and draft_keys", () => {
+describe("saved_drafts", () => {
 	it("know which keys have drafts, as saved here", () => {
 		save_draft("reply:1", "a reply");
 		save_draft("edit:1@2", "an edit");
 		save_draft("edit:12@1", "another");
-		expect(has_draft("reply:1")).toBe(true);
-		expect(draft_keys("edit:1@")).toEqual(["edit:1@2"]);
+		expect(saved_drafts.has("reply:1")).toBe(true);
+		expect(saved_drafts.starting_with("edit:1@")).toEqual(["edit:1@2"]);
 		save_draft("reply:1", "");
-		expect(has_draft("reply:1")).toBe(false);
+		expect(saved_drafts.has("reply:1")).toBe(false);
 		// Not saved, so not known
 		storage.full = true;
 		save_draft("reply:2", "a reply");
-		expect(has_draft("reply:2")).toBe(false);
+		expect(saved_drafts.has("reply:2")).toBe(false);
 	});
 
 	it("know the drafts which were saved before, and only drafts", () => {
 		stop_watching();
 		storage.items.set("pkm-draft:reply:1", "a reply");
 		storage.items.set("something-else", "not a draft");
-		stop_watching = watch_drafts();
-		expect(draft_keys("")).toEqual(["reply:1"]);
+		stop_watching = saved_drafts.watch();
+		expect(saved_drafts.starting_with("")).toEqual(["reply:1"]);
 	});
 
 	it("keep up with other tabs", () => {
 		other_tab("pkm-draft:reply:1", "a reply");
 		other_tab("pkm-draft:reply:2", "another");
 		other_tab("unrelated", "x");
-		expect(draft_keys("").toSorted()).toEqual(["reply:1", "reply:2"]);
+		expect(saved_drafts.starting_with("").toSorted()).toEqual(["reply:1", "reply:2"]);
 		other_tab("pkm-draft:reply:1", null);
-		expect(draft_keys("")).toEqual(["reply:2"]);
+		expect(saved_drafts.starting_with("")).toEqual(["reply:2"]);
 		other_tab(null, null);
-		expect(draft_keys("")).toEqual([]);
+		expect(saved_drafts.starting_with("")).toEqual([]);
+	});
+
+	it("read them again when the page comes back from the back-forward cache", () => {
+		// Changed by another tab while this page heard nothing
+		storage.items.set("pkm-draft:reply:1", "a reply");
+		window_events.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: false }));
+		expect(saved_drafts.has("reply:1")).toBe(false);
+		window_events.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+		expect(saved_drafts.has("reply:1")).toBe(true);
+	});
+
+	it("are watched once at a time", () => {
+		expect(() => saved_drafts.watch()).toThrow("drafts are being watched already");
 	});
 
 	it("stop keeping up once told to", () => {
 		stop_watching();
 		other_tab("pkm-draft:reply:1", "a reply");
-		expect(has_draft("reply:1")).toBe(false);
+		expect(saved_drafts.has("reply:1")).toBe(false);
 	});
 });
 

@@ -6,17 +6,12 @@
 // that a closed composer can show it has a draft.
 
 import { getLogger } from "@logtape/logtape";
+import { A } from "ayy";
 import { SvelteSet } from "svelte/reactivity";
 
 const log = getLogger(["pkm", "drafts"]);
 
 const PREFIX = "pkm-draft:";
-
-/**
- * The keys which have a draft, so that a page can show where they are; empty
- * until watch_drafts reads them from storage, after hydration
- */
-const saved = new SvelteSet<string>();
 
 /** @returns the browser's localStorage, or null during SSR or when it's unavailable */
 function storage(): Storage | null {
@@ -27,61 +22,83 @@ function storage(): Storage | null {
 	}
 }
 
-/** Note in `saved` whether `key` has a draft now */
-function mark(key: string, has: boolean): void {
-	if (has) {
-		saved.add(key);
-	} else {
-		saved.delete(key);
+/** Which keys have drafts, so that a page can show where they are */
+class SavedDrafts {
+	/** The keys; empty until watch() reads them from storage, after hydration */
+	#keys = new SvelteSet<string>();
+	#watching = false;
+
+	/** Note whether `key` has a draft now, as save_draft does */
+	mark(key: string, has: boolean): void {
+		if (has) {
+			this.#keys.add(key);
+		} else {
+			this.#keys.delete(key);
+		}
+	}
+
+	/** Read the key of every draft in `s` */
+	#read(s: Storage): void {
+		this.#keys.clear();
+		for (let i = 0; i < s.length; i++) {
+			const key = s.key(i);
+			if (key?.startsWith(PREFIX)) {
+				this.#keys.add(key.slice(PREFIX.length));
+			}
+		}
+	}
+
+	/**
+	 * Read which keys have drafts, and keep up as other tabs save theirs,
+	 * and again when the page comes back from the back-forward cache, which
+	 * hears nothing meanwhile; call from the root layout's $effect
+	 * @returns a function which stops keeping up
+	 */
+	watch(): () => void {
+		A(!this.#watching, "drafts are being watched already");
+		const s = storage();
+		if (s === null) {
+			return () => {};
+		}
+		this.#watching = true;
+		this.#read(s);
+		const onstorage = (event: StorageEvent) => {
+			if (event.storageArea !== s) {
+				return;
+			}
+			// A null key: storage was cleared
+			if (event.key === null) {
+				this.#read(s);
+			} else if (event.key.startsWith(PREFIX)) {
+				this.mark(event.key.slice(PREFIX.length), event.newValue !== null);
+			}
+		};
+		const onpageshow = (event: PageTransitionEvent) => {
+			if (event.persisted) {
+				this.#read(s);
+			}
+		};
+		addEventListener("storage", onstorage);
+		addEventListener("pageshow", onpageshow);
+		return () => {
+			removeEventListener("storage", onstorage);
+			removeEventListener("pageshow", onpageshow);
+			this.#watching = false;
+		};
+	}
+
+	/** @returns whether `key` has a draft, once watch() has read them */
+	has(key: string): boolean {
+		return this.#keys.has(key);
+	}
+
+	/** @returns the keys which start with `prefix` and have drafts, once watch() has read them */
+	starting_with(prefix: string): string[] {
+		return [...this.#keys].filter((key) => key.startsWith(prefix));
 	}
 }
 
-/** Read into `saved` the key of every draft in `s` */
-function read_keys(s: Storage): void {
-	saved.clear();
-	for (let i = 0; i < s.length; i++) {
-		const key = s.key(i);
-		if (key?.startsWith(PREFIX)) {
-			saved.add(key.slice(PREFIX.length));
-		}
-	}
-}
-
-/**
- * Read which keys have drafts, and keep up as other tabs save theirs; call
- * from the root layout's $effect
- * @returns a function which stops keeping up
- */
-export function watch_drafts(): () => void {
-	const s = storage();
-	if (s === null) {
-		return () => {};
-	}
-	read_keys(s);
-	const onstorage = (event: StorageEvent) => {
-		if (event.storageArea !== s) {
-			return;
-		}
-		// A null key: storage was cleared
-		if (event.key === null) {
-			read_keys(s);
-		} else if (event.key.startsWith(PREFIX)) {
-			mark(event.key.slice(PREFIX.length), event.newValue !== null);
-		}
-	};
-	addEventListener("storage", onstorage);
-	return () => removeEventListener("storage", onstorage);
-}
-
-/** @returns whether `key` has a draft, once watch_drafts has read them */
-export function has_draft(key: string): boolean {
-	return saved.has(key);
-}
-
-/** @returns the keys which start with `prefix` and have drafts, once watch_drafts has read them */
-export function draft_keys(prefix: string): string[] {
-	return [...saved].filter((key) => key.startsWith(prefix));
-}
+export const saved_drafts = new SavedDrafts();
 
 /**
  * @param key e.g. "new", "reply:12", "edit:12@3" (an edit begun at revision 3)
@@ -106,7 +123,7 @@ export function save_draft(key: string, text: string): boolean {
 		} else {
 			s.setItem(PREFIX + key, text);
 		}
-		mark(key, text !== "");
+		saved_drafts.mark(key, text !== "");
 		return true;
 	} catch (error) {
 		log.warn("could not save the draft {key}; it won't survive a reload: {error}", { key, error });

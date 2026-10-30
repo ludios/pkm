@@ -3,7 +3,7 @@
 	import { afterNavigate, goto } from "$app/navigation";
 	import { navigating, page } from "$app/state";
 	import { clock } from "#lib/client/clock.svelte.ts";
-	import { watch_drafts } from "#lib/client/drafts.ts";
+	import { saved_drafts } from "#lib/client/drafts.ts";
 	import { is_composing } from "#lib/client/keys.ts";
 	import type { LayoutProps } from "./$types";
 	import "./layout.css";
@@ -13,7 +13,7 @@
 	// Relative times show dates until hydration, then count from now
 	$effect(() => clock.start());
 	// Notes show which have drafts once hydrated, as the server can't know
-	$effect(() => watch_drafts());
+	$effect(() => saved_drafts.watch());
 
 	/** @returns the query of the search which the page shows, or "" */
 	function shown_query(): string {

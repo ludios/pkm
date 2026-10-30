@@ -1,7 +1,7 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { ApiError, api } from "#lib/client/api.ts";
-	import { draft_keys, has_draft, load_draft } from "#lib/client/drafts.ts";
+	import { load_draft, saved_drafts } from "#lib/client/drafts.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
 	import { parse_typed_note } from "#lib/refs.ts";
@@ -42,12 +42,12 @@
 	let started_from = $state(0);
 
 	/** Whether a reply to the note was begun and left unsent */
-	const reply_drafted = $derived(has_draft(`reply:${note.id}`));
+	const reply_drafted = $derived(saved_drafts.has(`reply:${note.id}`));
 	/** An edit's draft is named by this and the revision it began at */
 	const edit_prefix = $derived(`edit:${note.id}@`);
 	/** The revision which the newest edit left unsaved began from, or null if there's none */
 	const edit_drafted = $derived.by(() => {
-		const revisions = draft_keys(edit_prefix).map((key) => Number(key.slice(edit_prefix.length))).filter(Number.isInteger);
+		const revisions = saved_drafts.starting_with(edit_prefix).map((key) => Number(key.slice(edit_prefix.length))).filter(Number.isInteger);
 		return revisions.length === 0 ? null : Math.max(...revisions);
 	});
 
