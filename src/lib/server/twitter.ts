@@ -6,7 +6,7 @@
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type postgres from "postgres";
 
@@ -48,20 +48,30 @@ export function parse_archive_js(js: string): unknown[] {
 	return value;
 }
 
+// A big account's tweets are split into tweets.js, tweets-part1.js, and so on
+const TWEETS_FILE = /^tweets(?:-part\d+)?\.js$/;
+
 /**
  * @param path an archive's .zip, the directory it unzips to, or that directory's data/
  */
 export function read_archive(path: string): Archive {
 	let read: (name: string) => string;
+	let names: string[];
 	if (path.endsWith(".zip")) {
 		read = (name) => execFileSync("unzip", ["-p", path, `data/${name}`], { encoding: "utf8", maxBuffer: 1 << 30 });
+		names = execFileSync("unzip", ["-Z1", path], { encoding: "utf8", maxBuffer: 1 << 26 })
+			.split("\n").filter((n) => n.startsWith("data/") && !n.slice(5).includes("/")).map((n) => n.slice(5));
 	} else {
-		const dir = existsSync(join(path, "data", "tweets.js")) ? join(path, "data") : path;
+		const dir = existsSync(join(path, "data", "account.js")) ? join(path, "data") : path;
 		read = (name) => readFileSync(join(dir, name), "utf8");
+		names = readdirSync(dir);
 	}
 	const [account] = parse_archive_js(read("account.js")) as { account: { accountId: string } }[];
 	A(account !== undefined, "account.js names the account");
-	const tweets = (parse_archive_js(read("tweets.js")) as { tweet: Tweet }[]).map((t) => t.tweet);
+	const parts = names.filter((n) => TWEETS_FILE.test(n));
+	A.gte(parts.length, 1);
+	const tweets = parts.flatMap((name) => (parse_archive_js(read(name)) as { tweet: Tweet }[]).map((t) => t.tweet));
+	log.info("read {count} tweets from {parts}", { count: tweets.length, parts });
 	return { account_id: account.account.accountId, tweets };
 }
 
