@@ -122,6 +122,11 @@ async function owner_of(sql: postgres.Sql, options: Options): Promise<number> {
 	return users[0]!.id;
 }
 
+/** @returns an ISO 8601 time from PostgreSQL as e.g. "2026-10-30 23:04", in UTC */
+function short_time(iso: string): string {
+	return iso.slice(0, 16).replace("T", " ");
+}
+
 /**
  * Print notes or revisions: as JSON Lines with --json, or else each as a
  * line of what's known about it, then its body.
@@ -142,7 +147,7 @@ function print_bodies<T extends { body: string }>(items: readonly T[], options: 
 function print_notes(notes: readonly Note[], options: Options, focus?: number): void {
 	print_bodies(notes, options, (note) => [
 		`#${note.id}`,
-		note.birth_time.slice(0, 16).replace("T", " "),
+		short_time(note.birth_time),
 		note.parent_id === null ? null : `reply to #${note.parent_id}`,
 		note.reply_count === 0 ? null : `${note.reply_count} ${note.reply_count === 1 ? "reply" : "replies"}`,
 		note.agent === null ? null : `by ${note.agent}`,
@@ -154,7 +159,7 @@ function print_notes(notes: readonly Note[], options: Options, focus?: number): 
 function print_revisions(revisions: readonly Revision[], options: Options): void {
 	print_bodies(revisions, options, (revision) => [
 		`r${revision.revision}`,
-		revision.saved_time.slice(0, 16).replace("T", " "),
+		short_time(revision.saved_time),
 		revision.agent === null ? null : `by ${revision.agent}`,
 	]);
 }
