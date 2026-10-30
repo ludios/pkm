@@ -56,13 +56,15 @@ function shorten(text: string, before: string | null, after: boolean): DiffPart[
 	if (lines < 2) {
 		return [{ kind: "same", text }];
 	}
+	// The line breaks around the lines left out stay, so that the skipped part
+	// has a line of its own, and a blank line before it still shows
 	const parts: DiffPart[] = [];
 	if (head > 0) {
-		parts.push({ kind: "same", text: pieces.slice(0, head).join("\n") });
+		parts.push({ kind: "same", text: pieces.slice(0, head).join("\n") + "\n" });
 	}
 	parts.push({ kind: "skipped", lines });
 	if (tail > 0) {
-		parts.push({ kind: "same", text: pieces.slice(-tail).join("\n") });
+		parts.push({ kind: "same", text: "\n" + pieces.slice(-tail).join("\n") });
 	}
 	return parts;
 }
@@ -77,9 +79,8 @@ function show_breaks(text: string): string {
  * @param after  a later revision's body
  * @returns `after` in parts: what's as in `before`, what was added, and
  *          what was removed. Unchanged lines further than CONTEXT_LINES from
- *          a change are skipped, with the line breaks around them, so a
- *          skipped part shows as a line of its own. Just `after` when
- *          nothing changed.
+ *          a change are skipped, leaving a skipped part on a line of its
+ *          own. Just `after` when nothing changed.
  */
 export function revision_diff(before: string, after: string): DiffPart[] {
 	const changes = word_diff.diff(before, after, { timeout: TIMEOUT_MS });

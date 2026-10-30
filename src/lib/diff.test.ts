@@ -63,10 +63,10 @@ describe("revision_diff", () => {
 	it("skips unchanged lines further than two from a change", () => {
 		expect(revision_diff(lines(10), lines(10, 5))).toEqual([
 			{ kind: "skipped", lines: 2 },
-			{ kind: "same",    text: "L3\nL4\n" },
+			{ kind: "same",    text: "\nL3\nL4\n" },
 			{ kind: "removed", text: "L5" },
 			{ kind: "added",   text: "X" },
-			{ kind: "same",    text: "\nL6\nL7" },
+			{ kind: "same",    text: "\nL6\nL7\n" },
 			{ kind: "skipped", lines: 3 },
 		]);
 		// The end of a text which ends with a line break isn't a line
@@ -77,9 +77,9 @@ describe("revision_diff", () => {
 		const added = lines(12).replace("L5\n", "L5\nNEW\n");
 		expect(revision_diff(lines(12), added)).toEqual([
 			{ kind: "skipped", lines: 3 },
-			{ kind: "same",    text: "L4\nL5\n" },
+			{ kind: "same",    text: "\nL4\nL5\n" },
 			{ kind: "added",   text: "NEW\n" },
-			{ kind: "same",    text: "L6\nL7" },
+			{ kind: "same",    text: "L6\nL7\n" },
 			{ kind: "skipped", lines: 5 },
 		]);
 		expect(revision_diff(added, lines(12)).filter((p) => p.kind === "skipped")).toEqual([

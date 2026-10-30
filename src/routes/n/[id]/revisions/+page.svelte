@@ -117,8 +117,6 @@
 	}
 
 	.skipped {
-		display: block;
-		margin: 4px 0;
 		color: var(--text-muted);
 	}
 </style>
