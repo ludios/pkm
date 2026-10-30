@@ -117,7 +117,9 @@ export interface GistReport {
  * which has the gist's URL and was written at the gist's time, wherever it
  * was moved; new comments continue from the newest note below it. A comment
  * was imported before if any of the owner's notes, even one since moved or
- * deleted, was written at its time: GitHub gives times to the second.
+ * deleted, was written at its time: GitHub gives times to the second, which
+ * a note written here, with microseconds, all but never has. A tweet can,
+ * so a note imported from one doesn't count.
  */
 export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, comments }: { gist: Gist; comments: GistComment[] }): Promise<GistReport> {
 	return await sql.begin(async (tx) => {
@@ -149,9 +151,10 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			A(newest !== undefined, "the first note is below itself");
 			last_id = newest["id"] as number;
 			const times = await tx`
-				SELECT DISTINCT to_json(birth_time) #>> '{}' AS birth_time
-				FROM pkm.notes_with_history
-				WHERE owner_id = ${owner_id} AND birth_time = ANY (${comments.map((c) => c.created_at)}::timestamptz[])
+				SELECT DISTINCT to_json(n.birth_time) #>> '{}' AS birth_time
+				FROM pkm.notes_with_history AS n
+				WHERE n.owner_id = ${owner_id} AND n.birth_time = ANY (${comments.map((c) => c.created_at)}::timestamptz[])
+				AND NOT EXISTS (SELECT FROM pkm.tweets AS t WHERE t.owner_id = n.owner_id AND t.note_id = n.id)
 			`;
 			for (const row of times) {
 				imported_times.add(Date.parse(row["birth_time"] as string));
