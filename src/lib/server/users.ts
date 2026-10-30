@@ -65,7 +65,7 @@ export async function list_users(sql: Sql): Promise<User[]> {
  * A hash with the cost of hash_password's, of a random password nobody kept,
  * to check passwords against for a username which doesn't exist
  */
-const DECOY_HASH = "$argon2id$v=19$m=19456,t=2,p=1$YkxwvMZQhAhx4k+F64r/UQ$xd684GRj0GuGapSxoNolMj0G4jitKDnwU+eDWEv/KNQ";
+export const DECOY_HASH = "$argon2id$v=19$m=19456,t=2,p=1$YkxwvMZQhAhx4k+F64r/UQ$xd684GRj0GuGapSxoNolMj0G4jitKDnwU+eDWEv/KNQ";
 
 /**
  * @returns the user, if `password` is theirs; otherwise null. Takes as long

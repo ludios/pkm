@@ -220,11 +220,12 @@ export async function list_notes(
 
 /**
  * @param note_ids notes' ids
- * @returns for each of them which is the owner's, every note of its thread,
- *          oldest first: the first note, and every reply below it
+ * @returns a WITH clause whose `down (start, id)` has, for each of them which
+ *          is the owner's, every note of its thread: the first, and every
+ *          reply below it
  */
-export async function thread_members(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, NoteTime[]>> {
-	const rows = await sql`
+function thread_walk(sql: Sql, owner_id: number, note_ids: readonly number[]) {
+	return sql`
 		WITH RECURSIVE up AS (
 			SELECT id AS start, id, parent_id FROM pkm.notes WHERE id = ANY (${note_ids}::int[]) AND owner_id = ${owner_id}
 			UNION ALL
@@ -234,6 +235,17 @@ export async function thread_members(sql: Sql, owner_id: number, note_ids: reado
 			UNION ALL
 			SELECT down.start, n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
 		)
+	`;
+}
+
+/**
+ * @param note_ids notes' ids
+ * @returns for each of them which is the owner's, every note of its thread,
+ *          oldest first: the first note, and every reply below it
+ */
+export async function thread_members(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, NoteTime[]>> {
+	const rows = await sql`
+		${thread_walk(sql, owner_id, note_ids)}
 		SELECT down.start, n.id, to_json(n.birth_time) #>> '{}' AS birth_time
 		FROM down JOIN pkm.notes AS n ON n.id = down.id
 		ORDER BY down.start, n.birth_time, n.id
@@ -246,6 +258,21 @@ export async function thread_members(sql: Sql, owner_id: number, note_ids: reado
 		threads.set(start, members);
 	}
 	return threads;
+}
+
+/**
+ * @param note_ids notes' ids
+ * @returns for each of them which is the owner's, the newest note of its
+ *          thread, which a note continuing the thread replies to
+ */
+export async function thread_ends(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, number>> {
+	const rows = await sql`
+		${thread_walk(sql, owner_id, note_ids)}
+		SELECT DISTINCT ON (down.start) down.start, n.id
+		FROM down JOIN pkm.notes AS n ON n.id = down.id
+		ORDER BY down.start, n.birth_time DESC, n.id DESC
+	`;
+	return new Map(rows.map((row) => [row["start"] as number, row["id"] as number]));
 }
 
 /**

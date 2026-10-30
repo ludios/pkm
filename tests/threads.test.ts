@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { MAX_THREAD, get_thread, thread_members } from "../src/lib/server/notes.ts";
+import { MAX_THREAD, get_thread, thread_ends, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -38,6 +38,13 @@ describe("thread_members", () => {
 		const threads = await thread_members(sql, owner_id, [chain[5]!, other]);
 		expect(threads.get(chain[5]!)?.map((m) => m.id)).toEqual(chain);
 		expect(threads.has(other)).toBe(false);
+	});
+});
+
+describe("thread_ends", () => {
+	it("gives the newest note of each note's thread", async () => {
+		const loner = await insert_note(sql, owner_id, "alone");
+		expect(await thread_ends(sql, owner_id, [chain[5]!, loner])).toEqual(new Map([[chain[5]!, chain.at(-1)!], [loner, loner]]));
 	});
 });
 

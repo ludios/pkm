@@ -6,7 +6,7 @@
 
 import type { Note } from "../note.ts";
 import { like_pattern } from "../search_query.ts";
-import { get_notes, thread_members, type Sql } from "./notes.ts";
+import { get_notes, thread_ends, type Sql } from "./notes.ts";
 
 // Words too common to tell notes apart, and the parts of URLs
 const COMMON = new Set(`
@@ -66,10 +66,10 @@ export async function similar_notes(sql: Sql, owner_id: number, text: string, li
 	if (ids.length === 0) {
 		return [];
 	}
-	const threads = await thread_members(sql, owner_id, ids);
+	const ends = await thread_ends(sql, owner_id, ids);
 	const notes = new Map((await get_notes(sql, owner_id, ids)).map((n) => [n.id, n]));
 	return ids.flatMap((id) => {
 		const note = notes.get(id);
-		return note === undefined ? [] : [{ note, thread_end: threads.get(id)?.at(-1)?.id ?? id }];
+		return note === undefined ? [] : [{ note, thread_end: ends.get(id) ?? id }];
 	});
 }
