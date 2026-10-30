@@ -328,7 +328,7 @@ describe("finding", () => {
 			await page.setRequestInterception(false);
 		}
 		expect(new URL(page.url()).search).toBe("");
-		expect(await page.$eval("input.search", (e) => (e as HTMLInputElement).value)).toBe("");
+		expect(await page.$eval("input.search", (e) => e.value)).toBe("");
 	});
 
 	it("shows a search's words in the box before any script runs", async () => {
