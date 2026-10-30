@@ -72,12 +72,18 @@ Delayed: attachments and images, previews of URLs, the agenda
   links are made with. The request's own origin is always recognized.
 - A URL of a tweet (twitter.com or x.com, any screen name) which was
   imported resolves to its note through `tweets`.
-- A reference on a line of its own (markdown: a paragraph of its own), or
-  at the end of a `text` note as Twitter puts a quote tweet, is shown as
-  an embedded note. Elsewhere it's a link. A URL in code stays code.
+- A reference on a line of its own (in markdown, outside lists, quotes,
+  and emphasis), or at the end of a `text` note as Twitter puts a quote
+  tweet, is shown as an embedded note. Elsewhere it's a link. A URL in
+  code stays code.
+- QUOTE on a note puts its URL into the composer used last. In any
+  composer, `[[` and a few characters list the notes a search finds;
+  picking one replaces them with its URL, on a line of its own if the
+  `[[` began one.
 - Embeds nest two deep; deeper ones, and cycles, become links. A missing
   or deleted note shows as unavailable.
-- "Quoted by" on a note's page is a substring search for its URL.
+- "Quoted by" on a note's page is a regex search for its URL, or its
+  tweet's, checked against the origins.
 
 ## Search
 
@@ -104,9 +110,10 @@ Delayed: attachments and images, previews of URLs, the agenda
   unless the owner is typing or has scrolled down.
 - `/n/<id>`: the note's whole thread, flat in time order, with the note
   highlighted and scrolled to; a reply whose parent isn't the note above
-  it says which it replies to. At the bottom, a composer which continues
-  the thread from its newest note. Below the thread: notes which quote
-  this one.
+  it says which it replies to. A thread of more than 1000 notes shows the
+  1000 around the note, with links to its first and newest. At the
+  bottom, a composer which continues the thread from its newest note.
+  Below the thread: notes which quote this one.
 - `/login`, `/logout`.
 
 Each note: its body; a meta line with its time (a link to its page) and
