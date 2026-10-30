@@ -329,9 +329,8 @@ describe("finding", () => {
 		await page.waitForFunction(() => location.search === "");
 	});
 
-	it("leaves a search with Escape while the search is still on its way", async () => {
-		await page.goto(base, { waitUntil: "networkidle0" });
-		// The search's data waits until after Escape
+	it("stays where a search began when Escape comes before the search", async () => {
+		await page.goto(`${base}/n/${seed.root}`, { waitUntil: "networkidle0" });
 		const searches = await HeldRequests.start((request) => request.url().includes("__data.json"));
 		try {
 			await page.focus("input.search");
@@ -343,8 +342,26 @@ describe("finding", () => {
 		} finally {
 			await searches.stop();
 		}
-		expect(new URL(page.url()).search).toBe("");
+		expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/n/${seed.root}`);
 		expect(await page.$eval("input.search", (e) => e.value)).toBe("");
+	});
+
+	it("goes back to where a search began, though the search was slow", async () => {
+		await page.goto(`${base}/n/${seed.root}`, { waitUntil: "networkidle0" });
+		const searches = await HeldRequests.start((request) => request.url().includes("__data.json"));
+		try {
+			await page.focus("input.search");
+			await page.keyboard.type("tom");
+			await searches.until(1);
+			await page.keyboard.type("at");
+			await searches.until(2);
+			await searches.release();
+			await page.waitForFunction(() => location.search === "?q=tomat");
+		} finally {
+			await searches.stop();
+		}
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.goBack()]);
+		expect(new URL(page.url()).pathname).toBe(`/n/${seed.root}`);
 	});
 
 	it("shows a search's words in the box before any script runs", async () => {

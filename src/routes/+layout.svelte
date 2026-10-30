@@ -24,14 +24,21 @@
 		}
 	});
 
+	/** @returns whether `url` is of a search's results */
+	function is_search(url: typeof page.url | undefined): boolean {
+		return url?.pathname === "/" && url.searchParams.has("q");
+	}
+
 	async function search_now(): Promise<void> {
 		clearTimeout(timer);
 		const text = q.trim();
-		// A search still on its way counts as shown, so that emptying the box leaves it too
-		const shown = navigating.to?.url ?? page.url;
-		const on_results = shown.pathname === "/" && shown.searchParams.has("q");
-		// Emptying the box leaves a page which shows no search as it is
+		const on_results = is_search(page.url);
+		// Emptying the box leaves a page which shows no search as it is, and
+		// stays there if a search is on its way to it
 		if (text === "" && !on_results) {
+			if (is_search(navigating.to?.url)) {
+				await goto(page.url.href, { replace: true, reset: false });
+			}
 			return;
 		}
 		// The first keystroke of a search adds a history entry, so that Back leaves the
