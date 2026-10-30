@@ -13,6 +13,8 @@ export default defineConfig({
 	},
 	test: {
 		include: ["tests/**/*.test.ts", "pglite-eval/tests/*.ts"],
+		// The web app in a browser, against PostgreSQL; see vitest.e2e.config.ts
+		exclude: ["tests/e2e/**"],
 		// PGlite has one backend, which runs one transaction at a time, so a
 		// test which commits on one connection while another's transaction is
 		// open can only time out, and leaves that transaction to break the
