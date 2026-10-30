@@ -110,9 +110,16 @@ export class NoteStore {
 		}
 	}
 
-	/** Stop showing a deleted note; its replies now reply to its parent */
-	remove(id: number): void {
+	/**
+	 * Stop showing a deleted note; its replies now reply to its parent.
+	 * @param moved how many replies the server moved up
+	 */
+	remove(id: number, moved: number): void {
 		const note = this.find(id);
+		const parent = note?.parent_id === null || note === undefined ? undefined : this.find(note.parent_id);
+		if (parent !== undefined) {
+			parent.reply_count += moved - 1;
+		}
 		this.notes = this.notes.filter((n) => n.id !== id);
 		delete this.related.notes[id];
 		for (const n of [...this.notes, ...Object.values(this.related.notes)]) {
