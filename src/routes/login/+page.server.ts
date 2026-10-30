@@ -12,7 +12,10 @@ import type { Actions, PageServerLoad } from "./$types";
  */
 function local_path(next: string | null): string {
 	const base = "http://this.invalid";
-	const url = new URL(next ?? "/", base);
+	if (next === null || !URL.canParse(next, base)) {
+		return "/";
+	}
+	const url = new URL(next, base);
 	return url.origin === base ? url.pathname + url.search + url.hash : "/";
 }
 

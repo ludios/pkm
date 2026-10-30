@@ -61,8 +61,11 @@ export async function list_users(sql: Sql): Promise<User[]> {
 	return rows.map((row) => ({ id: row["id"] as number, username: row["username"] as string }));
 }
 
-/** A hash to check passwords against for a username which doesn't exist */
-let decoy: Promise<string> | null = null;
+/**
+ * A hash with the cost of hash_password's, of a random password nobody kept,
+ * to check passwords against for a username which doesn't exist
+ */
+const DECOY_HASH = "$argon2id$v=19$m=19456,t=2,p=1$YkxwvMZQhAhx4k+F64r/UQ$xd684GRj0GuGapSxoNolMj0G4jitKDnwU+eDWEv/KNQ";
 
 /**
  * @returns the user, if `password` is theirs; otherwise null. Takes as long
@@ -73,8 +76,7 @@ export async function check_password(sql: Sql, username: string, password: strin
 		SELECT id, username, hashed_password FROM pkm.users WHERE lower(username) = ${username.toLowerCase()}
 	`;
 	if (row === undefined) {
-		decoy ??= hash_password("decoy");
-		await argon2Verify({ password, hash: await decoy });
+		await argon2Verify({ password, hash: DECOY_HASH });
 		log.info("login as {username}, who doesn't exist", { username });
 		return null;
 	}
