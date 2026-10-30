@@ -189,7 +189,13 @@ describe("finding", () => {
 			return document.activeElement?.classList.contains("search");
 		});
 		await page.keyboard.type("tomat");
-		await page.waitForFunction(() => location.search === "?q=tomat");
+		try {
+			await page.waitForFunction(() => location.search === "?q=tomat", { timeout: 15_000 });
+		} catch (error) {
+			// This failed once, under load, and never again; say where things stood
+			const state = await page.evaluate(() => ({ focused: document.activeElement?.className, typed: document.querySelector<HTMLInputElement>("input.search")?.value }));
+			throw new Error(`no search at ${page.url()}: ${JSON.stringify(state)}`, { cause: error });
+		}
 		await page.waitForNetworkIdle();
 		expect(await page.$$eval("article.note", (e) => e.map((a) => a.id))).toEqual([`n${seed.middle}`]);
 		expect(await page.$$eval("mark.hl", (e) => e.map((m) => m.textContent))).toEqual(["Tomat"]);
