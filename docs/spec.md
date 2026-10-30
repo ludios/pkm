@@ -10,17 +10,21 @@ logs. One owner per deployment for now; the schema allows more.
 
 1. **Writing a note is instant.** No title, no fields. Type, press
    Ctrl/Cmd+Enter (or tap Post), keep typing the next one. Text in a
-   composer is never lost: every keystroke is saved to localStorage, and a
-   note which failed to post stays visible with a retry.
+   composer is never lost: every keystroke is saved to localStorage, and
+   the composer keeps its text, read-only, until the server has the note
+   (about 20 ms on a LAN), or shows the error and keeps it.
 2. **Threads.** Any note can be replied to; a thread is a note and all its
    replies, shown flat in time order like a gist's comments. Adding to an
    old thread is the normal case: find it, then write at its end.
-3. **Search that works.** Every term is a case-insensitive substring which
+3. **Old threads come to you.** While a note is being written, the
+   notes most like it appear under the composer; one click makes the new
+   note continue that note's thread.
+4. **Search that works.** Every term is a case-insensitive substring which
    must appear; newest first. Programmers search for identifiers, paths,
    flags, and URL fragments, so no stemming or tokenizing by default.
-4. **Transclusion.** A note's URL in another note shows the note there, as
+5. **Transclusion.** A note's URL in another note shows the note there, as
    a quote tweet does. A URL of an imported tweet does too.
-5. **Humans and agents both use a CLI**, which shares the server's code.
+6. **Humans and agents both use a CLI**, which shares the server's code.
 
 Delayed: attachments and images, previews of URLs, the agenda
 (date_mentions), recording viewings, rendering `html`-format notes.
@@ -90,7 +94,12 @@ Delayed: attachments and images, previews of URLs, the agenda
 ## Screens
 
 - `/`: composer, then the timeline (newest first, infinite scroll). A
-  reply shows a one-line excerpt of what it replies to.
+  reply shows a one-line excerpt of what it replies to. Under the
+  composer, once typing pauses: up to three notes with the most of the
+  draft's longest uncommon words (substrings, at least two of them);
+  ADD TO THREAD makes the new note reply to the newest note of that
+  note's thread. Coming back to the tab after 30 s reloads the timeline,
+  unless the owner is typing or has scrolled down.
 - `/n/<id>`: the note's whole thread, flat in time order, with the note
   highlighted and scrolled to; a reply whose parent isn't the note above
   it says which it replies to. At the bottom, a composer which continues
@@ -111,6 +120,8 @@ URL into the composer which was last used, or the main one.
 | `n` | focus the composer |
 | Ctrl/Cmd+Enter | post, or save an edit |
 | Escape | leave the composer, cancel an edit, clear search |
+| `j`, `k`; ↓ from search | select the next or previous note |
+| `o` or Enter, `r`, `q`, `e` | open, reply to, quote, or edit the selected note |
 
 ## iPhone
 
@@ -130,6 +141,7 @@ lists) for agents.
 - `move ID --to PARENT | --detach`, `delete ID`
 - `user-add USERNAME` — password from stdin
 - `import-twitter ARCHIVE` — a Twitter archive .zip, or its data/ directory
+- `import-gist GIST` — a gist as a thread; again later for new comments
 
 `--user` or PKM_USER picks the owner when there's more than one user.
 
@@ -142,3 +154,9 @@ lists) for agents.
 - A reply to one's own tweet gets parent_id; a reply to someone else's
   starts with a link to the tweet it replies to.
 - Deleted tweets (data/deleted-tweets.js) are left out.
+
+## Deployment
+
+- adapter-node (6) takes requests to be HTTPS unless PROTOCOL_HEADER says
+  otherwise, and SvelteKit (3) rejects a form POST whose Origin differs,
+  so serve it behind HTTPS, e.g. `tailscale serve`.
