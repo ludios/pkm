@@ -107,7 +107,7 @@ export async function get_note(sql: Sql, owner_id: number, id: number): Promise<
  *
  * @param notes   the page's notes
  * @param origins origins whose /n/<id> URLs are notes
- * @param also    the ids of other notes to send, as the parent a note left
+ * @param also    the ids of other notes to send, but not what they refer to, as the parent a note left
  */
 export async function find_related(sql: Sql, owner_id: number, notes: readonly Note[], origins: readonly string[], also: readonly number[] = []): Promise<Related> {
 	const related: Related = { notes: {}, tweet_notes: {} };
@@ -115,7 +115,7 @@ export async function find_related(sql: Sql, owner_id: number, notes: readonly N
 	const parent_ids = notes.map((n) => n.parent_id).filter((id): id is number => id !== null && !listed.has(id));
 
 	let level: readonly Note[] = notes;
-	let wanted: number[] = [...parent_ids, ...also];
+	let wanted: number[] = parent_ids;
 	// The page's notes transclude notes, which transclude notes; the page
 	// shows those as links.
 	for (let depth = 0; depth < 2; depth++) {
@@ -147,6 +147,9 @@ export async function find_related(sql: Sql, owner_id: number, notes: readonly N
 			related.notes[note.id] = note;
 		}
 		wanted = [];
+	}
+	for (const note of await get_notes(sql, owner_id, also.filter((id) => !listed.has(id) && !(id in related.notes)))) {
+		related.notes[note.id] = note;
 	}
 	return related;
 }
@@ -392,24 +395,25 @@ export async function edit_note(
  * Move a note, with its replies, to reply to another note, or to no note.
  *
  * @param parent_id the note it will reply to, or null
+ * @returns the note, and the note it replied to before, or null
  * @throws NoteNotFoundError, ThreadCycleError
  */
-export async function move_note(sql: Sql, owner_id: number, id: number, parent_id: number | null): Promise<Note> {
-	let rows;
-	try {
-		rows = await sql`
-			UPDATE pkm.notes SET parent_id = ${parent_id}
-			WHERE id = ${id} AND owner_id = ${owner_id}
-			RETURNING id
+export async function move_note(sql: postgres.Sql, owner_id: number, id: number, parent_id: number | null): Promise<{ note: Note; previous_parent_id: number | null }> {
+	return await sql.begin(async (tx) => {
+		const [row] = await tx`
+			SELECT parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id} FOR UPDATE
 		`;
-	} catch (error) {
-		throw thread_error(error, id, parent_id);
-	}
-	if (rows.length === 0) {
-		throw new NoteNotFoundError(id);
-	}
-	log.info("moved note {id} to reply to {parent_id}", { id, parent_id });
-	return await get_note(sql, owner_id, id);
+		if (row === undefined) {
+			throw new NoteNotFoundError(id);
+		}
+		try {
+			await tx`UPDATE pkm.notes SET parent_id = ${parent_id} WHERE id = ${id}`;
+		} catch (error) {
+			throw thread_error(error, id, parent_id);
+		}
+		log.info("moved note {id} to reply to {parent_id}", { id, parent_id });
+		return { note: await get_note(tx, owner_id, id), previous_parent_id: row["parent_id"] as number | null };
+	});
 }
 
 /**
@@ -417,10 +421,10 @@ export async function move_note(sql: Sql, owner_id: number, id: number, parent_i
  * stays in one piece, unless the note started it: then each reply starts a
  * thread of its own.
  *
- * @returns how many replies moved
+ * @returns how many replies moved, and the note it replied to, which they now reply to, or null
  * @throws NoteNotFoundError
  */
-export async function delete_note(sql: postgres.Sql, owner_id: number, id: number): Promise<number> {
+export async function delete_note(sql: postgres.Sql, owner_id: number, id: number): Promise<{ moved: number; parent_id: number | null }> {
 	return await sql.begin(async (tx) => {
 		const [note] = await tx`
 			SELECT parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id} FOR UPDATE
@@ -428,13 +432,14 @@ export async function delete_note(sql: postgres.Sql, owner_id: number, id: numbe
 		if (note === undefined) {
 			throw new NoteNotFoundError(id);
 		}
+		const parent_id = note["parent_id"] as number | null;
 		const moved = await tx`
-			UPDATE pkm.notes SET parent_id = ${note["parent_id"] as number | null}
+			UPDATE pkm.notes SET parent_id = ${parent_id}
 			WHERE parent_id = ${id}
 		`;
 		await tx`DELETE FROM pkm.notes WHERE id = ${id}`;
 		log.info("deleted note {id}, moving {count} replies up", { id, count: moved.count });
-		return moved.count;
+		return { moved: moved.count, parent_id };
 	});
 }
 

@@ -57,7 +57,14 @@ describe("NoteStore", () => {
 
 	it("moves a deleted note's replies up to its parent, which the server counted", () => {
 		const store = timeline(note(4, { parent_id: 2 }), note(3, { parent_id: 2 }), note(2, { parent_id: 1, reply_count: 2 }), note(1, { reply_count: 1 }));
-		store.remove(2, related(note(1, { reply_count: 5 })));
+		store.remove(2, 1, related(note(1, { reply_count: 5 })));
 		expect(listed(store)).toEqual([[4, 1, 0], [3, 1, 0], [1, null, 5]]);
+	});
+
+	it("moves a deleted note's replies to the parent which the server found, though the page had another", () => {
+		const store = timeline(note(3, { parent_id: 2 }), note(2, { parent_id: 1, reply_count: 1 }), note(1, { reply_count: 1 }));
+		// Moved under note 7 elsewhere
+		store.remove(2, 7, related(note(7, { reply_count: 1 })));
+		expect(listed(store)).toEqual([[3, 7, 0], [1, null, 1]]);
 	});
 });

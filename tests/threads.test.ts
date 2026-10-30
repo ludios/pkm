@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { MAX_THREAD, find_related, get_note, get_thread, move_note, thread_ends, thread_members } from "../src/lib/server/notes.ts";
+import { MAX_THREAD, delete_note, find_related, get_note, get_thread, move_note, thread_ends, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -92,5 +92,19 @@ describe("find_related", () => {
 		const related = await find_related(sql, owner_id, [await get_note(sql, owner_id, reply)], [], [parent]);
 		expect(Object.keys(related.notes)).toEqual([String(parent)]);
 		expect(related.notes[parent]?.reply_count).toBe(0);
+	});
+});
+
+describe("move_note and delete_note", () => {
+	it("say which note the note replied to before", async () => {
+		const first = await insert_note(sql, owner_id, "first parent");
+		const second = await insert_note(sql, owner_id, "second parent");
+		const note = await insert_note(sql, owner_id, "a note", "text", first);
+		const reply = await insert_note(sql, owner_id, "a reply to it", "text", note);
+		const moved = await move_note(sql, owner_id, note, second);
+		expect(moved.previous_parent_id).toBe(first);
+		expect(moved.note.parent_id).toBe(second);
+		expect(await delete_note(sql, owner_id, note)).toEqual({ moved: 1, parent_id: second });
+		expect((await get_note(sql, owner_id, reply)).parent_id).toBe(second);
 	});
 });

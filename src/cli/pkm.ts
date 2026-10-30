@@ -204,11 +204,11 @@ async function run(command: string, args: string[], options: Options): Promise<v
 					throw new UsageError("say where: --to ID or --detach");
 				}
 				const parent_id = options.detach ? null : parse_id(options.to, "--to");
-				print_notes([await move_note(sql, await owner_of(sql, options), parse_id(args[0]), parent_id)], options);
+				print_notes([(await move_note(sql, await owner_of(sql, options), parse_id(args[0]), parent_id)).note], options);
 				break;
 			}
 			case "delete": {
-				const moved = await delete_note(sql, await owner_of(sql, options), parse_id(args[0]));
+				const { moved } = await delete_note(sql, await owner_of(sql, options), parse_id(args[0]));
 				process.stderr.write(`deleted; ${moved} ${moved === 1 ? "reply" : "replies"} moved up\n`);
 				break;
 			}

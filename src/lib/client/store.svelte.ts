@@ -171,10 +171,10 @@ export class NoteStore {
 
 	/**
 	 * Stop showing a deleted note; its replies now reply to its parent.
-	 * @param related as the server sent it, with the parent counting the replies moved up
+	 * @param parent_id the note it replied to, as the server found it, or null
+	 * @param related   as the server sent it, with the parent counting the replies moved up
 	 */
-	remove(id: number, related: Related): void {
-		const parent_id = this.find(id)?.parent_id ?? null;
+	remove(id: number, parent_id: number | null, related: Related): void {
 		this.notes = this.notes.filter((n) => n.id !== id);
 		delete this.related.notes[id];
 		this.merge(related);
