@@ -39,7 +39,8 @@ export function picker_query(text: string, caret: number): PickerQuery | null {
  */
 export function insert_picked(text: string, caret: number, picked: PickerQuery, url: string): { text: string; caret: number } {
 	const before = text.slice(0, picked.start);
-	const rest_of_word = /^[^\s[\]]*/.exec(text.slice(caret))![0];
+	// Letters and digits only, so that the ")" of "([[note)" stays
+	const rest_of_word = /^[\p{L}\p{N}_-]*/u.exec(text.slice(caret))![0];
 	const after = text.slice(caret + rest_of_word.length);
 	const inserted = picked.line_start && !after.startsWith("\n") ? url + "\n" : url;
 	return { text: before + inserted + after, caret: before.length + inserted.length };

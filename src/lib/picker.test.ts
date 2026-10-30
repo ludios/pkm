@@ -27,6 +27,8 @@ describe("insert_picked", () => {
 	it("takes the rest of the word the caret is in as part of the query", () => {
 		const text = "see [[tomatoes later";
 		expect(insert_picked(text, 9, picker_query(text, 9)!, "U")).toEqual({ text: "see U later", caret: 5 });
+		const quoted = "See ([[tomat).";
+		expect(insert_picked(quoted, 12, picker_query(quoted, 12)!, "U").text).toBe("See (U).");
 	});
 
 	it("puts the URL inline otherwise, keeping what follows the caret", () => {
