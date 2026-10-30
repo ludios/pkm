@@ -61,12 +61,20 @@ export async function list_users(sql: Sql): Promise<User[]> {
 	return rows.map((row) => ({ id: row["id"] as number, username: row["username"] as string }));
 }
 
-/** @returns the user, if `password` is theirs; otherwise null */
+/** A hash to check passwords against for a username which doesn't exist */
+let decoy: Promise<string> | null = null;
+
+/**
+ * @returns the user, if `password` is theirs; otherwise null. Takes as long
+ *          for a username which doesn't exist, so that timing can't tell.
+ */
 export async function check_password(sql: Sql, username: string, password: string): Promise<User | null> {
 	const [row] = await sql`
 		SELECT id, username, hashed_password FROM pkm.users WHERE lower(username) = ${username.toLowerCase()}
 	`;
 	if (row === undefined) {
+		decoy ??= hash_password("decoy");
+		await argon2Verify({ password, hash: await decoy });
 		log.info("login as {username}, who doesn't exist", { username });
 		return null;
 	}
