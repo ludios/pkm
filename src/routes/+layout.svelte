@@ -79,6 +79,10 @@
 	}
 
 	function search_keydown(event: KeyboardEvent): void {
+		// While an input method composes text, these keys are its; Safari says so only with keyCode 229
+		if (event.isComposing || event.keyCode === 229) {
+			return;
+		}
 		if (event.key === "Escape") {
 			event.preventDefault();
 			q = "";
