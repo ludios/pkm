@@ -21,7 +21,7 @@
 	 * The newest note in the thread, which a new note continues: the server's,
 	 * or one posted since, which a long thread's page may not list
 	 */
-	const newest  = $derived([...store.notes, store.last_added ?? data.thread.end].reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
+	const newest  = $derived([...store.notes, ...(store.last_added ? [store.last_added] : [])].reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
 
 	/**
 	 * @param i the note's index in the thread
