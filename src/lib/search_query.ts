@@ -48,7 +48,14 @@ function period(match: RegExpExecArray): [string, string | null] | null {
 	if (start.getUTCMonth() !== (month ?? 0) || start.getUTCDate() !== (day ?? 1)) {
 		return null;
 	}
-	const end = utc(year + (month === null ? 1 : 0), (month ?? 0) + (month !== null && day === null ? 1 : 0), (day ?? 1) + (day === null ? 0 : 1));
+	let end: Date;
+	if (month === null) {
+		end = utc(year + 1, 0, 1);
+	} else if (day === null) {
+		end = utc(year, month + 1, 1);
+	} else {
+		end = utc(year, month, day + 1);
+	}
 	return [start.toISOString().slice(0, 10), end.getUTCFullYear() > 9999 ? null : end.toISOString().slice(0, 10)];
 }
 
