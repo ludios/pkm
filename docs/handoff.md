@@ -10,7 +10,7 @@ them, what's left, and the traps.
 ## State (2026-10-30)
 
 Built in one session, from the schema which was already here, then
-fixed up in a second that night (below):
+fixed up in a second and a third that night (below):
 
 - Web app (SvelteKit 3, Svelte 5): login; timeline with infinite scroll;
   a composer whose draft survives reloads; search as you type, with
@@ -24,8 +24,8 @@ fixed up in a second that night (below):
   for agents; `--agent` marks what an agent writes.
 - The owner's Twitter archive imports whole: 19,302 tweets, 3,367 of them
   threaded, in 1.9 s. A gist's 101 comments import as a thread in 1 s.
-- Tests: `pnpm test` (the schema's rules, and the shared code, 97 tests)
-  and `pnpm test:e2e` (19 scenarios in headless Chrome, or Firefox with
+- Tests: `pnpm test` (the schema's rules, and the shared code, 110 tests)
+  and `pnpm test:e2e` (20 scenarios in headless Chrome, or Firefox with
   PKM_E2E_BROWSER=firefox, on a database and server of their own).
   pglite-eval's run of the schema tests still passes, skipping three
   which PGlite can't run.
@@ -109,6 +109,44 @@ weren't reviewed again. Left as they are, on purpose:
 - If storage is full when a thread's draft moves to its new first note,
   it stays under the old name, and the box empties.
 
+### The third session
+
+It took up What's next 9, Fable's simplifications, and asked Fable and
+Astra about the rest:
+
+- REPLY and EDIT say `· DRAFT` when a reply or an edit was left unsent
+  on that note in this browser. drafts.ts keeps the set of keys which
+  have drafts (`saved_drafts`), read after hydration and kept up with
+  other tabs, and again after the back-forward cache. EDIT goes on with
+  the newest edit draft from the revision it began at, so if the note
+  changed since, saving it meets the usual conflict; before, such a
+  draft was never shown again. A draft which is back to the text it
+  began with isn't kept.
+- Reply counts come from the server: merge() replaces a listed note
+  with the copy an answer brings, when it's of the revision listed, and
+  the answers bring every parent whose count changed (a move's has the
+  parent it left; DELETE answers `{ parent_id, related }`). move_note and
+  delete_note say which parent they found, under the row's lock.
+- The clock starts once, from the root layout.
+- e2e: a browser context per test. About one run in five, every test
+  from "searches as you type" on had timed out (see Traps).
+
+Its commits, 4ce2761..010c435, went through the five reviewers as two
+batches (~/.ai-code-reviews/*/ac74009..6eab464 and 6eab464..010c435);
+the fixes, 4f447be..3614fad, weren't reviewed again. Left as they are,
+on purpose:
+
+- Each Note derives its markers from the whole set of draft keys, so
+  adding or removing any key re-derives them all; a few milliseconds on
+  a thread page of 1000 notes.
+- merge() looks through every listed note for each answer or page; at
+  5000 notes deep, also a few milliseconds.
+- A copy of the revision listed may still be an older one, from an
+  answer which another overtook, so a count can be off until a reload.
+- The clock's `now` isn't refreshed when a page comes back from the
+  back-forward cache or the computer wakes, until its next tick, up to a
+  minute later. It was so before.
+
 ## Decisions, and who made them
 
 The owner chose, on 2026-10-30:
@@ -158,6 +196,14 @@ What Fable and Astra agreed on in the second session:
   pages to it again, rather than by keeping the notes in the snapshot,
   which would be stale and large. Search results too.
 
+What Fable and Astra agreed on in the third session:
+
+- Unsent drafts shown on their notes as `· DRAFT`, from a set of keys
+  kept in drafts.ts, and edits resumed from the revision they began at.
+- Reply counts taken from the server's copies throughout, with the
+  server sending every parent whose count changed, rather than only
+  where that was already so.
+
 ## What's next, roughly by value
 
 1. Use it on the iPhone, installed to the Home Screen, over HTTPS
@@ -184,11 +230,11 @@ What Fable and Astra agreed on in the second session:
    way to jump to the thread page's composer with the mouse, as `n` does
    from the keyboard; and drafts owned by one tab, as two tabs now share
    "new" and the last keystroke wins.
-9. Simplifications, from Fable: NoteStore's reply-count bookkeeping in
-   add, update, and remove (src/lib/client/store.svelte.ts) could mostly
-   go if merge() refreshed the notes listed from `related`, provided the
-   server always sends a new note's parent there. And nothing shows that
-   a note has an unsent reply or edit draft, so abandoned ones linger.
+9. A page listing every draft in this browser, with its note and a way
+   to discard it. Astra wanted it along with the `· DRAFT` markers; Fable
+   said later, on the same set of keys, if orphans ever hurt. It would
+   reach the drafts which no page shows: those of a deleted note, a
+   thread's whose first note moved, and `~posting` ones left under them.
 
 ## Traps
 
@@ -215,3 +261,10 @@ What Fable and Astra agreed on in the second session:
   go of requests.
 - page.goto to the URL already shown acts as a reload, so SvelteKit
   restores the page's snapshot and scroll position.
+- Puppeteer can lose track of a request which a navigation cut off, as
+  the composer's lookup of similar notes, 700 ms after a draft is shown;
+  the page then counts it in flight for good, and each
+  page.waitForNetworkIdle() on it times out (on Firefox, each goto and
+  reload with networkidle0 too). Hence a browser context per test.
+  Within a test, wait for a response or the DOM, not the network, after
+  a navigation which may cut one off.
