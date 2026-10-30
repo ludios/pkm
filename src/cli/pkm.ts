@@ -10,13 +10,13 @@ import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
 import type postgres from "postgres";
 import { connect } from "#lib/server/db.ts";
-import type { Note } from "#lib/note.ts";
+import type { Note, Revision } from "#lib/note.ts";
 import { parse_typed_note } from "#lib/refs.ts";
 import { configured_origins } from "#lib/server/origins.ts";
 import { is_empty, parse_query } from "#lib/search_query.ts";
 import {
 	EmptyNoteError, NoteNotFoundError, RevisionConflictError, ThreadCycleError,
-	create_note, delete_note, edit_note, get_note, get_thread, list_notes, move_note, quoted_by,
+	create_note, delete_note, edit_note, get_note, get_thread, list_notes, list_revisions, move_note, quoted_by,
 } from "#lib/server/notes.ts";
 import { fetch_gist, gist_id, import_gist } from "#lib/server/gist.ts";
 import { import_archive, read_archive } from "#lib/server/twitter.ts";
@@ -28,6 +28,7 @@ Notes:
   add [TEXT...]                 write a note; TEXT, or stdin if none
       [--reply-to ID] [--format markdown|text]
   show ID                       a note
+  revisions ID                  every revision of a note, even a deleted one
   thread ID                     the thread a note is in, oldest first
   recent [--limit N]            the newest notes
   search QUERY... [--limit N]   words which must all appear; "a phrase"; -excluded
@@ -43,7 +44,7 @@ Admin:
                                 add the comments since; uses $GITHUB_TOKEN if set
 
 Options:
-  --json         print JSON, one note per line
+  --json         print JSON, one note or revision per line
   --user NAME    whose notes (default: $PKM_USER, or the only user)
   --agent NAME   the agent writing, recorded with what it writes (default: $PKM_AGENT)
 
@@ -121,25 +122,41 @@ async function owner_of(sql: postgres.Sql, options: Options): Promise<number> {
 	return users[0]!.id;
 }
 
-function print_notes(notes: readonly Note[], options: Options, focus?: number): void {
-	if (options.json) {
-		for (const note of notes) {
-			process.stdout.write(JSON.stringify(note) + "\n");
+/**
+ * Print notes or revisions: as JSON Lines with --json, or else each as a
+ * line of what's known about it, then its body.
+ *
+ * @param facts what's known about an item, with null for what's left unsaid
+ */
+function print_bodies<T extends { body: string }>(items: readonly T[], options: Options, facts: (item: T) => (string | null)[]): void {
+	for (const item of items) {
+		if (options.json) {
+			process.stdout.write(JSON.stringify(item) + "\n");
+		} else {
+			process.stdout.write(`${facts(item).filter((x) => x !== null).join("  ")}\n${item.body}\n\n`);
 		}
-		return;
 	}
-	for (const note of notes) {
-		const meta = [
-			`#${note.id}`,
-			note.birth_time.slice(0, 16).replace("T", " "),
-			note.parent_id === null ? null : `reply to #${note.parent_id}`,
-			note.reply_count === 0 ? null : `${note.reply_count} ${note.reply_count === 1 ? "reply" : "replies"}`,
-			note.agent === null ? null : `by ${note.agent}`,
-			`r${note.revision}`,
-			note.id === focus ? "<--" : null,
-		].filter((x) => x !== null).join("  ");
-		process.stdout.write(`${meta}\n${note.body}\n\n`);
-	}
+}
+
+/** @param focus the id of the note to point out */
+function print_notes(notes: readonly Note[], options: Options, focus?: number): void {
+	print_bodies(notes, options, (note) => [
+		`#${note.id}`,
+		note.birth_time.slice(0, 16).replace("T", " "),
+		note.parent_id === null ? null : `reply to #${note.parent_id}`,
+		note.reply_count === 0 ? null : `${note.reply_count} ${note.reply_count === 1 ? "reply" : "replies"}`,
+		note.agent === null ? null : `by ${note.agent}`,
+		`r${note.revision}`,
+		note.id === focus ? "<--" : null,
+	]);
+}
+
+function print_revisions(revisions: readonly Revision[], options: Options): void {
+	print_bodies(revisions, options, (revision) => [
+		`r${revision.revision}`,
+		revision.saved_time.slice(0, 16).replace("T", " "),
+		revision.agent === null ? null : `by ${revision.agent}`,
+	]);
 }
 
 async function run(command: string, args: string[], options: Options): Promise<void> {
@@ -159,6 +176,9 @@ async function run(command: string, args: string[], options: Options): Promise<v
 			}
 			case "show":
 				print_notes([await get_note(sql, await owner_of(sql, options), parse_id(args[0]))], options);
+				break;
+			case "revisions":
+				print_revisions(await list_revisions(sql, await owner_of(sql, options), parse_id(args[0])), options);
 				break;
 			case "thread": {
 				const id = parse_id(args[0]);

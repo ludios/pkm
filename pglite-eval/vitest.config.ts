@@ -21,7 +21,7 @@ export default defineConfig({
 		// rest of its file. And its clock ticks in milliseconds, so updates
 		// within one share a row_start, and periods keeps no history for the
 		// empty periods between them.
-		testNamePattern: /^(?!.*(while an edit which began earlier is uncommitted|under REPEATABLE READ which another move|records the agent which wrote each revision))/,
+		testNamePattern: /^(?!.*(while an edit which began earlier is uncommitted|under REPEATABLE READ which another move|records the agent which wrote each revision|lists each revision once|lists a deleted note's revisions))/,
 		testTimeout: 10_000,
 	},
 });

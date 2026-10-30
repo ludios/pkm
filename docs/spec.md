@@ -160,6 +160,7 @@ lists) for agents.
 
 - `add [--reply-to ID]` — body from arguments or stdin
 - `show ID`, `thread ID`, `recent`, `search QUERY`
+- `revisions ID` — every revision of a note, even a deleted one
 - `edit ID [--if-revision N]` — body from stdin
 - `move ID --to PARENT | --detach`, `delete ID`
 - `user-add USERNAME` — password from stdin

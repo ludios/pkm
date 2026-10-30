@@ -2,6 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
+import { NoteNotFoundError, delete_note, edit_note, list_revisions, move_note } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -199,5 +200,48 @@ describe("threads", () => {
 		});
 		await sql`UPDATE pkm.notes SET parent_id = NULL WHERE id = ${child}`;
 		await sql`DELETE FROM pkm.notes WHERE id = ${root}`;
+	});
+});
+
+describe("list_revisions", () => {
+	it("lists each revision once, with its agent and the time it was made, though a move saved the note again", async () => {
+		const root = await insert_note(sql, owner_id, "a thread");
+		const id   = await insert_note(sql, owner_id, "first");
+		await edit_note(sql, owner_id, id, { body: "second", expected_revision: 1, agent: "claude" });
+		await move_note(sql, owner_id, id, root);
+		const [moved] = await sql`SELECT to_json(row_start) #>> '{}' AS row_start FROM pkm.notes WHERE id = ${id}`;
+		await edit_note(sql, owner_id, id, { body: "third", expected_revision: 2, agent: null });
+
+		const revisions = await list_revisions(sql, owner_id, id);
+		expect(revisions).toMatchObject([
+			{ revision: 1, format: "text", body: "first",  agent: null },
+			{ revision: 2, format: "text", body: "second", agent: "claude" },
+			{ revision: 3, format: "text", body: "third",  agent: null },
+		]);
+		expect(revisions[1]!.saved_time).not.toBe(moved!["row_start"]);
+		const times = revisions.map((r) => Date.parse(r.saved_time));
+		expect(times).toEqual(times.toSorted((a, b) => a - b));
+	});
+
+	it("lists a deleted note's revisions", async () => {
+		const id = await insert_note(sql, owner_id, "gone soon");
+		await delete_note(sql, owner_id, id);
+		expect(await list_revisions(sql, owner_id, id)).toMatchObject([{ revision: 1, body: "gone soon" }]);
+	});
+
+	it("skips a revision which was replaced in the transaction which made it", async () => {
+		const id = await sql.begin(async (tx) => {
+			const [row] = await tx`
+				INSERT INTO pkm.notes (owner_id, format, body) VALUES (${owner_id}, 'text', 'fleeting') RETURNING id
+			`;
+			await tx`UPDATE pkm.notes SET body = 'kept' WHERE id = ${row!["id"]}`;
+			return row!["id"] as number;
+		});
+		expect(await list_revisions(sql, owner_id, id)).toMatchObject([{ revision: 2, body: "kept" }]);
+	});
+
+	it("treats another owner's note as missing", async () => {
+		const theirs = await insert_note(sql, other_user_id, "someone else's");
+		await expect(list_revisions(sql, owner_id, theirs)).rejects.toBeInstanceOf(NoteNotFoundError);
 	});
 });

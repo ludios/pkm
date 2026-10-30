@@ -7,7 +7,7 @@
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import postgres from "postgres";
-import { MAX_PAGE, type Cursor, type Format, type Note, type NotesPage, type NoteTime, type Related, type ThreadPage } from "../note.ts";
+import { MAX_PAGE, type Cursor, type Format, type Note, type NotesPage, type NoteTime, type Related, type Revision, type ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
 
@@ -99,6 +99,33 @@ export async function get_note(sql: Sql, owner_id: number, id: number): Promise<
 		throw new NoteNotFoundError(id);
 	}
 	return note;
+}
+
+/**
+ * A note's revisions, even a deleted note's, each with the time it was made;
+ * a move saves the note again without making one. A revision which was
+ * replaced in the transaction which made it wasn't kept, so the numbers may
+ * skip.
+ *
+ * @returns the note's revisions, oldest first
+ * @throws NoteNotFoundError
+ */
+export async function list_revisions(sql: Sql, owner_id: number, id: number): Promise<Revision[]> {
+	const revisions = await sql`
+		SELECT DISTINCT ON (n.revision)
+			n.revision,
+			to_json(n.row_start) #>> '{}' AS saved_time,
+			n.format,
+			n.body,
+			n.agent
+		FROM pkm.notes_with_history AS n
+		WHERE n.id = ${id} AND n.owner_id = ${owner_id}
+		ORDER BY n.revision, n.row_start
+	`;
+	if (revisions.length === 0) {
+		throw new NoteNotFoundError(id);
+	}
+	return revisions.map((row) => row as unknown as Revision);
 }
 
 /**

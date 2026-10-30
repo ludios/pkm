@@ -24,6 +24,17 @@ export interface Note {
 	reply_count: number;
 }
 
+/** A note's format and body as one change to them left it */
+export interface Revision {
+	revision:   number;
+	/** When it was saved, ISO 8601 with microseconds and +00:00; an imported note's first revision was saved when it was imported */
+	saved_time: string;
+	format:     Format;
+	body:       string;
+	/** The agent which wrote it, or null for the owner */
+	agent:      string | null;
+}
+
 /**
  * A place in a list of notes ordered by (birth_time, id): a list continues
  * after the note it names.
