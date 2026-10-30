@@ -54,6 +54,12 @@
 
 	const is_mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
+	/** Save the text as the draft, and tell the page */
+	function changed(): void {
+		save_draft(draft_key, text);
+		ontext?.(text);
+	}
+
 	const self: Insertable = {
 		insert(inserted: string) {
 			const el = textarea;
@@ -113,11 +119,6 @@
 		}
 	});
 
-	function changed(): void {
-		save_draft(draft_key, text);
-		ontext?.(text);
-	}
-
 	// "[[" and some words look for a note, whose URL replaces them when picked
 	let picking = $state<PickerQuery | null>(null);
 	let choices = $state<Note[]>([]);
@@ -176,7 +177,11 @@
 		el.setSelectionRange(result.caret, result.caret);
 	}
 
-	function onpickerkey(event: KeyboardEvent): boolean {
+	/**
+	 * Move through the picker's choices, pick one, or close it.
+	 * @returns whether the key was the picker's, so that nothing else should act on it
+	 */
+	function handle_picker_key(event: KeyboardEvent): boolean {
 		if (picking === null || choices.length === 0) {
 			return false;
 		}
@@ -212,6 +217,7 @@
 			if (draft_key === key) {
 				text = "";
 				ontext?.(text);
+				close_picker();
 			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
@@ -220,7 +226,7 @@
 		}
 	}
 
-	function onformsubmit(event: SubmitEvent): void {
+	function submit_form(event: SubmitEvent): void {
 		event.preventDefault();
 		void submit();
 	}
@@ -230,7 +236,8 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
-		if (onpickerkey(event)) {
+		// Enter, while an input method composes text, chooses its candidate
+		if (event.isComposing || handle_picker_key(event)) {
 			return;
 		}
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -247,7 +254,7 @@
 	}
 </script>
 
-<form class="composer" onsubmit={onformsubmit}>
+<form class="composer" onsubmit={submit_form}>
 	{@render header?.()}
 	<textarea
 		bind:this={textarea}
