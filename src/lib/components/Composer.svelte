@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+	import { tick } from "svelte";
 	import { load_draft, save_draft } from "#lib/client/drafts.ts";
 
 	interface Props {
@@ -59,7 +60,8 @@
 			save_draft(draft_key, text);
 			const caret = (before + lead + inserted + trail).length;
 			el.focus();
-			requestAnimationFrame(() => el.setSelectionRange(caret, caret));
+			// Once the textarea has the new text, but before the next keystroke can arrive
+			void tick().then(() => el.setSelectionRange(caret, caret));
 		},
 	};
 
