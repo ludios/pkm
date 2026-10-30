@@ -457,6 +457,20 @@ describe("threads", () => {
 		expect(await page.$$eval(".thread article.note:last-child .context", (e) => e.length)).toBe(0);
 	});
 
+	it("keeps its place on a reload", async () => {
+		// Short enough that the thread scrolls
+		await page.setViewport({ width: 1280, height: 300 });
+		try {
+			await page.goto(`${base}/n/${seed.middle}`, { waitUntil: "networkidle0" });
+			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+			const scrolled = await page.evaluate(() => window.scrollY);
+			await page.reload({ waitUntil: "networkidle0" });
+			expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrolled, 0);
+		} finally {
+			await page.setViewport({ width: 1280, height: 900 });
+		}
+	});
+
 	it("scrolls to the note it's about, but not again when a note is deleted", async () => {
 		// Short enough that the thread scrolls
 		await page.setViewport({ width: 1280, height: 300 });

@@ -46,12 +46,21 @@
 		shown = now;
 	});
 
+	/** @returns whether the browser loaded the page by a reload, or Back or Forward */
+	function loaded_again(): boolean {
+		const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+		return entry !== undefined && entry.type !== "navigate";
+	}
+
 	// Show the note this page is about, unless it starts the thread. After
 	// SvelteKit's own scrolling, which would undo it; not when the thread
-	// reloads, as after a delete; and not on Back or Forward, which return to
-	// where the page was.
+	// reloads, as after a delete; not on Back, Forward, or a reload, which
+	// return to where the page was; and not when the page is shown again as it
+	// is, as when a search is left before it arrives.
 	afterNavigate((navigation) => {
-		if (navigation.type !== "popstate" && store.notes[0]?.id !== data.id) {
+		const returning = navigation.type === "popstate" || (navigation.type === "enter" && loaded_again());
+		const again = navigation.from?.url.href === navigation.to?.url.href;
+		if (!returning && !again && store.notes[0]?.id !== data.id) {
 			document.getElementById(`n${data.id}`)?.scrollIntoView({ block: "start" });
 		}
 	});
