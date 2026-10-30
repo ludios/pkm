@@ -127,7 +127,9 @@
 	// to this tab after a while, unless that would disturb what they were doing.
 	let hidden_since = Date.now();
 	function refresh_if_idle(): void {
-		const typing = document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement;
+		const field = document.activeElement;
+		// The composer keeps the focus after posting, but when empty, nothing is being written
+		const typing = (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) && field.value !== "";
 		if (!typing && window.scrollY < 200 && !document.querySelector("article.note form")) {
 			void refreshAll();
 		}
