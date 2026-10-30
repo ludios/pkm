@@ -21,18 +21,19 @@ export type DiffPart =
 	| { kind: "skipped"; lines: number };
 
 /**
- * @param text          unchanged text
- * @param change_before whether a change comes before it, rather than the start
- * @param change_after  whether a change comes after it, rather than the end
+ * @param text   unchanged text
+ * @param before the change before it, or null at the start
+ * @param after  whether a change comes after it, rather than the end
  * @returns `text`, leaving out its lines further than CONTEXT_LINES from a change, if there are two or more
  */
-function shorten(text: string, change_before: boolean, change_after: boolean): DiffPart[] {
-	// The first piece ends the line of the change before, and the last one begins the line of the change after
+function shorten(text: string, before: string | null, after: boolean): DiffPart[] {
+	// The first piece ends the line of the change before, unless that ended
+	// its line; the last piece begins the line of the change after
 	const pieces = text.split("\n");
-	const head = change_before ? CONTEXT_LINES + 1 : 0;
-	const tail = change_after ? CONTEXT_LINES + 1 : 0;
+	const head = before === null ? 0 : before.endsWith("\n") ? CONTEXT_LINES : CONTEXT_LINES + 1;
+	const tail = after ? CONTEXT_LINES + 1 : 0;
 	// What follows a line break which ends the text isn't a line
-	const lines = pieces.length - head - tail - (!change_after && pieces.at(-1) === "" ? 1 : 0);
+	const lines = pieces.length - head - tail - (!after && pieces.at(-1) === "" ? 1 : 0);
 	if (lines < 2) {
 		return [{ kind: "same", text }];
 	}
@@ -77,6 +78,6 @@ export function revision_diff(before: string, after: string): DiffPart[] {
 			return [{ kind: change.added ? "added" : "removed", text: show_breaks(change.value) }];
 		}
 		// Changes and unchanged text alternate
-		return shorten(change.value, i > 0, i < changes.length - 1);
+		return shorten(change.value, changes[i - 1]?.value ?? null, i < changes.length - 1);
 	});
 }

@@ -29,7 +29,7 @@ describe("revision_diff", () => {
 		]);
 	});
 
-	it("keeps both texts whole when they have at most three lines", () => {
+	it("keeps both texts whole when they have at most four lines", () => {
 		const text = fc.stringMatching(/^[ab \n]{0,12}$/).filter((t) => t.split("\n").length <= 4);
 		fc.assert(fc.property(text, text, (before, after) => {
 			const parts = revision_diff(before, after);
@@ -54,6 +54,21 @@ describe("revision_diff", () => {
 		]);
 		// The end of a text which ends with a line break isn't a line
 		expect(revision_diff(lines(9) + "\n", lines(9, 5) + "\n").at(-1)).toEqual({ kind: "skipped", lines: 2 });
+	});
+
+	it("keeps two lines on each side of a line added or removed", () => {
+		const added = lines(12).replace("L5\n", "L5\nNEW\n");
+		expect(revision_diff(lines(12), added)).toEqual([
+			{ kind: "skipped", lines: 3 },
+			{ kind: "same",    text: "L4\nL5\n" },
+			{ kind: "added",   text: "NEW\n" },
+			{ kind: "same",    text: "L6\nL7" },
+			{ kind: "skipped", lines: 5 },
+		]);
+		expect(revision_diff(added, lines(12)).filter((p) => p.kind === "skipped")).toEqual([
+			{ kind: "skipped", lines: 3 },
+			{ kind: "skipped", lines: 5 },
+		]);
 	});
 
 	it("skips unchanged lines between changes, but not just one", () => {
