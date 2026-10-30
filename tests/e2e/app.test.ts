@@ -1,7 +1,8 @@
 // Model-output: Claude Opus 5.5
 
 // The web app in a headless Chrome, against a fresh database and a dev
-// server of its own: `pnpm test:e2e`. Needs google-chrome in $PATH.
+// server of its own: `pnpm test:e2e`. Needs google-chrome in $PATH, or with
+// PKM_E2E_BROWSER=firefox, firefox.
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
@@ -101,8 +102,9 @@ beforeAll(async () => {
 	});
 	await wait_for_server(`${base}/login`);
 
-	const chrome = execFileSync("which", ["google-chrome"], { encoding: "utf8" }).trim();
-	browser = await launch({ executablePath: chrome, headless: true, args: ["--no-sandbox"] });
+	const which = process.env["PKM_E2E_BROWSER"] === "firefox" ? "firefox" : "chrome";
+	const executable = execFileSync("which", [which === "chrome" ? "google-chrome" : "firefox"], { encoding: "utf8" }).trim();
+	browser = await launch({ browser: which, executablePath: executable, headless: true, args: which === "chrome" ? ["--no-sandbox"] : [] });
 	page = await browser.newPage();
 	await page.setViewport({ width: 1280, height: 900 });
 	await page.goto(`${base}/login`, { waitUntil: "networkidle0" });

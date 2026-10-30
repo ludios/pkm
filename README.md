@@ -60,6 +60,7 @@ agent should set --agent or PKM_AGENT, so its notes say who wrote them.
 
 	pnpm lint && pnpm check && pnpm test   # the schema, and the shared code
 	pnpm test:e2e                          # the web app in a headless Chrome
+	PKM_E2E_BROWSER=firefox pnpm test:e2e  # or Firefox
 
 The end-to-end tests make their own database with pg_tmp and start their
 own dev server, so they leave the development database alone.
