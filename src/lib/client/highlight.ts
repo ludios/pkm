@@ -14,28 +14,12 @@ function unhighlight(root: HTMLElement): void {
 }
 
 /**
- * @param text  a text node's text
- * @param terms lowercased terms
- * @returns where each match starts and ends, in order, without overlaps
+ * @param terms what a search must find
+ * @returns a regex which finds any of them, case-insensitively, preferring the longest
  */
-export function find_matches(text: string, terms: readonly string[]): [number, number][] {
-	const lower = text.toLowerCase();
-	const matches: [number, number][] = [];
-	let at = 0;
-	for (;;) {
-		let best: [number, number] | null = null;
-		for (const term of terms) {
-			const i = lower.indexOf(term, at);
-			if (i !== -1 && (best === null || i < best[0] || (i === best[0] && i + term.length > best[1]))) {
-				best = [i, i + term.length];
-			}
-		}
-		if (best === null) {
-			return matches;
-		}
-		matches.push(best);
-		at = best[1];
-	}
+export function terms_regex(terms: readonly string[]): RegExp | null {
+	const sorted = terms.filter((t) => t !== "").toSorted((a, b) => b.length - a.length);
+	return sorted.length === 0 ? null : new RegExp(sorted.map((t) => RegExp.escape(t)).join("|"), "giu");
 }
 
 /**
@@ -46,8 +30,8 @@ export function find_matches(text: string, terms: readonly string[]): [number, n
  */
 export function highlight(root: HTMLElement, terms: readonly string[]): void {
 	unhighlight(root);
-	const lowered = terms.map((t) => t.toLowerCase()).filter((t) => t !== "");
-	if (lowered.length === 0) {
+	const regex = terms_regex(terms);
+	if (regex === null) {
 		return;
 	}
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -62,11 +46,11 @@ export function highlight(root: HTMLElement, terms: readonly string[]): void {
 		nodes.push(node as Text);
 	}
 	for (const node of nodes) {
-		const matches = find_matches(node.data, lowered);
+		const matches = [...node.data.matchAll(regex)];
 		// From the end, so that splitting doesn't move the matches before it
-		for (const [start, end] of matches.toReversed()) {
-			const match = node.splitText(start);
-			match.splitText(end - start);
+		for (const found of matches.toReversed()) {
+			const match = node.splitText(found.index);
+			match.splitText(found[0].length);
 			const mark = document.createElement("mark");
 			mark.className = MARK_CLASS;
 			match.replaceWith(mark);
