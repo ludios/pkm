@@ -33,7 +33,10 @@ CREATE TABLE notes (
 	-- How to render body. 'html' is a fragment stored as entered, so it must be sanitized when rendered.
 	format      text         NOT NULL CHECK (format IN ('text', 'markdown', 'html')),
 	-- Limit of 16 MiB can be raised if needed
-	body        text         NOT NULL CHECK (octet_length(body) <= 16777216)
+	body        text         NOT NULL CHECK (octet_length(body) <= 16777216),
+	-- The agent which wrote this revision on the owner's behalf, e.g. 'claude'; NULL
+	-- if the owner wrote it. The application sets it with each change to format or body.
+	agent       text         CHECK (agent ~ '\A[-.a-z0-9]{1,64}\Z')
 );
 SELECT periods.add_system_time_period('notes', 'row_start', 'row_end');
 SELECT periods.add_system_versioning('notes');

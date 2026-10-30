@@ -92,6 +92,16 @@ describe("notes", () => {
 		});
 	});
 
+	it("rejects an agent name with spaces or capitals", async () => {
+		const id = await insert_note(sql, owner_id, "by an agent");
+		await sql`UPDATE pkm.notes SET agent = 'claude-opus-5.5', body = 'by an agent, edited' WHERE id = ${id}`;
+		for (const agent of ["Claude", "an agent", ""]) {
+			await expect(sql`UPDATE pkm.notes SET agent = ${agent} WHERE id = ${id}`).rejects.toMatchObject({
+				constraint_name: "notes_agent_check",
+			});
+		}
+	});
+
 	it("forbids truncate", async () => {
 		await expect(sql`TRUNCATE pkm.notes CASCADE`).rejects.toMatchObject({
 			message: "truncate is forbidden",
