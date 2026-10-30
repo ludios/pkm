@@ -47,6 +47,28 @@
 		replied = result.note.id;
 	}
 
+	function stop_editing(): void {
+		editing = false;
+		moving = false;
+	}
+
+	function toggle_moving(): void {
+		moving = !moving;
+	}
+
+	function toggle_replying(): void {
+		replying = !replying;
+	}
+
+	function stop_replying(): void {
+		replying = false;
+	}
+
+	function submit_move(event: SubmitEvent): void {
+		event.preventDefault();
+		void move();
+	}
+
 	function start_editing(): void {
 		base_revision = note.revision;
 		started_from = note.revision;
@@ -133,14 +155,14 @@
 			initial={note.body}
 			autofocus
 			onsubmit={save}
-			oncancel={() => { editing = false; moving = false; }}
+			oncancel={stop_editing}
 		/>
 		<div class="actions label">
-			<button type="button" class="label-button" onclick={() => { moving = !moving; }}>Move</button>
+			<button type="button" class="label-button" onclick={toggle_moving}>Move</button>
 			<button type="button" class="label-button" onclick={remove}>Delete</button>
 		</div>
 		{#if moving}
-			<form class="move" onsubmit={(e) => { e.preventDefault(); void move(); }}>
+			<form class="move" onsubmit={submit_move}>
 				<input type="text" bind:value={move_target} placeholder="Reply to: a note's id or URL; empty to start a thread" autocapitalize="none" spellcheck="false" />
 				<button type="submit">Move</button>
 			</form>
@@ -159,7 +181,7 @@
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
 			{/if}
 			<span class="actions">
-				<button type="button" class="label-button" data-key="r" onclick={() => { replying = !replying; }}>Reply</button>
+				<button type="button" class="label-button" data-key="r" onclick={toggle_replying}>Reply</button>
 				<button type="button" class="label-button" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
 				<button type="button" class="label-button" data-key="e" onclick={start_editing}>Edit</button>
 			</span>
@@ -178,7 +200,7 @@
 				submit_label="Reply"
 				autofocus
 				onsubmit={reply}
-				oncancel={() => { replying = false; }}
+				oncancel={stop_replying}
 			/>
 		</div>
 	{:else if replied !== null && store.options.order === "newest"}

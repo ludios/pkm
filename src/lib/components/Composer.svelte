@@ -135,6 +135,15 @@
 		}
 	}
 
+	function onformsubmit(event: SubmitEvent): void {
+		event.preventDefault();
+		void submit();
+	}
+
+	function onfocus(): void {
+		last_focused = self;
+	}
+
 	function onkeydown(event: KeyboardEvent): void {
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
 			event.preventDefault();
@@ -150,7 +159,7 @@
 	}
 </script>
 
-<form class="composer" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+<form class="composer" onsubmit={onformsubmit}>
 	{@render header?.()}
 	<textarea
 		bind:this={textarea}
@@ -160,7 +169,7 @@
 		readonly={busy}
 		data-main-composer={main ? "" : undefined}
 		oninput={changed}
-		onfocus={() => { last_focused = self; }}
+		{onfocus}
 		{onkeydown}
 	></textarea>
 	<div class="row">

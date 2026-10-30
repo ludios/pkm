@@ -78,6 +78,15 @@
 		}
 	}
 
+	function join(s: Similar): void {
+		joining = s;
+		similar = similar.filter((x) => x !== s);
+	}
+
+	function stop_joining(): void {
+		joining = null;
+	}
+
 	async function post(body: string): Promise<void> {
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
 		store.add(result.note, result.related);
@@ -100,7 +109,7 @@
 				<div class="joining">
 					<span class="label">Adding to the thread of</span>
 					<a href={note_path(joining.note.id)}>{excerpt(joining.note.body, 80)}</a>
-					<button type="button" class="label-button" onclick={() => { joining = null; }}>Don't</button>
+					<button type="button" class="label-button" onclick={stop_joining}>Don't</button>
 				</div>
 			{/if}
 		{/snippet}
@@ -113,7 +122,7 @@
 					<a class="excerpt" href={note_path(s.note.id)}>{excerpt(s.note.body, 100)}</a>
 					<span class="actions label">
 						<span class="muted"><Time iso={s.note.birth_time} /></span>
-						<button type="button" class="label-button" onclick={() => { joining = s; similar = similar.filter((x) => x !== s); }}>Add to thread</button>
+						<button type="button" class="label-button" onclick={() => join(s)}>Add to thread</button>
 						<button type="button" class="label-button" onclick={() => insert_into_composer(store.url_of(s.note.id))}>Quote</button>
 					</span>
 				</li>
