@@ -19,12 +19,12 @@ fi
 if ! pg_ctl -D "$data" status > /dev/null; then
 	pg_ctl -D "$data" -l "$dev/postgres.log" -o "-k $dev -c listen_addresses=''" -w start > /dev/null
 fi
-# The schema loads in one transaction, so the database exists only once it has all of it
+# The schema loads into pkm_loading, which becomes pkm only once it has all
+# of it, so that a failed or interrupted load leaves no pkm to be taken for whole
 if ! psql -X -h "$dev" -U postgres -d pkm -c '' 2> /dev/null; then
-	createdb -h "$dev" -U postgres pkm
-	if ! (cd schema && PGOPTIONS='-c client_min_messages=warning' psql -X -q -1 -h "$dev" -U postgres -d pkm -v ON_ERROR_STOP=1 -f extensions.sql -f schema.sql > /dev/null); then
-		dropdb -h "$dev" -U postgres pkm
-		exit 1
-	fi
+	dropdb -h "$dev" -U postgres --if-exists pkm_loading
+	createdb -h "$dev" -U postgres pkm_loading
+	(cd schema && PGOPTIONS='-c client_min_messages=warning' psql -X -q -h "$dev" -U postgres -d pkm_loading -v ON_ERROR_STOP=1 -f extensions.sql -f schema.sql > /dev/null)
+	psql -X -q -h "$dev" -U postgres -d postgres -c 'ALTER DATABASE pkm_loading RENAME TO pkm'
 fi
 echo "export PGHOST=$dev PGUSER=postgres PGDATABASE=pkm"
