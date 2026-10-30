@@ -103,10 +103,8 @@
 			if (restored || text === initial) {
 				text = draft ?? initial;
 			} else {
-				// Typed before hydration, and so not saved yet, or put back by the
-				// browser, as Firefox does on reload; it goes ahead of any older
-				// draft which it doesn't already hold
-				if (draft !== null && !text.includes(draft)) {
+				// Typed before hydration, and so not saved yet; it goes ahead of any older draft
+				if (draft !== null) {
 					const caret = text.length;
 					text = join_drafts(text, draft);
 					void tick().then(() => textarea?.setSelectionRange(caret, caret));
@@ -320,6 +318,7 @@
 		{placeholder}
 		rows={main ? 3 : 2}
 		readonly={busy && !main}
+		autocomplete="off"
 		data-main-composer={main ? "" : undefined}
 		{oninput}
 		onclick={caret_moved}
