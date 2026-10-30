@@ -38,6 +38,18 @@ export function is_note_number(value: unknown): value is number {
 	return Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) < 1_000_000_000;
 }
 
+/**
+ * @param param a route's [id]
+ * @returns the id of the note it names
+ * @throws a 404 unless it's a note's id
+ */
+export function note_id(param: string): number {
+	if (!/^[1-9]\d{0,8}$/.test(param)) {
+		error(404, "No such note");
+	}
+	return Number(param);
+}
+
 /** @returns the logged-in user's id; hooks.server.ts lets no one else reach a page or the API */
 export function owner_id(locals: App.Locals): number {
 	if (locals.user === null) {

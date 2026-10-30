@@ -1,17 +1,9 @@
 // Model-output: Claude Opus 5.5
 
 import { error, json } from "@sveltejs/kit";
-import { api_error, db, is_note_number, origins_for, owner_id } from "#lib/server/app.ts";
+import { api_error, db, is_note_number, note_id, origins_for, owner_id } from "#lib/server/app.ts";
 import { delete_note, edit_note, find_related, move_note } from "#lib/server/notes.ts";
 import type { RequestHandler } from "./$types";
-
-/** @throws a 404 unless `param` is a note's id */
-function note_id(param: string): number {
-	if (!/^[1-9]\d{0,8}$/.test(param)) {
-		error(404, "no such note");
-	}
-	return Number(param);
-}
 
 /**
  * Edit a note: { body, expected_revision } replaces its body, and
