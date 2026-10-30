@@ -4,6 +4,7 @@
 // server of its own: `pnpm test:e2e`. Needs google-chrome in $PATH, or with
 // PKM_E2E_BROWSER=firefox, firefox.
 
+import { A } from "ayy";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -81,6 +82,62 @@ async function composer_text(): Promise<string> {
 	return await page.$eval("[data-main-composer]", (e) => (e as HTMLTextAreaElement).value);
 }
 
+/** Holds back the page's requests which `matches` until the test lets them go on, or fails them */
+class HeldRequests {
+	readonly #matches: (request: HTTPRequest) => boolean;
+	#held: HTTPRequest[] = [];
+	/** How many requests have been held, including those taken */
+	#count = 0;
+	#holding = true;
+
+	private constructor(matches: (request: HTTPRequest) => boolean) {
+		this.#matches = matches;
+	}
+
+	/** Start holding back the requests which `matches`; the others go on as usual */
+	static async start(matches: (request: HTTPRequest) => boolean): Promise<HeldRequests> {
+		const held = new HeldRequests(matches);
+		page.on("request", held.#on_request);
+		await page.setRequestInterception(true);
+		return held;
+	}
+
+	#on_request = (request: HTTPRequest): void => {
+		if (this.#holding && this.#matches(request)) {
+			this.#held.push(request);
+			this.#count++;
+		} else {
+			void request.continue();
+		}
+	};
+
+	/** Wait until `count` requests have been held in all */
+	async until(count: number): Promise<void> {
+		while (this.#count < count) {
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+	}
+
+	/** @returns the first request held, for the test to continue or abort */
+	take(): HTTPRequest {
+		const request = this.#held.shift();
+		A(request !== undefined, "no request is held");
+		return request;
+	}
+
+	/** Let the requests held go on, and hold no more; one which the page gave up on is skipped */
+	async release(): Promise<void> {
+		this.#holding = false;
+		await Promise.all(this.#held.splice(0).map((request) => request.continue().catch(() => {})));
+	}
+
+	async stop(): Promise<void> {
+		await this.release();
+		await page.setRequestInterception(false);
+		page.off("request", this.#on_request);
+	}
+}
+
 beforeAll(async () => {
 	// test_db.ts dropped any other database's libpq environment
 	const env = test_database_env(fresh_database_dir());
@@ -143,28 +200,13 @@ describe("writing", () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		const draft = async () => await page.evaluate(() => localStorage.getItem("pkm-draft:new"));
 		// Posts wait for the test to let them through, or fail them
-		let posting: HTTPRequest | null = null;
-		const hold = (request: HTTPRequest): void => {
-			if (request.method() === "POST" && new URL(request.url()).pathname === "/api/notes") {
-				posting = request;
-			} else {
-				void request.continue();
-			}
-		};
-		const posted = async (): Promise<HTTPRequest> => {
-			await page.waitForFunction(() => document.querySelector("form.composer button[type=submit]")?.textContent === "…");
-			expect(posting).not.toBeNull();
-			const request = posting!;
-			posting = null;
-			return request;
-		};
-		await page.setRequestInterception(true);
-		page.on("request", hold);
+		const posts = await HeldRequests.start((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/notes");
 		try {
 			await page.click("[data-main-composer]");
 			await page.keyboard.type("on its way");
 			await ctrl_enter();
-			const first = await posted();
+			await posts.until(1);
+			const first = posts.take();
 			await page.keyboard.type("typed meanwhile");
 			expect(await composer_text()).toBe("typed meanwhile");
 			expect(await draft()).toBe("on its way\n\ntyped meanwhile");
@@ -174,15 +216,15 @@ describe("writing", () => {
 			expect(await draft()).toBe("typed meanwhile");
 
 			await ctrl_enter();
-			const second = await posted();
+			await posts.until(2);
+			const second = posts.take();
 			await page.keyboard.type("and more");
 			await second.abort();
 			await page.waitForSelector("form.composer .error");
 			expect(await composer_text()).toBe("typed meanwhile\n\nand more");
 			expect(await draft()).toBe("typed meanwhile\n\nand more");
 		} finally {
-			page.off("request", hold);
-			await page.setRequestInterception(false);
+			await posts.stop();
 		}
 		await clear_composer();
 	});
@@ -204,28 +246,16 @@ describe("writing", () => {
 		// So that only the page loaded next has a composer to type into
 		await page.goto("about:blank");
 		// Everything but the page itself waits, so the page isn't hydrated while typing
-		let holding = true;
-		const held: HTTPRequest[] = [];
-		const hold = (request: HTTPRequest): void => {
-			if (holding && request.url() !== `${base}/`) {
-				held.push(request);
-			} else {
-				void request.continue();
-			}
-		};
-		await page.setRequestInterception(true);
-		page.on("request", hold);
+		const scripts = await HeldRequests.start((request) => request.url() !== `${base}/`);
 		try {
 			const loaded = page.goto(base, { waitUntil: "networkidle0" });
 			await page.waitForSelector("[data-main-composer]");
 			await page.focus("[data-main-composer]");
 			await page.keyboard.type("typed early");
-			holding = false;
-			await Promise.all(held.map((request) => request.continue()));
+			await scripts.release();
 			await loaded;
 		} finally {
-			page.off("request", hold);
-			await page.setRequestInterception(false);
+			await scripts.stop();
 		}
 		await page.keyboard.type(", and later");
 		expect(await composer_text()).toBe("typed early, and later\n\nan older draft");
@@ -302,30 +332,16 @@ describe("finding", () => {
 	it("leaves a search with Escape while the search is still on its way", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		// The search's data waits until after Escape
-		let holding = true;
-		const held: HTTPRequest[] = [];
-		const hold = (request: HTTPRequest): void => {
-			if (holding && request.url().includes("__data.json")) {
-				held.push(request);
-			} else {
-				void request.continue();
-			}
-		};
-		await page.setRequestInterception(true);
-		page.on("request", hold);
+		const searches = await HeldRequests.start((request) => request.url().includes("__data.json"));
 		try {
 			await page.focus("input.search");
 			await page.keyboard.type("tomat");
-			while (held.length === 0) {
-				await new Promise((resolve) => setTimeout(resolve, 20));
-			}
+			await searches.until(1);
 			await page.keyboard.press("Escape");
-			holding = false;
-			await Promise.all(held.map((request) => request.continue()));
+			await searches.release();
 			await page.waitForNetworkIdle();
 		} finally {
-			page.off("request", hold);
-			await page.setRequestInterception(false);
+			await searches.stop();
 		}
 		expect(new URL(page.url()).search).toBe("");
 		expect(await page.$eval("input.search", (e) => e.value)).toBe("");
