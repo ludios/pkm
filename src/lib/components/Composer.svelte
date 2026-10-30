@@ -21,7 +21,7 @@
 	import { onDestroy, tick, untrack, type Snippet } from "svelte";
 	import { api } from "#lib/client/api.ts";
 	import { join_drafts, load_draft, save_draft } from "#lib/client/drafts.ts";
-	import { is_composing } from "#lib/client/keys.ts";
+	import { is_composing, mod_key } from "#lib/client/keys.ts";
 	import { excerpt, type Note, type NotesPage } from "#lib/note.ts";
 	import { caret_in_query, insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
 
@@ -54,8 +54,6 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let textarea = $state<HTMLTextAreaElement>();
-
-	const is_mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 	let destroyed = false;
 	onDestroy(() => {
@@ -370,7 +368,7 @@
 		{#if error}
 			<span class="error">{error}</span>
 		{/if}
-		<span class="hint label">{is_mac ? "⌘" : "Ctrl"}+Enter</span>
+		<span class="hint label">{mod_key}+Enter</span>
 		{#if oncancel}
 			<button type="button" class="label-button" onclick={oncancel}>Cancel</button>
 		{/if}

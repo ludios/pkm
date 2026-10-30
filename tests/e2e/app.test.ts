@@ -474,6 +474,23 @@ describe("finding", () => {
 		expect(new URL(page.url()).pathname).toBe(`/n/${first.slice(1)}`);
 	});
 
+	it("lists the keys on ?, and they act on the page only once the list is gone", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.keyboard.press("?");
+		await page.waitForSelector("dialog[open]");
+		await page.keyboard.press("j");
+		expect(await page.$("article.note[data-selected]")).toBeNull();
+		await page.keyboard.press("?");
+		expect(await page.$("dialog[open]")).toBeNull();
+		await page.keyboard.press("j");
+		expect(await page.$("article.note[data-selected]")).not.toBeNull();
+
+		await page.keyboard.press("?");
+		await page.waitForSelector("dialog[open]");
+		await page.keyboard.press("Escape");
+		await page.waitForSelector("dialog:not([open])");
+	});
+
 	it("comes back to the note it showed after another page was loaded", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		// More notes than a page has

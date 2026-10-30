@@ -5,6 +5,7 @@
 	import { clock } from "#lib/client/clock.svelte.ts";
 	import { saved_drafts } from "#lib/client/drafts.ts";
 	import { is_composing } from "#lib/client/keys.ts";
+	import Keys from "#lib/components/Keys.svelte";
 	import type { LayoutProps } from "./$types";
 	import "./layout.css";
 
@@ -21,6 +22,7 @@
 	}
 
 	let search = $state<HTMLInputElement>();
+	let keys = $state<ReturnType<typeof Keys>>();
 	let q = $state(shown_query());
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -137,6 +139,15 @@
 		if (is_typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
 			return;
 		}
+		if (event.key === "?") {
+			event.preventDefault();
+			keys?.toggle();
+			return;
+		}
+		// The page is out of reach under the list of keys
+		if (keys?.is_open()) {
+			return;
+		}
 		if (event.key === "/") {
 			event.preventDefault();
 			search?.focus();
@@ -184,6 +195,7 @@
 			</form>
 		</div>
 	</header>
+	<Keys bind:this={keys} />
 {/if}
 
 <main>

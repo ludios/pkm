@@ -38,7 +38,7 @@ comments written since:
 - `/` or Ctrl+K searches: every word must appear, as a substring,
   ignoring case; `"a phrase"` keeps its spaces; `-word` excludes;
   `before:2024`, `after:2024-03`, and `during:2022` limit when. `n` goes
-  back to writing. Escape clears the search.
+  back to writing. Escape clears the search. `?` shows all the keys.
 - REPLY answers a note; QUOTE puts its URL into the box, which shows the
   note inside yours. EDIT, then MOVE, puts a note into another thread or
   takes it out; DELETE moves its replies up to its parent.

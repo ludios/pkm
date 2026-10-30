@@ -151,6 +151,7 @@ saving says so before it replaces that.
 | Escape | leave the composer, cancel an edit, clear search |
 | `j`, `k`; ↓ from search | select the next or previous note |
 | `o` or Enter, `r`, `q`, `e` | open, reply to, quote, or edit the selected note |
+| `?` | show or hide a list of these keys; the others do nothing while it shows |
 
 ## iPhone
 
