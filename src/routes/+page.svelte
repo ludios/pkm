@@ -1,6 +1,6 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
-	import { tick } from "svelte";
+	import { onDestroy, tick } from "svelte";
 	import { refreshAll, snapshot } from "$app/navigation";
 	import { page } from "$app/state";
 	import { api } from "#lib/client/api.ts";
@@ -100,6 +100,8 @@
 	let posted_unlisted = $state<number | null>(null);
 	let similar_timer: ReturnType<typeof setTimeout> | undefined;
 	let similar_asked = 0;
+	// A lookup for a page which is gone would be wasted
+	onDestroy(() => clearTimeout(similar_timer));
 
 	/** Look for notes like the draft once typing pauses */
 	function ontext(text: string): void {
