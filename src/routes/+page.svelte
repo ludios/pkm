@@ -1,5 +1,6 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
+	import { refreshAll } from "$app/navigation";
 	import { api } from "#lib/client/api.ts";
 	import { NoteStore } from "#lib/client/store.svelte.ts";
 	import Composer, { insert_into_composer } from "#lib/components/Composer.svelte";
@@ -50,6 +51,31 @@
 		}, 700);
 	}
 
+	// Notes written elsewhere, as on the phone, show up when the owner comes back
+	// to this tab after a while, unless that would disturb what they were doing.
+	let hidden_since = Date.now();
+	function refresh_if_idle(): void {
+		const typing = document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement;
+		if (!typing && window.scrollY < 200 && !document.querySelector("article.note form")) {
+			void refreshAll();
+		}
+	}
+
+	function onvisibilitychange(): void {
+		if (document.visibilityState === "hidden") {
+			hidden_since = Date.now();
+		} else if (Date.now() - hidden_since > 30_000) {
+			refresh_if_idle();
+		}
+	}
+
+	/** iOS Safari shows a page from its back-forward cache as it was */
+	function onpageshow(event: PageTransitionEvent): void {
+		if (event.persisted) {
+			refresh_if_idle();
+		}
+	}
+
 	async function post(body: string): Promise<void> {
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joining?.thread_end ?? null });
 		store.add(result.note, result.related);
@@ -61,6 +87,9 @@
 <svelte:head>
 	<title>{searching ? `${data.q} · pkm` : "pkm"}</title>
 </svelte:head>
+
+<svelte:document {onvisibilitychange} />
+<svelte:window {onpageshow} />
 
 <section class="compose">
 	<Composer draft_key="new" placeholder="Write a note" submit_label="Post" main onsubmit={post} {ontext}>
