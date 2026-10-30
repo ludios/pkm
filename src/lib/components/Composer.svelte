@@ -236,8 +236,9 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
-		// Enter, while an input method composes text, chooses its candidate
-		if (event.isComposing || handle_picker_key(event)) {
+		// Enter, while an input method composes text, chooses its candidate; Safari
+		// says so only with the keyCode of 229, which is deprecated elsewhere
+		if (event.isComposing || event.keyCode === 229 || handle_picker_key(event)) {
 			return;
 		}
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {

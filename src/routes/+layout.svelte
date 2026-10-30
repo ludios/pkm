@@ -41,6 +41,11 @@
 		timer = setTimeout(run_search, 150);
 	}
 
+	/** @returns whether `target` is a control which Enter itself activates, such as a button or a link */
+	function is_control(target: EventTarget | null): boolean {
+		return target instanceof HTMLElement && target.closest("a[href], button, summary, [role=button]") !== null;
+	}
+
 	/** @returns the notes on the page which j and k move between: not embeds, and not ones being edited */
 	function selectable(): HTMLElement[] {
 		return [...document.querySelectorAll<HTMLElement>("article.note")];
@@ -60,6 +65,10 @@
 		notes[current]?.removeAttribute("data-selected");
 		next.setAttribute("data-selected", "");
 		next.scrollIntoView({ block: "nearest" });
+		// A button or link which kept the focus from a click would take Enter, which is the selection's now
+		if (is_control(document.activeElement)) {
+			(document.activeElement as HTMLElement).blur();
+		}
 	}
 
 	/** Press the selected note's button or link marked with data-key=`key` */
@@ -93,10 +102,6 @@
 		return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 	}
 
-	/** @returns whether `target` is a control which Enter itself activates, such as a button or a link */
-	function is_control(target: EventTarget | null): boolean {
-		return target instanceof HTMLElement && target.closest("a[href], button, summary, [role=button]") !== null;
-	}
 
 	function onkeydown(event: KeyboardEvent): void {
 		if ((event.ctrlKey || event.metaKey) && event.key === "k") {

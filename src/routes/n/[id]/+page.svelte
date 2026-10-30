@@ -93,8 +93,8 @@
 </div>
 
 <section class="continue">
-	<!-- Named by this page's note, which, unlike the thread's first, stays put when notes move -->
-	<Composer draft_key="thread:{data.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} url_of={(id) => store.url_of(id)} />
+	<!-- One draft for the thread, whichever of its notes the page is about -->
+	<Composer draft_key="thread:{data.thread.first.id}" placeholder="Continue the thread" submit_label="Post" main onsubmit={post} url_of={(id) => store.url_of(id)} />
 </section>
 
 {#if quoting.notes.length > 0}
