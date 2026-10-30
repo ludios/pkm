@@ -1,0 +1,144 @@
+<!-- Model-output: Claude Opus 5.5 -->
+
+# pkm: spec
+
+A personal knowledge base which replaces Twitter (as a notebook), org-mode,
+Signal's Note to Self, and long GitHub-gist comment threads used as work
+logs. One owner per deployment for now; the schema allows more.
+
+## What matters most
+
+1. **Writing a note is instant.** No title, no fields. Type, press
+   Ctrl/Cmd+Enter (or tap Post), keep typing the next one. Text in a
+   composer is never lost: every keystroke is saved to localStorage, and a
+   note which failed to post stays visible with a retry.
+2. **Threads.** Any note can be replied to; a thread is a note and all its
+   replies, shown flat in time order like a gist's comments. Adding to an
+   old thread is the normal case: find it, then write at its end.
+3. **Search that works.** Every term is a case-insensitive substring which
+   must appear; newest first. Programmers search for identifiers, paths,
+   flags, and URL fragments, so no stemming or tokenizing by default.
+4. **Transclusion.** A note's URL in another note shows the note there, as
+   a quote tweet does. A URL of an imported tweet does too.
+5. **Humans and agents both use a CLI**, which shares the server's code.
+
+Delayed: attachments and images, previews of URLs, the agenda
+(date_mentions), recording viewings, rendering `html`-format notes.
+
+## Architecture
+
+- PostgreSQL on the server is the only truth (schema/). The browser keeps
+  only drafts and unsent notes. PGlite was evaluated in pglite-eval/ and
+  set aside: slow to open in Firefox, slow edits with IndexedDB, 40 MB
+  minimum, and nothing to sync three devices; iOS Safari may also evict
+  script-written storage after 7 days without a visit.
+- SvelteKit with adapter-node, server-rendered pages, then client-side
+  updates through JSON endpoints under /api.
+- src/lib/server/ holds the queries, shared with the CLI, so it uses
+  relative imports only (no `$lib`, no `$env`), and runs under plain
+  `node` with type stripping.
+- The CLI (src/cli/pkm.ts) talks to PostgreSQL directly with the same
+  functions. It starts and answers in about 50 ms.
+- Configuration is the libpq environment (PGHOST, PGDATABASE, ...), which
+  postgres.js reads, plus PKM_ORIGINS (see Transclusion).
+
+## Model
+
+- `notes`: id, owner_id, birth_time, parent_id, revision, format, body,
+  agent; system-versioned with `periods`.
+- A thread: the root (parent_id NULL) and its descendants, found with a
+  recursive query. A note can move between threads; a note with replies
+  can't be deleted, so the app first moves its replies to its parent.
+- `agent`: the agent which wrote the revision; NULL for the owner. The
+  CLI sets it from `--agent` or PKM_AGENT. Every edit sets it.
+- `tweets`: each imported tweet's archive JSON beside its note.
+
+## Formats
+
+- New notes are `markdown`: CommonMark plus GitHub's tables and
+  strikethrough, raw HTML escaped, bare URLs linked, and a single newline
+  is a line break, as in GitHub comments.
+- Imported tweets are `text`: newlines kept, URLs linked.
+- `html` is rendered as escaped text until something needs it.
+
+## Transclusion
+
+- A note's URL is `<origin>/n/<id>`. PKM_ORIGINS lists the origins whose
+  note URLs are recognized, comma-separated; the first is the one which
+  links are made with. The request's own origin is always recognized.
+- A URL of a tweet (twitter.com or x.com, any screen name) which was
+  imported resolves to its note through `tweets`.
+- A reference on a line of its own (markdown: a paragraph of its own), or
+  at the end of a `text` note as Twitter puts a quote tweet, is shown as
+  an embedded note. Elsewhere it's a link. A URL in code stays code.
+- Embeds nest two deep; deeper ones, and cycles, become links. A missing
+  or deleted note shows as unavailable.
+- "Quoted by" on a note's page is a substring search for its URL.
+
+## Search
+
+- Query: words separated by spaces, all of which must appear, each as a
+  case-insensitive substring; `"quoted phrase"` keeps spaces; a leading
+  `-` excludes. Results newest first, paged by (birth_time, id).
+- No index yet: ILIKE over 20K notes takes about 20 ms. pg_trgm's GIN
+  index takes it under 6 ms when it's needed.
+- The search box is always visible; `/` or Ctrl/Cmd+K focuses it. It
+  filters the timeline in place, as you type. The query is in the URL
+  (`/?q=`), so Back and reload work. Escape clears it.
+- Matches are highlighted in the rendered notes.
+
+## Screens
+
+- `/`: composer, then the timeline (newest first, infinite scroll). A
+  reply shows a one-line excerpt of what it replies to.
+- `/n/<id>`: the note's whole thread, flat in time order, with the note
+  highlighted and scrolled to; a reply whose parent isn't the note above
+  it says which it replies to. At the bottom, a composer which continues
+  the thread from its newest note. Below the thread: notes which quote
+  this one.
+- `/login`, `/logout`.
+
+Each note: its body; a meta line with its time (a link to its page) and
+agent, if any; actions REPLY, QUOTE, EDIT, and on its page MOVE and
+DELETE. REPLY opens a composer under the note. QUOTE inserts the note's
+URL into the composer which was last used, or the main one.
+
+## Keys
+
+| key | does |
+|---|---|
+| `/`, Ctrl/Cmd+K | focus search |
+| `n` | focus the composer |
+| Ctrl/Cmd+Enter | post, or save an edit |
+| Escape | leave the composer, cancel an edit, clear search |
+
+## iPhone
+
+- Text in inputs is at least 16 px, so Safari doesn't zoom on focus.
+- `viewport-fit=cover`, safe-area padding, `dvh` units.
+- Actions are always visible (no hover-only controls).
+- A Home Screen install has its own cookies, so it needs its own login.
+
+## CLI
+
+`node src/cli/pkm.ts <command>`; `--json` prints JSON (JSON Lines for
+lists) for agents.
+
+- `add [--reply-to ID]` — body from arguments or stdin
+- `show ID`, `thread ID`, `recent`, `search QUERY`
+- `edit ID [--if-revision N]` — body from stdin
+- `move ID --to PARENT | --detach`, `delete ID`
+- `user-add USERNAME` — password from stdin
+- `import-twitter ARCHIVE` — a Twitter archive .zip, or its data/ directory
+
+`--user` or PKM_USER picks the owner when there's more than one user.
+
+## Twitter import
+
+- Imports data/tweets.js oldest first, in one transaction, skipping
+  tweets already in `tweets`. Retweets too.
+- Body: `full_text` with t.co links replaced by their expanded URLs, photo
+  links by the images' URLs, and HTML entities decoded. Format `text`.
+- A reply to one's own tweet gets parent_id; a reply to someone else's
+  starts with a link to the tweet it replies to.
+- Deleted tweets (data/deleted-tweets.js) are left out.
