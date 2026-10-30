@@ -14,8 +14,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	const owner = owner_id(locals);
 	const origins = origins_for(url);
 	try {
-		const thread = await get_thread(db(), owner, id, origins);
-		const quoting = await quoted_by(db(), owner, id, origins);
+		const [thread, quoting] = await Promise.all([get_thread(db(), owner, id, origins), quoted_by(db(), owner, id, origins)]);
 		return {
 			id,
 			thread,
