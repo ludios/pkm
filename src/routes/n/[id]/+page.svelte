@@ -11,8 +11,10 @@
 	let { data }: PageProps = $props();
 
 	const options = $derived({ origins: data.origins, link_origin: data.link_origin, query: null, query_text: "" });
-	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest" }));
-	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest" }));
+	// A reply to any note of the thread is in the thread; a reply to a note
+	// which quotes this one doesn't quote it
+	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest", accepts: (note, s) => s.notes.some((n) => n.id === note.parent_id) }));
+	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest", accepts: () => false }));
 	const focused = $derived(store.find(data.id));
 	/** The newest note in the thread, which a new note continues */
 	const newest  = $derived(store.notes.reduce<Note | undefined>((a, n) => a === undefined || n.birth_time >= a.birth_time ? n : a, undefined));
@@ -40,9 +42,12 @@
 		store.add(result.note, result.related);
 	}
 
+	/** Deleting a note can split the thread, if it had several replies, so the page reloads */
 	function deleted(note: Note): void {
 		if (note.id === data.id) {
 			void goto(note.parent_id === null ? "/" : note_path(note.parent_id), { replace: true });
+		} else {
+			void refreshAll();
 		}
 	}
 </script>

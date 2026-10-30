@@ -7,7 +7,7 @@
 	import NoteList from "#lib/components/NoteList.svelte";
 	import Time from "#lib/components/Time.svelte";
 	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
-	import { is_empty, parse_query } from "#lib/search_query.ts";
+	import { is_empty, matches, parse_query } from "#lib/search_query.ts";
 	import type { Similar } from "#lib/server/similar.ts";
 	import type { PageProps } from "./$types";
 
@@ -21,6 +21,8 @@
 		order:       "newest",
 		query:       searching ? query : null,
 		query_text:  data.q,
+		// A search's results take only a new note which the search would find
+		accepts:     (note) => !searching || matches(query, note.body),
 	}));
 
 	/** The thread which the new note will join, as chosen from `similar` */

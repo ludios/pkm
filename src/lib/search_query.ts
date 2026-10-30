@@ -33,9 +33,19 @@ export function parse_query(text: string): SearchQuery {
 	return query;
 }
 
-/** @returns whether the query asks for anything */
+/** @returns whether the query asks for nothing, and so matches every note */
 export function is_empty(query: SearchQuery): boolean {
 	return query.include.length === 0 && query.exclude.length === 0;
+}
+
+/**
+ * @param body a note's body
+ * @returns whether the query matches it, as the server's search would,
+ *          comparing case-insensitively
+ */
+export function matches(query: SearchQuery, body: string): boolean {
+	const lower = body.toLowerCase();
+	return query.include.every((t) => lower.includes(t.toLowerCase())) && !query.exclude.some((t) => lower.includes(t.toLowerCase()));
 }
 
 /**

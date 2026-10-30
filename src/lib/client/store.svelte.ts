@@ -20,6 +20,8 @@ export interface StoreOptions {
 	query:       SearchQuery | null;
 	/** The query as typed, sent back to the server for more results */
 	query_text:  string;
+	/** Whether a note just written belongs in the list, e.g. matches its search */
+	accepts:     (note: Note, store: NoteStore) => boolean;
 }
 
 export class NoteStore {
@@ -83,24 +85,38 @@ export class NoteStore {
 		}
 	}
 
-	/** Show a note which was just written: first if newest first, else last */
+	/**
+	 * Take in a note which was just written: count it as its parent's reply,
+	 * and list it, first if newest first, else last, if it belongs in the list.
+	 */
 	add(note: Note, related: Related): void {
 		A(!this.notes.some((n) => n.id === note.id), `note ${note.id} is already listed`);
 		this.merge(related);
-		if (this.options.order === "newest") {
-			this.notes.unshift(note);
-		} else {
-			this.notes.push(note);
-		}
 		const parent = note.parent_id === null ? undefined : this.find(note.parent_id);
 		if (parent !== undefined) {
 			parent.reply_count++;
+		}
+		if (!this.options.accepts(note, this)) {
+			this.related.notes[note.id] = note;
+		} else if (this.options.order === "newest") {
+			this.notes.unshift(note);
+		} else {
+			this.notes.push(note);
 		}
 	}
 
 	/** Show a note's new revision, or where it moved, wherever it's shown */
 	update(note: Note, related: Related): void {
 		this.merge(related);
+		const old = this.find(note.id);
+		if (old !== undefined && old.parent_id !== note.parent_id) {
+			for (const [parent_id, change] of [[old.parent_id, -1], [note.parent_id, 1]] as const) {
+				const parent = parent_id === null ? undefined : this.find(parent_id);
+				if (parent !== undefined) {
+					parent.reply_count += change;
+				}
+			}
+		}
 		const i = this.notes.findIndex((n) => n.id === note.id);
 		if (i !== -1) {
 			this.notes[i] = note;

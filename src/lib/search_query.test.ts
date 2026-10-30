@@ -2,7 +2,7 @@
 
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { is_empty, like_pattern, parse_query } from "./search_query.ts";
+import { is_empty, like_pattern, matches, parse_query } from "./search_query.ts";
 
 describe("parse_query", () => {
 	it("splits words, keeps quoted phrases, and excludes with -", () => {
@@ -27,6 +27,15 @@ describe("parse_query", () => {
 			const bad = [...query.include, ...query.exclude].filter((term) => term === "" || (/\s/.test(term) && !text.includes(`"${term}`)));
 			expect(bad).toEqual([]);
 		}));
+	});
+});
+
+describe("matches", () => {
+	it("needs every included term and no excluded one, ignoring case", () => {
+		const query = parse_query(`Postgres "two words" -mysql`);
+		expect(matches(query, "postgres has TWO WORDS")).toBe(true);
+		expect(matches(query, "postgres has two words and MySQL")).toBe(false);
+		expect(matches(query, "postgres alone")).toBe(false);
 	});
 });
 
