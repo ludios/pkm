@@ -130,6 +130,14 @@ code, kbd, samp, pre {
 	text-underline-offset: 3px;
 }
 
+/* A finger needs a bigger target than the label; the margin keeps the layout */
+@media (pointer: coarse) {
+	.label-button {
+		padding: 14px 6px;
+		margin: -8px -6px;
+	}
+}
+
 .muted {
 	color: var(--text-muted);
 }

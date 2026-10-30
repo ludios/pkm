@@ -149,7 +149,7 @@
 			{#if note.agent !== null}
 				<span class="agent">by {note.agent}</span>
 			{/if}
-			{#if note.reply_count > 0 && !focused}
+			{#if note.reply_count > 0 && store.options.order === "newest"}
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
 			{/if}
 			<span class="actions">
