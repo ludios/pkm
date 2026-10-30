@@ -14,8 +14,13 @@ const schema_dir = fileURLToPath(new URL("../schema/", import.meta.url));
  * one scripts/dev-db.sh sets, doesn't apply: pg_tmp's only role is the
  * user who ran it.
  */
-export function test_database_env(socket_dir: string): { PGHOST: string; PGDATABASE: string; PGUSER: string } {
-	return { PGHOST: socket_dir, PGDATABASE: "test", PGUSER: userInfo().username };
+export function test_database_env(socket_dir: string): { PGHOST: string; PGPORT: string; PGDATABASE: string; PGUSER: string } {
+	return { PGHOST: socket_dir, PGPORT: "5432", PGDATABASE: "test", PGUSER: userInfo().username };
+}
+
+/** @returns the process's environment without the libpq variables, which may be for another database */
+export function env_without_pg(): Record<string, string | undefined> {
+	return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("PG")));
 }
 
 /**
@@ -26,7 +31,7 @@ export function test_database_env(socket_dir: string): { PGHOST: string; PGDATAB
  */
 export function fresh_database_dir(): string {
 	// pg_tmp and psql would take PGUSER and the like, as scripts/dev-db.sh sets them, for their own
-	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("PG")));
+	const env = env_without_pg();
 	// e.g. "postgresql:///test?host=%2Ftmp%2Fephemeralpg.Xha6ii"
 	const url = execFileSync("pg_tmp", { encoding: "utf8", env }).trim();
 	// stdio: "pipe" keeps psql's NOTICE chatter out of the test output; it is
@@ -51,7 +56,7 @@ export function fresh_database(): postgres.Sql {
 	// postgres.js ignores the `host` query parameter of a URL and would quietly
 	// connect to localhost:5432 instead, so it gets the socket's directory.
 	const env = test_database_env(fresh_database_dir());
-	return postgres({ host: env.PGHOST, database: env.PGDATABASE, username: env.PGUSER, onnotice: () => {} });
+	return postgres({ host: env.PGHOST, port: Number(env.PGPORT), database: env.PGDATABASE, username: env.PGUSER, onnotice: () => {} });
 }
 
 /**
