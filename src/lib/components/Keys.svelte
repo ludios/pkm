@@ -32,11 +32,6 @@
 
 	let dialog = $state<HTMLDialogElement>();
 
-	/** @returns whether the keys are shown, over a page which is out of reach meanwhile */
-	export function is_open(): boolean {
-		return dialog?.open ?? false;
-	}
-
 	/** Show the keys, or hide them if they're shown */
 	export function toggle(): void {
 		if (dialog?.open) {

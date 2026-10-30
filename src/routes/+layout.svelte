@@ -130,22 +130,27 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
+		// A key for the page, rather than for a text box or for the browser
+		const plain = !is_typing(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey;
+		if (plain && event.key === "?") {
+			event.preventDefault();
+			// Held down, it would show and hide the list again and again
+			if (!event.repeat) {
+				keys?.toggle();
+			}
+			return;
+		}
+		// The page is out of reach under a modal dialog, such as the list of keys
+		if (document.querySelector("dialog:modal") !== null) {
+			return;
+		}
 		if ((event.ctrlKey || event.metaKey) && event.key === "k") {
 			event.preventDefault();
 			search?.focus();
 			search?.select();
 			return;
 		}
-		if (is_typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
-			return;
-		}
-		if (event.key === "?") {
-			event.preventDefault();
-			keys?.toggle();
-			return;
-		}
-		// The page is out of reach under the list of keys
-		if (keys?.is_open()) {
+		if (!plain) {
 			return;
 		}
 		if (event.key === "/") {

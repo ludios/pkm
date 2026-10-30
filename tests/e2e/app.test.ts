@@ -476,10 +476,19 @@ describe("finding", () => {
 
 	it("lists the keys on ?, and they act on the page only once the list is gone", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
+		// Ctrl+K would select what's in the box
+		await page.$eval("input.search", (e) => {
+			e.value = "x";
+			e.setSelectionRange(0, 0);
+		});
 		await page.keyboard.press("?");
 		await page.waitForSelector("dialog[open]");
 		await page.keyboard.press("j");
+		await page.keyboard.down("Control");
+		await page.keyboard.press("k");
+		await page.keyboard.up("Control");
 		expect(await page.$("article.note[data-selected]")).toBeNull();
+		expect(await page.$eval("input.search", (e) => e.selectionEnd)).toBe(0);
 		await page.keyboard.press("?");
 		expect(await page.$("dialog[open]")).toBeNull();
 		await page.keyboard.press("j");
