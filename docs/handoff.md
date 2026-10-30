@@ -24,8 +24,8 @@ Built in one session, from the schema which was already here:
 - The owner's Twitter archive imports whole: 19,302 tweets, 3,367 of them
   threaded, in 1.9 s. A gist's 101 comments import as a thread in 1 s.
 - Tests: `pnpm test` (the schema's rules, and the shared code, 75 tests)
-  and `pnpm test:e2e` (8 scenarios in headless Chrome, on a database and
-  server of their own). pglite-eval's run of the schema tests still
+  and `pnpm test:e2e` (8 scenarios in headless Chrome, or Firefox with
+  PKM_E2E_BROWSER=firefox, on a database and server of their own). pglite-eval's run of the schema tests still
   passes, skipping three which PGlite can't run.
 - Times on this machine, against the imported tweets: pages 3–31 ms,
   search 10–15 ms, similar notes about 75 ms, posting 20–30 ms.
@@ -36,8 +36,9 @@ several reviewers), except where a commit says why not. The last batch,
 of fe43dbf..7b5c3d2, may still have been running at the end; its output
 is in ~/.ai-code-reviews/*/fe43dbf..7b5c3d2.
 
-Not tried on a real iPhone, nor in Firefox. Chrome's emulation shows the
-layout at 440 px, but not iOS Safari's keyboard or its visual viewport.
+Tried in Chrome 156 and Firefox 159, headless, on Linux. Not on a real
+iPhone: Chrome's emulation shows the layout at 440 px, but not iOS
+Safari's keyboard or its visual viewport.
 
 ## Decisions, and who made them
 
