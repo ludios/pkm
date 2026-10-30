@@ -10,11 +10,12 @@
 
 	let { store, terms }: Props = $props();
 
-	let sentinel = $state<HTMLElement>();
+	// null once its {#if} block is gone, at the last page
+	let sentinel = $state<HTMLElement | null>(null);
 
 	// Load the next page as the end of the list comes near
 	$effect(() => {
-		if (sentinel === undefined) {
+		if (!sentinel) {
 			return;
 		}
 		const observer = new IntersectionObserver((entries) => {
