@@ -66,16 +66,18 @@ export class NoteStore {
 	}
 
 	/**
-	 * Take in the server's copies of notes, which replace the page's, listed
-	 * or not, as they count replies afresh. An answer can overtake another,
-	 * so a copy may be older than the one it replaces, until the next.
+	 * Take in the server's copies of notes, which count replies afresh. A
+	 * listed note takes its copy only at the revision listed: an older one
+	 * was overtaken by an answer which came first, and a newer one, edited
+	 * elsewhere, may embed notes which weren't sent. Either waits for the
+	 * page to load again, as an edit made here comes through update().
 	 */
 	merge(related: Related): void {
 		Object.assign(this.related.notes, related.notes);
 		Object.assign(this.related.tweet_notes, related.tweet_notes);
 		for (const [i, note] of this.notes.entries()) {
 			const copy = related.notes[note.id];
-			if (copy !== undefined) {
+			if (copy?.revision === note.revision) {
 				this.notes[i] = copy;
 			}
 		}

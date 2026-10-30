@@ -46,6 +46,15 @@ describe("NoteStore", () => {
 		expect(listed(store)).toEqual([[3, 2, 0], [2, null, 4], [1, null, 2]]);
 	});
 
+	it("keeps a listed note as it is when a copy comes at another revision", () => {
+		// Edited here to revision 2, while a slower answer brings revision 1;
+		// and edited elsewhere to revision 3, which might embed notes not sent
+		const store = timeline(note(2, { parent_id: 1 }), note(1, { revision: 2, body: "edited here" }));
+		store.merge(related(note(1, { reply_count: 1 })));
+		store.merge(related(note(1, { revision: 3, reply_count: 1 })));
+		expect(store.notes[1]).toMatchObject({ revision: 2, body: "edited here", reply_count: 0 });
+	});
+
 	it("moves a deleted note's replies up to its parent, which the server counted", () => {
 		const store = timeline(note(4, { parent_id: 2 }), note(3, { parent_id: 2 }), note(2, { parent_id: 1, reply_count: 2 }), note(1, { reply_count: 1 }));
 		store.remove(2, related(note(1, { reply_count: 5 })));
