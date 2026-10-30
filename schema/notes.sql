@@ -40,7 +40,7 @@ CREATE TABLE notes (
 	-- format or body must set it; it can't change otherwise.
 	agent       text         CHECK (agent ~ '\A[a-z0-9]([-.a-z0-9]{0,62}[a-z0-9])?\Z'),
 
-	-- For the foreign key which keeps a thread within one owner
+	-- For the foreign keys which keep a thread, or a tweet and its note, within one owner
 	UNIQUE (owner_id, id),
 	FOREIGN KEY (owner_id, parent_id) REFERENCES notes (owner_id, id)
 );

@@ -19,10 +19,13 @@ afterAll(async () => {
 /**
  * @param id      Twitter's id for the tweet
  * @param note_id the pkm.notes id it was imported as
+ * @param tweet   the tweet object, by default a minimal one with the right id
  */
-async function insert_tweet(id: string, note_id: number): Promise<void> {
-	const tweet = { id_str: id, full_text: "hello" };
-	await sql`INSERT INTO pkm.tweets (id, note_id, tweet) VALUES (${id}, ${note_id}, ${sql.json(tweet)})`;
+async function insert_tweet(id: string, note_id: number | null, tweet: object = { id_str: id, full_text: "hello" }): Promise<void> {
+	await sql`
+		INSERT INTO pkm.tweets (owner_id, id, note_id, tweet)
+		VALUES (${owner_id}, ${id}, ${note_id}, ${sql.json(tweet as postgres.JSONValue)})
+	`;
 }
 
 describe("tweets", () => {
@@ -36,26 +39,40 @@ describe("tweets", () => {
 
 	it("reject a tweet whose id_str is not its id", async () => {
 		const note_id = await insert_note(sql, owner_id, "hello");
-		await expect(sql`
-			INSERT INTO pkm.tweets (id, note_id, tweet) VALUES (2, ${note_id}, ${sql.json({ id_str: "3" })})
-		`).rejects.toMatchObject({
-			constraint_name: "tweets_check",
+		for (const tweet of [{ id_str: "3" }, {}, { id_str: null }, { tweet: { id_str: "2" } }]) {
+			await expect(insert_tweet("2", note_id, tweet)).rejects.toMatchObject({
+				constraint_name: "tweets_check",
+			});
+		}
+	});
+
+	it("must have a note when inserted", async () => {
+		await expect(insert_tweet("5", null)).rejects.toMatchObject({
+			message: "a new tweet must have a note",
 		});
 	});
 
-	it("forbid changing id or tweet, or pointing at another note", async () => {
+	it("forbid changing owner_id, id, or tweet, or pointing at another note", async () => {
 		const note_id = await insert_note(sql, owner_id, "hello");
 		const other   = await insert_note(sql, owner_id, "another");
 		await insert_tweet("1565239817729781760", note_id);
 		for (const assignment of [
+			sql`owner_id = ${await insert_user(sql, "someone")}`,
 			sql`id = 4`,
 			sql`tweet = ${sql.json({ id_str: "1565239817729781760", full_text: "edited" })}`,
 			sql`note_id = ${other}`,
 		]) {
 			await expect(sql`UPDATE pkm.tweets SET ${assignment} WHERE id = 1565239817729781760`).rejects.toMatchObject({
-				message: "cannot change id or tweet, or note_id except to NULL",
+				message: "cannot change owner_id, id, or tweet, or note_id except to NULL",
 			});
 		}
+	});
+
+	it("forbid a note of another owner", async () => {
+		const theirs = await insert_note(sql, await insert_user(sql, "other"), "theirs");
+		await expect(insert_tweet("6", theirs)).rejects.toMatchObject({
+			constraint_name: "tweets_owner_id_note_id_fkey",
+		});
 	});
 
 	it("forbid truncate", async () => {
