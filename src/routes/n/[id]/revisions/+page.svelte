@@ -13,8 +13,14 @@
 	const store = $derived(new NoteStore({ notes: [], related: data.related, next: null }, {
 		origins: data.origins, link_origin: data.link_origin, order: "newest", query: null, query_text: "", accepts: () => false,
 	}));
-	/** The revisions shown rendered, rather than as text */
-	const rendered = new SvelteSet<number>();
+	/**
+	 * The revisions shown rendered, rather than as text; none at first, as
+	 * when the page goes on to another note's revisions
+	 */
+	const rendered = $derived.by(() => {
+		void data.note.id;
+		return new SvelteSet<number>();
+	});
 
 	function toggle(revision: number): void {
 		if (!rendered.delete(revision)) {
