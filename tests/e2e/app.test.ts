@@ -245,10 +245,12 @@ describe("writing", () => {
 		await clear_composer();
 	});
 
-	it("keeps the focus in the box when Post is clicked", async () => {
+	it("puts the focus in the box when Post is clicked", async () => {
 		await page.goto(base, { waitUntil: "networkidle0" });
 		await page.click("[data-main-composer]");
 		await page.keyboard.type("posted with a click");
+		// From wherever it was
+		await page.focus("input.search");
 		await page.click("form.composer button[type=submit]");
 		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "posted with a click");
 		await page.keyboard.type("the next");

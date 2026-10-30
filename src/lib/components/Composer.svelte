@@ -303,10 +303,15 @@
 		}
 	}
 
+	/** What Post was pressed with last: "mouse", "touch", or "pen" */
+	let pressed_with = "";
+
 	function submit_form(event: SubmitEvent): void {
 		event.preventDefault();
-		// A button with the focus loses it once disabled, but the next note is typed in the box
-		if (event.submitter !== null && event.submitter === document.activeElement) {
+		// The next note is typed in the box: a button with the focus would lose
+		// it once disabled, and a click brings the focus here from wherever it
+		// was. A tap doesn't, as that would raise a keyboard which was put away.
+		if (event.submitter === document.activeElement || pressed_with === "mouse") {
 			textarea?.focus();
 		}
 		void submit();
@@ -370,7 +375,7 @@
 			<button type="button" class="label-button" onclick={oncancel}>Cancel</button>
 		{/if}
 		<!-- mousedown would take the focus from the text, where the next note is typed -->
-		<button type="submit" disabled={busy || text.trim() === ""} onmousedown={(e) => e.preventDefault()}>{busy ? "…" : submit_label}</button>
+		<button type="submit" disabled={busy || text.trim() === ""} onpointerdown={(e) => (pressed_with = e.pointerType)} onmousedown={(e) => e.preventDefault()}>{busy ? "…" : submit_label}</button>
 	</div>
 </form>
 
