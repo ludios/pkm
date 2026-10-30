@@ -19,6 +19,7 @@
 	import { tick, untrack, type Snippet } from "svelte";
 	import { api } from "#lib/client/api.ts";
 	import { load_draft, save_draft } from "#lib/client/drafts.ts";
+	import { is_composing } from "#lib/client/keys.ts";
 	import { excerpt, type Note, type NotesPage } from "#lib/note.ts";
 	import { caret_in_query, insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
 
@@ -250,9 +251,7 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
-		// Enter, while an input method composes text, chooses its candidate; Safari
-		// says so only with the keyCode of 229, which is deprecated elsewhere
-		if (event.isComposing || event.keyCode === 229 || handle_picker_key(event)) {
+		if (is_composing(event) || handle_picker_key(event)) {
 			return;
 		}
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {

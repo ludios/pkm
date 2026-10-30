@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { afterNavigate, goto } from "$app/navigation";
 	import { page } from "$app/state";
+	import { is_composing } from "#lib/client/keys.ts";
 	import type { LayoutProps } from "./$types";
 	import "./layout.css";
 
@@ -79,8 +80,7 @@
 	}
 
 	function search_keydown(event: KeyboardEvent): void {
-		// While an input method composes text, these keys are its; Safari says so only with keyCode 229
-		if (event.isComposing || event.keyCode === 229) {
+		if (is_composing(event)) {
 			return;
 		}
 		if (event.key === "Escape") {
