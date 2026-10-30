@@ -4,7 +4,7 @@
 // added and removed, among enough of the rest to find them by.
 
 import { getLogger } from "@logtape/logtape";
-import { diffWordsWithSpace } from "diff";
+import { Diff } from "diff";
 
 const log = getLogger(["pkm", "diff"]);
 
@@ -13,6 +13,25 @@ const CONTEXT_LINES = 2;
 
 /** How long to look for the fewest changes, in ms, before calling it all replaced */
 const TIMEOUT_MS = 250;
+
+/**
+ * A word in a script which puts spaces between words; a line break; a run
+ * of other whitespace; or any other character, as one of Chinese, which has
+ * no spaces, or a punctuation mark
+ */
+const TOKEN = /\r?\n|(?:(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}])[\p{L}\p{M}\p{N}_])+|[^\S\r\n]+|[\s\S]/gu;
+
+/**
+ * jsdiff's diffWordsWithSpace, but with words in any script: its own words
+ * are only of Latin letters, so it compares others a letter at a time
+ */
+class WordDiff extends Diff<string, string> {
+	override tokenize(value: string): string[] {
+		return value.match(TOKEN) ?? [];
+	}
+}
+
+const word_diff = new WordDiff();
 
 /** A run of a revision's text, or of what it no longer has */
 export type DiffPart =
@@ -63,7 +82,7 @@ function show_breaks(text: string): string {
  *          nothing changed.
  */
 export function revision_diff(before: string, after: string): DiffPart[] {
-	const changes = diffWordsWithSpace(before, after, { timeout: TIMEOUT_MS });
+	const changes = word_diff.diff(before, after, { timeout: TIMEOUT_MS });
 	if (changes === undefined) {
 		log.warn("gave up looking for what changed between texts of {before} and {after} characters, after {ms} ms", {
 			before: before.length, after: after.length, ms: TIMEOUT_MS,

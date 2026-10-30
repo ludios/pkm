@@ -29,6 +29,23 @@ describe("revision_diff", () => {
 		]);
 	});
 
+	it("compares words in any script, and Chinese a character at a time", () => {
+		expect(revision_diff("встреча во вторник", "встреча в четверг")).toEqual([
+			{ kind: "same",    text: "встреча " },
+			{ kind: "removed", text: "во" },
+			{ kind: "added",   text: "в" },
+			{ kind: "same",    text: " " },
+			{ kind: "removed", text: "вторник" },
+			{ kind: "added",   text: "четверг" },
+		]);
+		expect(revision_diff("我们明天见", "我们后天见")).toEqual([
+			{ kind: "same",    text: "我们" },
+			{ kind: "removed", text: "明" },
+			{ kind: "added",   text: "后" },
+			{ kind: "same",    text: "天见" },
+		]);
+	});
+
 	it("keeps both texts whole when they have at most four lines", () => {
 		const text = fc.stringMatching(/^[ab \n]{0,12}$/).filter((t) => t.split("\n").length <= 4);
 		fc.assert(fc.property(text, text, (before, after) => {
