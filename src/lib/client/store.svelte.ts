@@ -4,7 +4,7 @@
 // loads more of them and the owner writes, edits, moves, and deletes.
 
 import { A } from "ayy";
-import type { Cursor, Note, NotesPage, NoteTime, Related } from "../note.ts";
+import { MAX_PAGE, type Cursor, type Note, type NotesPage, type NoteTime, type Related } from "../note.ts";
 import { note_url } from "../refs.ts";
 import type { RenderContext } from "../render.ts";
 import type { SearchQuery } from "../search_query.ts";
@@ -71,23 +71,17 @@ export class NoteStore {
 	}
 
 	/**
-	 * Load the page after the last note listed, unless it's being loaded already
-	 * @returns once it's loaded, or loading it failed, as load_error then says
+	 * Load a page and list its notes after those listed
+	 * @param from the cursor which the page starts after
+	 * @param limit how many notes it may have; the server's default if undefined
 	 */
-	load_more(): Promise<void> {
-		if (this.next === null) {
-			return Promise.resolve();
-		}
-		this.#loading ??= this.#load_page(this.next).finally(() => {
-			this.#loading = null;
-		});
-		return this.#loading;
-	}
-
-	async #load_page(from: Cursor): Promise<void> {
+	async #load_page(from: Cursor, limit: number | undefined): Promise<void> {
 		this.load_error = null;
 		try {
 			const params = new URLSearchParams({ before: `${from.birth_time}~${from.id}` });
+			if (limit !== undefined) {
+				params.set("limit", String(limit));
+			}
 			if (this.options.query_text !== "") {
 				params.set("q", this.options.query_text);
 			}
@@ -102,18 +96,30 @@ export class NoteStore {
 	}
 
 	/**
-	 * Load pages until the list reaches `place`, as when coming back to it,
-	 * unless loading fails or the list ends first
-	 * @param place where a note of the list was, which may have been deleted since
+	 * Load the page after the last note listed, unless one is being loaded already
+	 * @param limit how many notes the page may have; the server's default if undefined
+	 * @returns once it's loaded, or loading it failed, as load_error then says
 	 */
-	async load_through(place: NoteTime): Promise<void> {
+	load_more(limit?: number): Promise<void> {
+		if (this.next === null) {
+			return Promise.resolve();
+		}
+		this.#loading ??= this.#load_page(this.next, limit).finally(() => {
+			this.#loading = null;
+		});
+		return this.#loading;
+	}
+
+	/**
+	 * Load pages until the list reaches `place`, as when coming back to it,
+	 * unless loading fails, the list ends, or `keep_going` says to stop
+	 * @param place where a note of the list was, which may have been deleted since
+	 * @param keep_going asked before each page
+	 */
+	async load_through(place: NoteTime, keep_going: () => boolean): Promise<void> {
 		A.eq(this.options.order, "newest");
-		while (this.next !== null && this.load_error === null && !at_or_after(this.next, place)) {
-			const from = this.next;
-			await this.load_more();
-			if (this.next === from) {
-				return;
-			}
+		while (this.next !== null && this.load_error === null && !at_or_after(this.next, place) && keep_going()) {
+			await this.load_more(MAX_PAGE);
 		}
 	}
 

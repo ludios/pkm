@@ -6,6 +6,9 @@ export type Format = "text" | "markdown" | "html";
 
 export const FORMATS: readonly Format[] = ["text", "markdown", "html"];
 
+/** The most notes a page may hold */
+export const MAX_PAGE = 200;
+
 export interface Note {
 	id:          number;
 	/** When it was written, ISO 8601 with microseconds and +00:00 */

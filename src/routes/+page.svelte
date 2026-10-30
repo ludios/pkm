@@ -32,11 +32,18 @@
 		top: number;
 	}
 
-	/** @returns the first note in view, or null if none is */
+	/**
+	 * @returns the first note in view, below the header, or null if none is;
+	 *          null at the top of the page too, which should show what's new
+	 */
 	function first_in_view(): Anchor | null {
+		if (window.scrollY === 0) {
+			return null;
+		}
+		const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
 		for (const note of store.notes) {
 			const box = document.getElementById(`n${note.id}`)?.getBoundingClientRect();
-			if (box !== undefined && box.bottom > 0) {
+			if (box !== undefined && box.bottom > header) {
 				return { id: note.id, birth_time: note.birth_time, top: box.top };
 			}
 		}
@@ -45,15 +52,24 @@
 
 	/**
 	 * Load the notes down to `anchor` again, and put the note at its place
-	 * where it was in the view, unless the owner scrolls or leaves meanwhile
+	 * where it was in the view, unless the owner scrolls, types, or leaves first
 	 */
 	async function come_back_to(anchor: Anchor): Promise<void> {
 		const list = store;
 		const href = page.url.href;
-		const scrolled = window.scrollY;
-		await list.load_through(anchor);
-		await tick();
-		if (page.url.href !== href || window.scrollY !== scrolled) {
+		let moved = false;
+		const watching = new AbortController();
+		for (const type of ["wheel", "touchmove", "keydown", "mousedown"]) {
+			window.addEventListener(type, () => (moved = true), { capture: true, passive: true, signal: watching.signal });
+		}
+		const staying = (): boolean => !moved && page.url.href === href;
+		try {
+			await list.load_through(anchor, staying);
+			await tick();
+		} finally {
+			watching.abort();
+		}
+		if (!staying()) {
 			return;
 		}
 		// The anchor's note, or the next, if it was deleted or no longer matches the search

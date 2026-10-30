@@ -7,7 +7,7 @@
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import postgres from "postgres";
-import type { Cursor, Format, Note, NotesPage, NoteTime, Related, ThreadPage } from "../note.ts";
+import { MAX_PAGE, type Cursor, type Format, type Note, type NotesPage, type NoteTime, type Related, type ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
 
@@ -15,9 +15,6 @@ import { like_pattern, type SearchQuery } from "../search_query.ts";
 export type Sql = postgres.Sql | postgres.TransactionSql;
 
 const log = getLogger(["pkm", "notes"]);
-
-/** The most notes a page may hold */
-export const MAX_PAGE = 200;
 
 /** The most notes a thread page shows; a gist with thousands of comments makes a thread that long */
 export const MAX_THREAD = 1000;

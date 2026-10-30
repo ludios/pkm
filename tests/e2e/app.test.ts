@@ -411,9 +411,10 @@ describe("finding", () => {
 			}
 		});
 		await page.reload({ waitUntil: "networkidle0" });
-		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-		await page.waitForFunction(() => document.querySelectorAll("article.note").length > 150);
-		await page.waitForNetworkIdle();
+		while (await page.$$eval("article.note", (e) => e.length) <= 150) {
+			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+			await page.waitForNetworkIdle();
+		}
 		// A note of the second page, some way into the view
 		const shown = await page.$$eval("article.note", (e) => e[130]!.id);
 		await page.$eval(`#${shown}`, (e) => e.scrollIntoView({ block: "center" }));
@@ -424,6 +425,20 @@ describe("finding", () => {
 		await page.waitForSelector(`#${shown}`);
 		await page.waitForNetworkIdle();
 		expect(Math.round(await page.$eval(`#${shown}`, (e) => e.getBoundingClientRect().top))).toBe(Math.round(top));
+	});
+
+	it("comes back to the top, where a note written meanwhile shows", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.evaluate(() => window.scrollTo(0, 0));
+		const first = await page.$eval("article.note", (e) => e.id);
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#${first} .meta a`, (a) => (a as HTMLElement).click())]);
+		await page.evaluate(async () => {
+			await fetch("/api/notes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body: "written meanwhile", parent_id: null }) });
+		});
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.goBack()]);
+		await page.waitForNetworkIdle();
+		expect(await page.$eval("article.note .body", (e) => e.textContent?.trim())).toBe("written meanwhile");
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	});
 });
 

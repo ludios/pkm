@@ -1,9 +1,9 @@
 // Model-output: Claude Opus 5.5
 
 import { error, json } from "@sveltejs/kit";
-import { FORMATS, type Cursor, type Format } from "#lib/note.ts";
+import { FORMATS, MAX_PAGE, type Cursor, type Format } from "#lib/note.ts";
 import { api_error, db, is_note_number, origins_for, owner_id } from "#lib/server/app.ts";
-import { MAX_PAGE, create_note, find_related, list_notes } from "#lib/server/notes.ts";
+import { create_note, find_related, list_notes } from "#lib/server/notes.ts";
 import { is_empty, parse_query } from "#lib/search_query.ts";
 import type { RequestHandler } from "./$types";
 
