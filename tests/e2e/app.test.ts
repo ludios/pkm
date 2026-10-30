@@ -350,6 +350,30 @@ describe("finding", () => {
 		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.keyboard.press("Enter")]);
 		expect(new URL(page.url()).pathname).toBe(`/n/${first.slice(1)}`);
 	});
+
+	it("comes back to the note it showed after another page was loaded", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		// More notes than a page has
+		await page.evaluate(async () => {
+			for (let i = 1; i <= 150; i++) {
+				await fetch("/api/notes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body: `filler ${i}`, parent_id: null }) });
+			}
+		});
+		await page.reload({ waitUntil: "networkidle0" });
+		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+		await page.waitForFunction(() => document.querySelectorAll("article.note").length > 150);
+		await page.waitForNetworkIdle();
+		// A note of the second page, some way into the view
+		const shown = await page.$$eval("article.note", (e) => e[130]!.id);
+		await page.$eval(`#${shown}`, (e) => e.scrollIntoView({ block: "center" }));
+		const top = await page.$eval(`#${shown}`, (e) => e.getBoundingClientRect().top);
+
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#${shown} .meta a`, (a) => (a as HTMLElement).click())]);
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.goBack()]);
+		await page.waitForSelector(`#${shown}`);
+		await page.waitForNetworkIdle();
+		expect(Math.round(await page.$eval(`#${shown}`, (e) => e.getBoundingClientRect().top))).toBe(Math.round(top));
+	});
 });
 
 describe("threads", () => {

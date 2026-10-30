@@ -105,7 +105,9 @@ Delayed: attachments and images, previews of URLs, the agenda
 
 ## Screens
 
-- `/`: composer, then the timeline (newest first, infinite scroll). A
+- `/`: composer, then the timeline (newest first, infinite scroll). Back
+  to it, or to a search, or a reload, shows the note which was at the top
+  of the view where it was, with the notes above it loaded afresh. A
   reply shows a one-line excerpt of what it replies to. Under the
   composer, once typing pauses: up to three notes with the most of the
   draft's longest uncommon words (substrings, at least two of them);

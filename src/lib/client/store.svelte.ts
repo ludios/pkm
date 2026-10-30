@@ -4,7 +4,7 @@
 // loads more of them and the owner writes, edits, moves, and deletes.
 
 import { A } from "ayy";
-import type { Cursor, Note, NotesPage, Related } from "../note.ts";
+import type { Cursor, Note, NotesPage, NoteTime, Related } from "../note.ts";
 import { note_url } from "../refs.ts";
 import type { RenderContext } from "../render.ts";
 import type { SearchQuery } from "../search_query.ts";
@@ -25,18 +25,24 @@ export interface StoreOptions {
 	accepts:     (note: Note, store: NoteStore) => boolean;
 }
 
+/** @returns whether `a` is at `b`'s place in a list of the newest first, or further down */
+export function at_or_after(a: NoteTime, b: NoteTime): boolean {
+	return a.birth_time < b.birth_time || (a.birth_time === b.birth_time && a.id <= b.id);
+}
+
 export class NoteStore {
 	/** The notes listed, in the order shown */
 	notes   = $state<Note[]>([]);
 	related = $state<Related>({ notes: {}, tweet_notes: {} });
 	next    = $state<Cursor | null>(null);
-	loading = $state(false);
 	/** Why loading more failed, or null */
 	load_error = $state<string | null>(null);
 	/** The note written last on this page, which may not be listed, or null */
 	last_added = $state<Note | null>(null);
 
 	readonly options: StoreOptions;
+	/** The page being loaded, until it's in */
+	#loading: Promise<void> | null = null;
 
 	constructor(page: NotesPage, options: StoreOptions) {
 		this.options = options;
@@ -64,15 +70,24 @@ export class NoteStore {
 		Object.assign(this.related.tweet_notes, related.tweet_notes);
 	}
 
-	/** Load the page after the last note listed */
-	async load_more(): Promise<void> {
-		if (this.next === null || this.loading) {
-			return;
+	/**
+	 * Load the page after the last note listed, unless it's being loaded already
+	 * @returns once it's loaded, or loading it failed, as load_error then says
+	 */
+	load_more(): Promise<void> {
+		if (this.next === null) {
+			return Promise.resolve();
 		}
-		this.loading = true;
+		this.#loading ??= this.#load_page(this.next).finally(() => {
+			this.#loading = null;
+		});
+		return this.#loading;
+	}
+
+	async #load_page(from: Cursor): Promise<void> {
 		this.load_error = null;
 		try {
-			const params = new URLSearchParams({ before: `${this.next.birth_time}~${this.next.id}` });
+			const params = new URLSearchParams({ before: `${from.birth_time}~${from.id}` });
 			if (this.options.query_text !== "") {
 				params.set("q", this.options.query_text);
 			}
@@ -83,8 +98,22 @@ export class NoteStore {
 			this.next = page.next;
 		} catch (error) {
 			this.load_error = String(error);
-		} finally {
-			this.loading = false;
+		}
+	}
+
+	/**
+	 * Load pages until the list reaches `place`, as when coming back to it,
+	 * unless loading fails or the list ends first
+	 * @param place where a note of the list was, which may have been deleted since
+	 */
+	async load_through(place: NoteTime): Promise<void> {
+		A.eq(this.options.order, "newest");
+		while (this.next !== null && this.load_error === null && !at_or_after(this.next, place)) {
+			const from = this.next;
+			await this.load_more();
+			if (this.next === from) {
+				return;
+			}
 		}
 	}
 

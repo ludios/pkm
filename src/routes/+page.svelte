@@ -1,12 +1,14 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
-	import { refreshAll } from "$app/navigation";
+	import { tick } from "svelte";
+	import { refreshAll, snapshot } from "$app/navigation";
+	import { page } from "$app/state";
 	import { api } from "#lib/client/api.ts";
-	import { NoteStore } from "#lib/client/store.svelte.ts";
+	import { at_or_after, NoteStore } from "#lib/client/store.svelte.ts";
 	import Composer, { insert_into_composer } from "#lib/components/Composer.svelte";
 	import NoteList from "#lib/components/NoteList.svelte";
 	import Time from "#lib/components/Time.svelte";
-	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
+	import { excerpt, note_path, type Note, type NoteTime, type Related } from "#lib/note.ts";
 	import { is_empty, matches, parse_query } from "#lib/search_query.ts";
 	import type { Similar } from "#lib/server/similar.ts";
 	import type { PageProps } from "./$types";
@@ -24,6 +26,55 @@
 		// A search's results take only a new note which the search would find
 		accepts:     (note) => !searching || matches(query, note),
 	}));
+
+	/** The note at the top of the view: its place in the list, and its distance from the top of the viewport */
+	interface Anchor extends NoteTime {
+		top: number;
+	}
+
+	/** @returns the first note in view, or null if none is */
+	function first_in_view(): Anchor | null {
+		for (const note of store.notes) {
+			const box = document.getElementById(`n${note.id}`)?.getBoundingClientRect();
+			if (box !== undefined && box.bottom > 0) {
+				return { id: note.id, birth_time: note.birth_time, top: box.top };
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Load the notes down to `anchor` again, and put the note at its place
+	 * where it was in the view, unless the owner scrolls or leaves meanwhile
+	 */
+	async function come_back_to(anchor: Anchor): Promise<void> {
+		const list = store;
+		const href = page.url.href;
+		const scrolled = window.scrollY;
+		await list.load_through(anchor);
+		await tick();
+		if (page.url.href !== href || window.scrollY !== scrolled) {
+			return;
+		}
+		// The anchor's note, or the next, if it was deleted or no longer matches the search
+		const note = list.notes.find((n) => at_or_after(n, anchor));
+		const box = note === undefined ? undefined : document.getElementById(`n${note.id}`)?.getBoundingClientRect();
+		if (box !== undefined) {
+			window.scrollBy(0, box.top - anchor.top);
+		}
+	}
+
+	// Back to the timeline or a search, SvelteKit scrolls to where it was, but
+	// only the first page is there. The notes themselves aren't kept, as they
+	// may have changed meanwhile, as by a reply on a thread's page.
+	snapshot<Anchor | null>({
+		capture: first_in_view,
+		restore: (anchor) => {
+			if (anchor !== null) {
+				void come_back_to(anchor);
+			}
+		},
+	});
 
 	/** The thread which the new note will join, as chosen from `similar` */
 	let joining = $state<Similar | null>(null);
