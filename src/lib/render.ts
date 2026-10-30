@@ -136,7 +136,16 @@ function render_markdown(body: string, ctx: RenderContext): Segment[] {
 			continue;
 		}
 		const lines = split_lines(inline.children ?? []);
-		const embeds = lines.map((line) => line_embed(line, ctx));
+		// A line inside *emphasis* or the like can't be cut out, or the pieces'
+		// HTML would open a tag in one and close it in another.
+		let open_markup = 0;
+		const embeds = lines.map((line) => {
+			const embed = open_markup === 0 ? line_embed(line, ctx) : null;
+			for (const t of line) {
+				open_markup += t.type === "link_open" || t.type === "link_close" ? 0 : t.nesting;
+			}
+			return embed;
+		});
 		if (embeds.every((e) => e === null)) {
 			pending.push(token, inline, close);
 			i += 2;

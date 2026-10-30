@@ -42,6 +42,12 @@ describe("render_body, markdown", () => {
 		expect(flat("- https://pkm.example.org/n/3")).toBe('<ul>\n<li><a href="/n/3">https://pkm.example.org/n/3</a></li>\n</ul>\n');
 	});
 
+	it("doesn't cut a paragraph inside emphasis", () => {
+		expect(flat("*before\nhttps://pkm.example.org/n/3\nafter*")).toBe(
+			'<p><em>before<br>\n<a href="/n/3">https://pkm.example.org/n/3</a><br>\nafter</em></p>\n',
+		);
+	});
+
 	it("leaves a note's URL in code alone", () => {
 		expect(flat("```\nhttps://pkm.example.org/n/3\n```")).toBe("<pre><code>https://pkm.example.org/n/3\n</code></pre>\n");
 	});
