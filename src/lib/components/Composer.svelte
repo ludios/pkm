@@ -26,7 +26,7 @@
 	import { caret_in_query, insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
 
 	interface Props {
-		/** Where the draft is saved, e.g. "new", "reply:12", "edit:12" */
+		/** Where the draft is saved, e.g. "new", "reply:12", "edit:12@3" */
 		draft_key:    string;
 		placeholder:  string;
 		submit_label: string;
@@ -70,9 +70,9 @@
 		return `${key}~posting`;
 	}
 
-	/** Save the text as the draft, and tell the page */
+	/** Save the text as the draft, unless it's back to what it began as, and tell the page */
 	function changed(): void {
-		save_draft(draft_key, text);
+		save_draft(draft_key, text === initial ? "" : text);
 		ontext?.(text);
 	}
 

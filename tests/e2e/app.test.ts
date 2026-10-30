@@ -380,6 +380,13 @@ describe("writing", () => {
 		await page.keyboard.press("Backspace");
 		await page.keyboard.press("Escape");
 		expect(await labels()).toBe("Reply, Quote, Edit");
+
+		// Nor does an edit typed and undone
+		await act(await article(id), "Edit");
+		await page.keyboard.type("x");
+		await page.keyboard.press("Backspace");
+		await page.keyboard.press("Escape");
+		expect(await labels()).toBe("Reply, Quote, Edit");
 	});
 });
 

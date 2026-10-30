@@ -1,7 +1,7 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { ApiError, api } from "#lib/client/api.ts";
-	import { draft_keys, has_draft } from "#lib/client/drafts.ts";
+	import { draft_keys, has_draft, load_draft } from "#lib/client/drafts.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { excerpt, note_path, type Note, type Related } from "#lib/note.ts";
 	import { parse_typed_note } from "#lib/refs.ts";
@@ -36,18 +36,19 @@
 	/** The revision an edit is based on; a conflict moves it to the current one */
 	let base_revision = $state(0);
 	/**
-	 * The revision the edit started from, which names its draft, so that a draft
-	 * of an edit abandoned before the note changed elsewhere isn't saved over it
+	 * The revision the edit started from, which names its draft, so that an
+	 * edit left unsaved goes on from the revision it began at
 	 */
 	let started_from = $state(0);
 
 	/** Whether a reply to the note was begun and left unsent */
 	const reply_drafted = $derived(has_draft(`reply:${note.id}`));
-	/** The revision which the oldest edit left unsaved began from, or null if there's none */
+	/** An edit's draft is named by this and the revision it began at */
+	const edit_prefix = $derived(`edit:${note.id}@`);
+	/** The revision which the newest edit left unsaved began from, or null if there's none */
 	const edit_drafted = $derived.by(() => {
-		const prefix = `edit:${note.id}@`;
-		const revisions = draft_keys(prefix).map((key) => Number(key.slice(prefix.length))).filter(Number.isInteger);
-		return revisions.length === 0 ? null : Math.min(...revisions);
+		const revisions = draft_keys(edit_prefix).map((key) => Number(key.slice(edit_prefix.length))).filter(Number.isInteger);
+		return revisions.length === 0 ? null : Math.max(...revisions);
 	});
 
 	async function reply(body: string): Promise<void> {
@@ -81,8 +82,9 @@
 
 	function start_editing(): void {
 		// An edit left unsaved goes on from where it began, so that if the note
-		// changed since, saving it says so rather than replacing that unseen
-		started_from = edit_drafted ?? note.revision;
+		// changed since, saving it says so rather than replacing that unseen;
+		// unless another tab has saved or emptied it since this page heard
+		started_from = edit_drafted !== null && load_draft(edit_prefix + edit_drafted) !== null ? edit_drafted : note.revision;
 		base_revision = started_from;
 		editing = true;
 		replying = false;
@@ -152,7 +154,7 @@
 
 	{#if editing}
 		<Composer
-			draft_key="edit:{note.id}@{started_from}"
+			draft_key={edit_prefix + started_from}
 			placeholder="Edit the note"
 			submit_label="Save"
 			initial={note.body}
