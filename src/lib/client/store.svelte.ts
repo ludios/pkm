@@ -92,11 +92,12 @@ export class NoteStore {
 	 */
 	add(note: Note, related: Related): void {
 		A(!this.notes.some((n) => n.id === note.id), `note ${note.id} is already listed`);
-		this.merge(related);
+		// Counted on the copy the page had; `related` may bring a fresh copy, already counting it
 		const parent = note.parent_id === null ? undefined : this.find(note.parent_id);
 		if (parent !== undefined) {
 			parent.reply_count++;
 		}
+		this.merge(related);
 		if (!this.options.accepts(note, this)) {
 			this.related.notes[note.id] = note;
 		} else if (this.options.order === "newest") {
@@ -108,7 +109,7 @@ export class NoteStore {
 
 	/** Show a note's new revision, or where it moved, wherever it's shown */
 	update(note: Note, related: Related): void {
-		this.merge(related);
+		// Counted on the copies the page had; `related` may bring fresh ones, already counting the move
 		const old = this.find(note.id);
 		if (old !== undefined && old.parent_id !== note.parent_id) {
 			for (const [parent_id, change] of [[old.parent_id, -1], [note.parent_id, 1]] as const) {
@@ -118,6 +119,7 @@ export class NoteStore {
 				}
 			}
 		}
+		this.merge(related);
 		const i = this.notes.findIndex((n) => n.id === note.id);
 		if (i !== -1) {
 			this.notes[i] = note;
