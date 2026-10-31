@@ -116,7 +116,13 @@
 		white-space: nowrap;
 	}
 
-	kbd:not(:last-child)::after {
-		content: ", ";
+	kbd {
+		display: inline-block;
+		margin: 1px 6px 1px 0;
+		padding: 0 6px;
+		border: 1px solid var(--rule-strong);
+		border-bottom-width: 2px;
+		border-radius: 3px;
+		background-color: var(--tint);
 	}
 </style>

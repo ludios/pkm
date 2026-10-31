@@ -169,7 +169,7 @@
 			oncancel={stop_editing}
 		/>
 		<div class="actions label">
-			<button type="button" class="label-button" onclick={toggle_moving}>Move</button>
+			<button type="button" class="label-button ink-edit" onclick={toggle_moving}>Move</button>
 		</div>
 		{#if moving}
 			<form class="move" onsubmit={submit_move}>
@@ -188,20 +188,20 @@
 				<span class="agent">by {note.agent}</span>
 			{/if}
 			{#if note.revision > 1}
-				<a href={revisions_path(note.id)}>Edited</a>
+				<a class="edited" href={revisions_path(note.id)}>Edited</a>
 			{/if}
 			{#if note.orig !== null}
-				<a href={note.orig} target="_blank" rel="noopener noreferrer">Orig</a>
+				<a class="orig" href={note.orig} target="_blank" rel="noopener noreferrer">Orig</a>
 			{/if}
 			{#if note.reply_count > 0 && store.options.order === "newest"}
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
 			{/if}
 			<span class="actions">
-				<button type="button" class="label-button" data-key="r" onclick={toggle_replying}>Reply{reply_drafted && !replying ? " · draft" : ""}</button>
-				<button type="button" class="label-button" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
-				<button type="button" class="label-button" data-key="e" onclick={start_editing}>Edit{edit_drafted === null ? "" : " · draft"}</button>
+				<button type="button" class="label-button ink-link" data-key="r" onclick={toggle_replying}>Reply{reply_drafted && !replying ? " · draft" : ""}</button>
+				<button type="button" class="label-button ink-quote" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
+				<button type="button" class="label-button ink-edit" data-key="e" onclick={start_editing}>Edit{edit_drafted === null ? "" : " · draft"}</button>
 				<!-- Not while a reply to the note is being written or sent -->
-				<button type="button" class="label-button" disabled={replying} onclick={remove}>Delete</button>
+				<button type="button" class="label-button ink-danger" disabled={replying} onclick={remove}>Delete</button>
 			</span>
 		</div>
 	{/if}
@@ -313,7 +313,20 @@
 	}
 
 	.meta a:hover {
-		color: var(--accent);
+		text-decoration: underline;
+	}
+
+	/* What says where the note came from or went, each in its role's hue */
+	.meta .agent {
+		color: var(--agent);
+	}
+
+	.meta .edited {
+		color: var(--edit);
+	}
+
+	.meta :is(.orig, .replies) {
+		color: var(--link);
 	}
 
 	.actions {

@@ -190,7 +190,7 @@
 				<div class="joining">
 					<span class="label">Adding to the thread of</span>
 					<a href={note_path(joining.note.id)}>{excerpt(joining.note.body, 80)}</a>
-					<button type="button" class="label-button" onclick={stop_joining}>Don't</button>
+					<button type="button" class="label-button ink-muted" onclick={stop_joining}>Don't</button>
 				</div>
 			{/if}
 		{/snippet}
@@ -206,8 +206,8 @@
 					<a class="excerpt" href={note_path(s.note.id)}>{excerpt(s.note.body, 100)}</a>
 					<span class="actions label">
 						<span class="muted"><Time iso={s.note.birth_time} /></span>
-						<button type="button" class="label-button" onclick={() => join(s)}>Add to thread</button>
-						<button type="button" class="label-button" onclick={() => insert_into_composer(store.url_of(s.note.id))}>Quote</button>
+						<button type="button" class="label-button ink-link" onclick={() => join(s)}>Add to thread</button>
+						<button type="button" class="label-button ink-quote" onclick={() => insert_into_composer(store.url_of(s.note.id))}>Quote</button>
 					</span>
 				</li>
 			{/each}
@@ -313,18 +313,23 @@
 
 	h2 {
 		margin: 20px 0 4px;
-		color: var(--text-muted);
+		color: var(--accent);
 	}
 
+	/* Marked as its matches are */
 	.term {
 		margin-left: 8px;
-		color: var(--accent);
+		padding: 0 4px;
+		color: var(--text);
+		background-color: var(--mark);
+		border-radius: 2px;
 		text-transform: none;
 		letter-spacing: normal;
 		font-size: 13px;
 	}
 
 	.excluded {
+		background-color: transparent;
 		text-decoration: line-through;
 	}
 </style>

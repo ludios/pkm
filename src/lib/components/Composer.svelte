@@ -370,7 +370,7 @@
 		{/if}
 		<span class="hint label">{mod_key}+Enter</span>
 		{#if oncancel}
-			<button type="button" class="label-button" onclick={oncancel}>Cancel</button>
+			<button type="button" class="label-button ink-muted" onclick={oncancel}>Cancel</button>
 		{/if}
 		<!-- mousedown would take the focus from the text, where the next note is typed -->
 		<button type="submit" disabled={busy || text.trim() === ""} onpointerdown={(e) => (pressed_with = e.pointerType)} onmousedown={(e) => e.preventDefault()}>{busy ? "…" : submit_label}</button>

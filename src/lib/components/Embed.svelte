@@ -45,7 +45,7 @@
 	.embed {
 		margin: 4px 0 10px;
 		padding: 2px 0 2px 12px;
-		border-left: 2px solid var(--rule-strong);
+		border-left: 2px solid var(--quote);
 	}
 
 	.unavailable {
@@ -65,6 +65,6 @@
 	}
 
 	.meta a:hover {
-		color: var(--accent);
+		color: var(--link);
 	}
 </style>

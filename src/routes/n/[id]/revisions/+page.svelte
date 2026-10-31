@@ -73,7 +73,7 @@
 	}
 
 	.back:hover {
-		color: var(--accent);
+		color: var(--link);
 	}
 
 	.revision {
@@ -91,7 +91,7 @@
 	}
 
 	.number {
-		color: var(--accent);
+		color: var(--edit);
 	}
 
 	.meta button {
@@ -104,13 +104,13 @@
 	}
 
 	ins {
-		background-color: var(--mark);
+		background-color: var(--added);
 		text-decoration: none;
 	}
 
 	del {
-		color: var(--text-muted);
-		text-decoration-color: var(--text-muted);
+		color: var(--danger);
+		text-decoration-color: var(--danger);
 	}
 
 	.skipped {

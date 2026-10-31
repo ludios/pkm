@@ -196,7 +196,7 @@
 				onkeydown={search_keydown}
 			/>
 			<form method="POST" action="/logout">
-				<button type="submit" class="label-button">Log out</button>
+				<button type="submit" class="label-button ink-muted">Log out</button>
 			</form>
 		</div>
 	</header>
@@ -223,7 +223,7 @@
 		top: 0;
 		z-index: 10;
 		background-color: var(--card);
-		border-bottom: 1px solid var(--rule);
+		border-bottom: 2px solid var(--accent);
 		padding-top: env(safe-area-inset-top);
 	}
 
@@ -243,6 +243,7 @@
 
 	.home {
 		color: var(--accent);
+		font-weight: 700;
 		text-decoration: none;
 	}
 
