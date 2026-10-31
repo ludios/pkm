@@ -67,11 +67,11 @@
 	// Show the note this page is about, unless it's shown first. After
 	// SvelteKit's own scrolling, which would undo it; not when the thread
 	// reloads, as after a delete; not on Back, Forward, or a reload, which
-	// return to where the page was; and not when the page is shown again as it
-	// is, as when a search is left before it arrives.
+	// return to where the page was; and not when the page is shown again, as
+	// when a search is left before it arrives, or its layout is switched.
 	afterNavigate((navigation) => {
 		const returning = navigation.type === "popstate" || (navigation.type === "enter" && loaded_again());
-		const again = navigation.from?.url.href === navigation.to?.url.href;
+		const again = navigation.from?.url.pathname === navigation.to?.url.pathname;
 		if (!returning && !again && rows[0]?.note.id !== data.id) {
 			document.getElementById(`n${data.id}`)?.scrollIntoView({ block: "start" });
 		}
@@ -105,9 +105,9 @@
 {#if store.notes.length > 1}
 	<p class="layout label">
 		{#if layout === "nest"}
-			<a href="?thread=flat">Flatten replies</a>
+			<a href="?thread=flat" data-sveltekit-noscroll>Flatten replies</a>
 		{:else}
-			<a href="?thread=nest">Nest replies</a>
+			<a href="?thread=nest" data-sveltekit-noscroll>Nest replies</a>
 		{/if}
 	</p>
 {/if}

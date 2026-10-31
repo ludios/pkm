@@ -636,9 +636,13 @@ describe("threads", () => {
 		expect(await page.$$(".thread .more")).toHaveLength(0);
 		const [south] = (await shown())[4]!;
 
+		// Switching keeps the page where it was, rather than going to the note it's about
+		await page.setViewport({ width: 1280, height: 300 });
+		await page.evaluate(() => window.scrollTo(0, 0));
 		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(".layout a", (a) => (a as HTMLElement).click())]);
 		expect(new URL(page.url()).search).toBe("?thread=flat");
 		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, shade, pole, warm, south]);
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	});
 });
 
