@@ -54,7 +54,9 @@ describe("nest", () => {
 		}));
 	});
 
-	it("refuses notes which reply to each other in a circle", () => {
-		expect(() => nest([{ id: 1, parent_id: 2 }, { id: 2, parent_id: 1 }])).toThrow("0 !== 2");
+	it("starts a tree at the first note in or below a circle of replies", () => {
+		// 3 replies to 1, which with 2 replies to the other
+		expect(shape(nest([{ id: 3, parent_id: 1 }, { id: 1, parent_id: 2 }, { id: 2, parent_id: 1 }]))).toEqual([[3, 0], [1, 0], [2, 1]]);
+		expect(shape(nest([{ id: 1, parent_id: 2 }, { id: 2, parent_id: 1 }, { id: 3, parent_id: 1 }]))).toEqual([[1, 0], [2, 1], [3, 1]]);
 	});
 });

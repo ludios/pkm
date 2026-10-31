@@ -2,7 +2,10 @@
 
 // A thread's notes as a tree, each reply under the note it replies to.
 
+import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
+
+const log = getLogger(["pkm", "nest"]);
 
 /** A note in a thread shown as a tree */
 export interface Nested<T> {
@@ -31,20 +34,29 @@ export function nest<T extends { id: number; parent_id: number | null }>(notes: 
 			siblings.push(note);
 		}
 	}
-	/**
-	 * @param parent a note's id, or null for the notes which start a tree
-	 * @returns its replies at `depth`, the last first
-	 */
-	const below = (parent: number | null, depth: number): Nested<T>[] => (replies.get(parent) ?? []).map((note) => ({ note, depth })).toReversed();
 	const rows: Nested<T>[] = [];
-	/** The notes still to show, the next one last */
-	const pending = below(null, 0);
-	while (pending.length > 0) {
-		const row = pending.pop()!;
-		rows.push(row);
-		pending.push(...below(row.note.id, row.depth + 1));
+	const shown = new Set<number>();
+	const show = (note: T, depth: number): void => {
+		if (shown.has(note.id)) {
+			return;
+		}
+		shown.add(note.id);
+		rows.push({ note, depth });
+		for (const reply of replies.get(note.id) ?? []) {
+			show(reply, depth + 1);
+		}
+	};
+	for (const note of replies.get(null) ?? []) {
+		show(note, 0);
 	}
-	// Notes replying to each other in a circle start no tree, and would be left out
-	A.eq(rows.length, notes.length);
+	// Notes in a circle of replies, and those below one, as a page's copies of
+	// notes can be after some moved elsewhere, are in no tree yet; the first
+	// of them left starts one, until none is left
+	for (const note of notes) {
+		if (!shown.has(note.id)) {
+			log.warn("note {id} is in or below a circle of replies", { id: note.id });
+			show(note, 0);
+		}
+	}
 	return rows;
 }
