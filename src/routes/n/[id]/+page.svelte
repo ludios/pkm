@@ -9,7 +9,7 @@
 	import NoteView from "#lib/components/Note.svelte";
 	import NoteFrame from "#lib/components/NoteFrame.svelte";
 	import { nest, type Nested } from "#lib/nest.ts";
-	import { excerpt, note_path, type DeletedNote, type Note, type NoteTime, type Related } from "#lib/note.ts";
+	import { excerpt, note_path, oldest_first, type DeletedNote, type Note, type NoteTime, type Related } from "#lib/note.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -29,9 +29,7 @@
 	/** How the page shows the thread: "flat", oldest first, or "nest", each reply under its parent */
 	const layout = $derived(page.url.searchParams.get("thread") === "nest" ? "nest" : "flat");
 	/** The thread's notes, and the deleted notes which some of them are below, oldest first */
-	const members = $derived<(Note | DeletedNote)[]>([...store.notes, ...data.thread.deleted].toSorted((a, b) =>
-		a.birth_time < b.birth_time ? -1 : a.birth_time > b.birth_time ? 1 : a.id - b.id,
-	));
+	const members = $derived<(Note | DeletedNote)[]>([...store.notes, ...data.thread.deleted].toSorted(oldest_first));
 	/** The thread's notes in the order shown */
 	const rows    = $derived<Nested<Note | DeletedNote>[]>(layout === "nest" ? nest(members) : members.map((note) => ({ note, depth: 0 })));
 

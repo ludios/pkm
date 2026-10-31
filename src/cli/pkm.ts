@@ -10,7 +10,7 @@ import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
 import type postgres from "postgres";
 import { connect } from "#lib/server/db.ts";
-import type { Note, Revision } from "#lib/note.ts";
+import { oldest_first, type Note, type Revision, type ThreadPage } from "#lib/note.ts";
 import { parse_typed_note } from "#lib/refs.ts";
 import { configured_origins } from "#lib/server/origins.ts";
 import { is_empty, parse_query } from "#lib/search_query.ts";
@@ -29,7 +29,8 @@ Notes:
       [--reply-to ID] [--format markdown|text]
   show ID                       a note
   revisions ID                  every revision of a note, even a deleted one
-  thread ID                     the thread a note is in, oldest first
+  thread ID                     the thread a note is in, oldest first, with
+                                where deleted notes were
   recent [--limit N]            the newest notes
   search QUERY... [--limit N]   words which must all appear; "a phrase"; -excluded
   quoted-by ID                  notes which quote a note
@@ -157,6 +158,31 @@ function print_notes(notes: readonly Note[], options: Options, focus?: number): 
 	]);
 }
 
+/**
+ * Print a thread's notes, and the deleted notes which some of them are
+ * below, oldest first; a deleted one as its line, without a body
+ *
+ * @param focus the id of the note to point out
+ */
+function print_thread(thread: ThreadPage, options: Options, focus: number): void {
+	for (const note of [...thread.notes, ...thread.deleted].toSorted(oldest_first)) {
+		if (!("deleted" in note)) {
+			print_notes([note], options, focus);
+		} else if (options.json) {
+			process.stdout.write(JSON.stringify(note) + "\n");
+		} else {
+			const facts = [
+				`#${note.id}`,
+				short_time(note.birth_time),
+				note.parent_id === null ? null : `reply to #${note.parent_id}`,
+				"deleted",
+				note.id === focus ? "<--" : null,
+			];
+			process.stdout.write(`${facts.filter((x) => x !== null).join("  ")}\n\n`);
+		}
+	}
+}
+
 function print_revisions(revisions: readonly Revision[], options: Options): void {
 	print_bodies(revisions, options, (revision) => [
 		`r${revision.revision}`,
@@ -188,7 +214,7 @@ async function run(command: string, args: string[], options: Options): Promise<v
 				break;
 			case "thread": {
 				const id = parse_id(args[0]);
-				print_notes((await get_thread(sql, await owner_of(sql, options), id, [], Infinity)).notes, options, id);
+				print_thread(await get_thread(sql, await owner_of(sql, options), id, [], Infinity), options, id);
 				break;
 			}
 			case "recent":

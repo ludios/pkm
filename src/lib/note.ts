@@ -79,6 +79,11 @@ export interface NoteTime {
 	birth_time: string;
 }
 
+/** @returns which of two notes comes first in a list of the oldest first */
+export function oldest_first(a: NoteTime, b: NoteTime): number {
+	return a.birth_time < b.birth_time ? -1 : a.birth_time > b.birth_time ? 1 : a.id - b.id;
+}
+
 /**
  * A thread, or for a long one, the part of it around one note, oldest first
  */
