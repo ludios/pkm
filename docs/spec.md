@@ -106,8 +106,10 @@ Delayed: attachments and images, previews of URLs, the agenda
   newest first; a word shorter than three letters or digits has some
   only beside something else in the term, as in `"(go)"`. Statements are planned for their own
   values, as a cached plan for any term reads the notes for a rare one.
-- Over 19K notes (scripts/bench-search.ts): a search 0.5–2.5 ms, or 7 ms
-  for a rare term with no trigrams such as `"->"`; similar notes 5–20 ms;
+- Over 19K notes (scripts/bench-search.ts): most searches 0.5–2.5 ms;
+  5–10 ms for a term with no trigrams, such as `"->"`, or one which the
+  planner takes for commoner than it is and reads the newest notes for,
+  as `rust` in the copy though not in .dev/; similar notes 5–20 ms;
   quoted-by under 1 ms.
 - The search box is always visible; `/` or Ctrl/Cmd+K focuses it. It
   filters the timeline in place, as you type. The query is in the URL
@@ -180,7 +182,8 @@ replaces that.
 lists) for agents.
 
 - `add [--reply-to ID]` — body from arguments or stdin
-- `show ID`, `thread ID`, `recent`, `search QUERY`
+- `show ID`, `thread ID` (with where deleted notes were), `recent`,
+  `search QUERY`
 - `revisions ID` — every revision of a note, even a deleted one
 - `edit ID [--if-revision N]` — body from stdin
 - `move ID --to PARENT | --detach`, `delete ID`
