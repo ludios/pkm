@@ -77,11 +77,15 @@
 		}
 	});
 
+	/** The id of the note posted last from the box below the thread, or null */
+	let posted = $state<number | null>(null);
+
 	async function post(body: string): Promise<void> {
 		// The page may show another thread by the time the server answers
 		const thread = store;
 		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: newest.id });
 		thread.add(result.note, result.related);
+		posted = result.note.id;
 	}
 
 	/** Deleting a note can split the thread, if it had several replies, so the page reloads */
@@ -138,9 +142,9 @@
 	{/if}
 	{#if store.last_added !== null && !store.notes.some((n) => n.id === store.last_added?.id)}
 		<p class="more label">Posted, after the notes shown · <a href={path_of(store.last_added.id)}>see it</a></p>
-	{:else if store.last_added !== null && rows.at(-1)?.note.id !== store.last_added.id}
+	{:else if store.last_added !== null && store.last_added.id === posted && rows.at(-1)?.note.id !== posted}
 		<!-- Nested under a note further up than the last -->
-		<p class="more label">Posted, further up · <a href="#n{store.last_added.id}">see it</a></p>
+		<p class="more label">Posted, further up · <a href="#n{posted}">see it</a></p>
 	{/if}
 </div>
 

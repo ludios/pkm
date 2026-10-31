@@ -628,10 +628,17 @@ describe("threads", () => {
 		const [warm, indent] = (await shown())[3]!;
 		expect(indent).toBe(48);
 		expect(await page.$eval(".thread .more a", (a) => a.getAttribute("href"))).toBe(`#n${warm}`);
+		// A reply goes under the note it was written at, so the box needn't say where
+		await act(await article(sun), "Reply");
+		await page.keyboard.type("Facing south");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelectorAll(".thread article.note").length === 6);
+		expect(await page.$$(".thread .more")).toHaveLength(0);
+		const [south] = (await shown())[4]!;
 
 		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(".layout a", (a) => (a as HTMLElement).click())]);
 		expect(new URL(page.url()).search).toBe("?thread=flat");
-		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, shade, pole, warm]);
+		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, shade, pole, warm, south]);
 	});
 });
 
