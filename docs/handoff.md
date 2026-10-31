@@ -196,8 +196,8 @@ Astra (consulted at the start) agreed on. So, all revisable:
   but needs a column.
 - New notes are markdown with GitHub-comment line breaks; links only for
   URLs with a scheme (fuzzy linking made links of foo.ts and README.md).
-- Search is substrings, all must match, newest first, without an index
-  (20 ms over 20K notes; pg_trgm made it 6 ms in a test).
+- Search is substrings, all must match, newest first, by pg_trgm's index
+  of trigrams (notes_body_trgm_index); full-text search would find words.
 - Similar notes by substring overlap of the draft's longest words, not
   full-text search, which needed an index to be fast and ranks without IDF.
 - Retweets became notes; deleted tweets didn't; a reply to someone
@@ -238,8 +238,7 @@ What Fable and Astra agreed on in the third session:
 3. Attachments: the archive's data/tweets_media/ files are named
    `<tweet id>-<media key>.<ext>`, and `tweets.tweet` says which note
    each belongs to; bodies now link pbs.twimg.com, which may not last.
-4. pg_trgm, if search slows as notes grow; full-text search as a second
-   mode, for words rather than substrings.
+4. Full-text search as a second mode, for words rather than substrings.
 5. The agenda (date_mentions is in the schema, unused) and viewings
    (also unused); the advisers suggested waiting on both.
 6. An outbox for posting offline, if posting from the phone fails often.

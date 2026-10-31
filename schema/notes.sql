@@ -58,6 +58,11 @@ CREATE INDEX notes_owner_id_birth_time_id_index ON notes (owner_id, birth_time, 
 -- For a note's replies, and for deleting a note; most notes reply to none
 CREATE INDEX notes_parent_id_index ON notes (parent_id) WHERE parent_id IS NOT NULL;
 
+-- For finding notes by what their bodies contain, with ILIKE or ~: searches,
+-- similar notes, and quoted-by. A term without three letters or digits in a
+-- row has no trigrams to look up, so its notes are found without it.
+CREATE INDEX notes_body_trgm_index ON notes USING gin (body public.gin_trgm_ops);
+
 CREATE TRIGGER notes_check_update
 	BEFORE UPDATE ON notes
 	FOR EACH ROW

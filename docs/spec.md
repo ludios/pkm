@@ -98,8 +98,10 @@ Delayed: attachments and images, previews of URLs, the agenda
   `-` excludes. `before:2024`, `after:2024-03`, `during:2024-03-15` limit
   when, in UTC: before the period began, after it ended, or within it.
   Results newest first, paged by (birth_time, id).
-- No index yet: ILIKE over 20K notes takes about 20 ms. pg_trgm's GIN
-  index takes it under 6 ms when it's needed.
+- ILIKE, by pg_trgm's GIN index of the bodies' trigrams, which also
+  serves similar notes' ILIKE and quoted-by's regexes. A term without
+  three letters or digits in a row has none, so it reads the notes
+  without the index, newest first.
 - The search box is always visible; `/` or Ctrl/Cmd+K focuses it. It
   filters the timeline in place, as you type. The query is in the URL
   (`/?q=`), so Back and reload work. Escape clears it.
