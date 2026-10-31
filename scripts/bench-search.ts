@@ -6,7 +6,7 @@
 // `eval "$(scripts/dev-db.sh)"`. The copy is in a pg_tmp database with the
 // schema as schema/ has it now, so that a change to the schema can be
 // measured before it's applied anywhere. Prints each query's median time
-// over a few rounds, and the scans in the plan of its slowest statement.
+// over a few rounds, and the scans by which it found notes by their bodies.
 //
 //	node scripts/bench-search.ts
 
@@ -128,6 +128,9 @@ async function make_cases(sql: postgres.Sql): Promise<Case[]> {
 	A(quoted);
 	const quoted_id = quoted["id"] as number;
 	const origins = configured_origins();
+	if (origins.length === 0) {
+		process.stderr.write("bench-search: PKM_ORIGINS isn't set, so no note's URL is taken for a note, as the app takes its own origin's\n");
+	}
 	return [
 		...SEARCHES.map((q) => ({
 			label: `search ${q}`,
@@ -171,22 +174,27 @@ function scans(node: PlanNode): string[] {
 /**
  * @param messages auto_explain's notices for the statements which a case ran,
  *                 e.g. "duration: 0.550 ms  plan:\n{...}"
- * @returns the scans in the slowest statement's plan; none if there was none
+ * @returns the scans in the plan of the slowest statement which matched notes'
+ *          bodies with ILIKE or ~, rather than looked up more about the notes
+ *          found; none if no statement did
  */
-function slowest_scans(messages: readonly string[]): string[] {
+function body_scans(messages: readonly string[]): string[] {
 	const statements = messages.map((message) => {
 		const match = /^duration: ([\d.]+) ms {2}plan:\n/.exec(message);
 		A(match, message);
-		return { ms: Number(match[1]), plan: (JSON.parse(message.slice(match[0].length)) as { Plan: PlanNode }).Plan };
+		const explained = JSON.parse(message.slice(match[0].length)) as { "Query Text": string; "Plan": PlanNode };
+		return { ms: Number(match[1]), text: explained["Query Text"], plan: explained.Plan };
 	});
-	const slowest = statements.reduce<(typeof statements)[number] | null>((a, b) => a === null || b.ms > a.ms ? b : a, null);
+	const slowest = statements
+		.filter((statement) => /\.body (NOT )?(ILIKE|~)/.test(statement.text))
+		.reduce<(typeof statements)[number] | null>((a, b) => a === null || b.ms > a.ms ? b : a, null);
 	return slowest === null ? [] : scans(slowest.plan);
 }
 
 /**
  * @param sql     a pool of one connection, which has had auto_explain loaded
  * @param notices where the pool puts the notices it gets
- * @returns for each case, the scans in the plan of its slowest statement, run
+ * @returns for each case, the scans by which it found notes by their bodies, run
  *          once more as the connection's cached plans have it by now
  */
 async function plan_scans(sql: postgres.Sql, notices: string[], cases: readonly Case[]): Promise<string[][]> {
@@ -195,7 +203,7 @@ async function plan_scans(sql: postgres.Sql, notices: string[], cases: readonly 
 	for (const c of cases) {
 		notices.length = 0;
 		await c.run(sql);
-		result.push(slowest_scans(notices));
+		result.push(body_scans(notices));
 	}
 	await sql`SET auto_explain.log_min_duration = -1`;
 	return result;
