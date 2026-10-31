@@ -114,7 +114,7 @@
 	</p>
 {/if}
 
-<div class="thread">
+<div class="thread" class:nested={layout === "nest"}>
 	{#if data.thread.previous_id !== null}
 		<p class="more label">
 			{data.thread.before} earlier notes:
@@ -178,6 +178,16 @@
 
 	.thread {
 		padding-top: 4px;
+	}
+
+	/* Notes nested deep run out past the right, and the thread scrolls
+	   sideways rather than the page. Across the gutters, where the note the
+	   page is about is tinted. */
+	.nested {
+		margin: 0 calc(-1 * var(--gutter));
+		padding-left: var(--gutter);
+		padding-right: var(--gutter);
+		overflow-x: auto;
 	}
 
 	.more {

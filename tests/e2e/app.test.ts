@@ -600,10 +600,10 @@ describe("threads", () => {
 		const sun   = await post_note("By the fence, for the sun", beans);
 		const shade = await post_note("Under the apple tree", beans);
 		const pole  = await post_note("With a pole to climb", sun);
-		/** @returns the thread's notes as shown: their ids, how far in each one's text starts, and whether it says what it replies to */
+		/** @returns the thread's notes as shown: their ids, how far in from the thread's edge each one's text starts, and whether it says what it replies to */
 		const shown = () => page.$$eval(".thread article.note", (e) => e.map((a) => [
 			Number(a.id.slice(1)),
-			a.querySelector(".body")!.getBoundingClientRect().left - a.parentElement!.getBoundingClientRect().left,
+			a.querySelector(".body")!.getBoundingClientRect().left - a.parentElement!.getBoundingClientRect().left - parseFloat(getComputedStyle(a.parentElement!).paddingLeft),
 			a.querySelector(".context") !== null,
 		]));
 
@@ -642,6 +642,24 @@ describe("threads", () => {
 		expect(new URL(page.url()).search).toBe("?thread=flat");
 		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, shade, pole, warm, south]);
 		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	});
+
+	it("scrolls a thread nested deep sideways, rather than its notes getting narrow or the page scrolling", async () => {
+		await page.setViewport({ width: 375, height: 700 });
+		// Any page of the app's, to post from
+		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
+		const chain = [await post_note("Day 1 of the seedlings", null)];
+		for (let day = 2; day <= 30; day++) {
+			chain.push(await post_note(`Day ${day}`, chain.at(-1)!));
+		}
+		await page.goto(`${base}/n/${chain.at(-1)}?thread=nest`, { waitUntil: "networkidle0" });
+		expect(await page.$eval(`#n${chain.at(-2)} .body`, (b) => b.getBoundingClientRect().width)).toBeGreaterThanOrEqual(256);
+		expect(await page.$eval(".thread", (t) => t.scrollWidth > t.clientWidth)).toBe(true);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+		// The note it's about is in sight across too
+		const { left, right } = await page.$eval(`#n${chain.at(-1)}`, (a) => a.getBoundingClientRect().toJSON() as DOMRect);
+		expect(left).toBeGreaterThanOrEqual(0);
+		expect(right).toBeLessThanOrEqual(375);
 	});
 });
 

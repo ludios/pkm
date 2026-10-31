@@ -233,6 +233,11 @@
 		border-bottom: 1px solid var(--rule);
 	}
 
+	/* Deep down, it keeps a width to read, and runs out past the right */
+	.nested {
+		min-width: max(16rem, 50%);
+	}
+
 	/* A hairline down from each note it's nested under, through its own bottom rule */
 	.nested::after {
 		content: "";
