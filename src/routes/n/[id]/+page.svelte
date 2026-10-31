@@ -98,10 +98,11 @@
 	/**
 	 * Deleting a note can leave notes above it with nothing below them to
 	 * show, so the page reloads, and goes up the thread if the note it's about
-	 * is one of those; or home, if the page has no note left
+	 * is one of those; or home, if the thread has no note left
 	 */
 	function deleted(): void {
-		if (store.notes.length === 0) {
+		const whole = data.thread.previous_id === null && data.thread.next_id === null;
+		if (whole && store.notes.length === 0) {
 			void goto("/", { replace: true });
 		} else {
 			void refreshAll();
