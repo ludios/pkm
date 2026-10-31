@@ -65,6 +65,7 @@ export async function fetch_gist(id: string, token: string | undefined): Promise
 				throw new Error(`GitHub said ${response.status} to ${file.raw_url}`);
 			}
 			file.content = await response.text();
+			file.truncated = false;
 		}
 	}
 	const comments: GistComment[] = [];
