@@ -64,7 +64,7 @@
 		return entry !== undefined && entry.type !== "navigate";
 	}
 
-	// Show the note this page is about, unless it starts the thread. After
+	// Show the note this page is about, unless it's shown first. After
 	// SvelteKit's own scrolling, which would undo it; not when the thread
 	// reloads, as after a delete; not on Back, Forward, or a reload, which
 	// return to where the page was; and not when the page is shown again as it
@@ -72,7 +72,7 @@
 	afterNavigate((navigation) => {
 		const returning = navigation.type === "popstate" || (navigation.type === "enter" && loaded_again());
 		const again = navigation.from?.url.href === navigation.to?.url.href;
-		if (!returning && !again && store.notes[0]?.id !== data.id) {
+		if (!returning && !again && rows[0]?.note.id !== data.id) {
 			document.getElementById(`n${data.id}`)?.scrollIntoView({ block: "start" });
 		}
 	});
