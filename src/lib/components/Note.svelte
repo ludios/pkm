@@ -313,7 +313,8 @@
 
 	.actions {
 		display: flex;
-		gap: 16px;
+		flex-wrap: wrap;
+		gap: 0 16px;
 		margin-left: auto;
 	}
 
