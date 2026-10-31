@@ -11,11 +11,13 @@ const INT8 = 20;
  * (PGHOST, PGDATABASE, PGUSER, ...) describes it. Sessions use UTC, so the
  * timestamps which queries format as text all end in +00:00.
  *
- * Every statement is planned for its own values, rather than with a plan
- * cached for any values: how best to find a search's notes depends on its
- * terms. A common one is found soonest by reading the newest notes until
- * enough match, a rare one by notes_body_trgm_index. Planning costs a tenth
- * of a millisecond or so a statement.
+ * Every statement is planned for its own values, rather than once for any
+ * values after a few runs, as its best plan can depend on them: a search for
+ * a rare word is quickest by an index which would be slow for a common one.
+ * Planning takes a few microseconds a statement, or a tenth of a millisecond
+ * for a search, and triggers' statements are planned too: inserting a reply
+ * 25 deep, whose trigger looks up each of its ancestors, took 0.2 ms rather
+ * than 0.07.
  *
  * @param max      the most connections to open at once
  * @param onnotice what to do with the notices which the server sends, such
