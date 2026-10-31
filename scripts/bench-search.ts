@@ -11,7 +11,9 @@
 //	node scripts/bench-search.ts
 
 import { execFileSync } from "node:child_process";
-import { userInfo } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { A } from "ayy";
 import type postgres from "postgres";
@@ -41,13 +43,21 @@ const DRAFTS = [
 ];
 
 // What to copy: the table and the columns to fill, and a query of the source
-// for their values. No passwords, nor tweets' contents; and a tweet whose note
-// is gone can't be inserted, and none of the queries look for it.
+// for their values; no passwords, nor more of tweets, gists, and comments
+// than the queries read
 const COPIES = [
 	["pkm.users (id, username, hashed_password, creation_time)", "SELECT id, username, '', creation_time FROM pkm.users"],
 	["pkm.notes (id, owner_id, birth_time, parent_id, format, body, agent, delete_time)", "SELECT id, owner_id, birth_time, parent_id, format, body, agent, delete_time FROM pkm.notes"],
-	["pkm.tweets (owner_id, id, note_id, tweet)", "SELECT owner_id, id, note_id, jsonb_build_object('id_str', id::text) FROM pkm.tweets WHERE note_id IS NOT NULL"],
+	["pkm.tweets (owner_id, id, note_id, tweet)", "SELECT owner_id, id, note_id, jsonb_build_object('id_str', id::text) FROM pkm.tweets"],
+	["pkm.gists (owner_id, id, note_id, gist)", "SELECT owner_id, id, note_id, jsonb_build_object('id', id, 'html_url', html_url) FROM pkm.gists"],
+	["pkm.gist_comments (owner_id, gist_id, id, note_id, comment)", "SELECT owner_id, gist_id, id, note_id, jsonb_build_object('id', id) FROM pkm.gist_comments"],
 ] as const;
+
+// PostgreSQL's defaults rather than pg_tmp's, whose shared buffers are too
+// few to keep the notes in, and which logs every statement
+const PG_TMP_OPTIONS = "-c shared_buffers=128MB -c log_min_duration_statement=-1";
+
+const PSQL = ["-X", "-q", "-v", "ON_ERROR_STOP=1"];
 
 /** A query of the app's to time */
 interface Case {
@@ -65,29 +75,38 @@ interface PlanNode {
 }
 
 /**
- * Start an ephemeral PostgreSQL with pg_tmp, load schema/ into it, copy into
- * it the rows which the queries look at from the database which the libpq
- * environment names, and point the libpq environment at the copy instead, as
- * tests/test_db.ts does, so that connect() connects to it
+ * Copy the rows which the queries look at, from the database which the libpq
+ * environment names, into a new pg_tmp database with schema/ loaded, and
+ * point the libpq environment at the copy instead, as tests/test_db.ts does,
+ * so that connect() connects to it
  */
 function use_copy(): void {
-	const source_env = { ...process.env };
-	for (const name of Object.keys(process.env).filter((n) => n.startsWith("PG"))) {
-		delete process.env[name];
-	}
-	// e.g. "postgresql:///test?host=%2Ftmp%2Fephemeralpg.Xha6ii"
-	const url = execFileSync("pg_tmp", { encoding: "utf8" }).trim();
-	const psql = ["-X", "-q", "-v", "ON_ERROR_STOP=1"];
-	execFileSync("psql", [...psql, url, "-f", "extensions.sql", "-f", "schema.sql"], { cwd: SCHEMA_DIR, stdio: "pipe" });
-	for (const [into, from] of COPIES) {
-		const rows = execFileSync("psql", [...psql, "-c", `COPY (${from}) TO STDOUT`], { env: source_env, maxBuffer: 2 ** 31 });
-		execFileSync("psql", [...psql, url, "-c", `COPY ${into} FROM STDIN`], { input: rows, stdio: ["pipe", "pipe", "pipe"] });
-	}
-	execFileSync("psql", [...psql, url, "-c", "VACUUM ANALYZE"]);
+	const dir = mkdtempSync(join(tmpdir(), "bench-search-"));
+	try {
+		// All in one snapshot, so that the rows agree; and all before pg_tmp
+		// starts, as it stops its database once no one is connected to it
+		const exports = COPIES.flatMap(([, from], i) => ["-c", `\\copy (${from}) TO '${join(dir, String(i))}'`]);
+		execFileSync("psql", [...PSQL, "-c", "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY", ...exports, "-c", "COMMIT"]);
 
-	const host = new URL(url).searchParams.get("host");
-	A(host, url);
-	Object.assign(process.env, { PGHOST: host, PGPORT: "5432", PGDATABASE: "test", PGUSER: userInfo().username });
+		for (const name of Object.keys(process.env).filter((n) => n.startsWith("PG"))) {
+			delete process.env[name];
+		}
+		// e.g. "postgresql:///test?host=%2Ftmp%2Fephemeralpg.Xha6ii"
+		const url = execFileSync("pg_tmp", ["-o", PG_TMP_OPTIONS], { encoding: "utf8" }).trim();
+		execFileSync("psql", [...PSQL, url, "-f", "extensions.sql", "-f", "schema.sql"], { cwd: SCHEMA_DIR, stdio: "pipe" });
+		// The rows kept to the schema's rules where they came from, so they
+		// needn't pass its triggers and foreign keys again
+		const imports = COPIES.flatMap(([into], i) => ["-c", `\\copy ${into} FROM '${join(dir, String(i))}'`]);
+		execFileSync("psql", [...PSQL, url, "-c", "SET session_replication_role = replica", ...imports, "-c", "VACUUM ANALYZE"]);
+
+		const parsed = new URL(url);
+		const host = parsed.searchParams.get("host");
+		A(host, url);
+		A.eq(parsed.pathname, "/test");
+		Object.assign(process.env, { PGHOST: host, PGPORT: "5432", PGDATABASE: "test", PGUSER: userInfo().username });
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
 }
 
 /**
