@@ -45,7 +45,7 @@ const DRAFTS = [
 // is gone can't be inserted, and none of the queries look for it.
 const COPIES = [
 	["pkm.users (id, username, hashed_password, creation_time)", "SELECT id, username, '', creation_time FROM pkm.users"],
-	["pkm.notes (id, owner_id, birth_time, parent_id, format, body, agent)", "SELECT id, owner_id, birth_time, parent_id, format, body, agent FROM pkm.notes"],
+	["pkm.notes (id, owner_id, birth_time, parent_id, format, body, agent, delete_time)", "SELECT id, owner_id, birth_time, parent_id, format, body, agent, delete_time FROM pkm.notes"],
 	["pkm.tweets (owner_id, id, note_id, tweet)", "SELECT owner_id, id, note_id, jsonb_build_object('id_str', id::text) FROM pkm.tweets WHERE note_id IS NOT NULL"],
 ] as const;
 
