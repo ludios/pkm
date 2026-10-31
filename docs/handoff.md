@@ -47,10 +47,10 @@ AGENTS.md says. Left as they are, on purpose:
   as searches.
 - Making the FK from parent_id DEFERRABLE, for a future sync which
   copies notes in id order.
-- import-gist knows a comment by its time to the second, among all of
-  the owner's notes but tweets'. A comment on another gist in the same
-  second would hide it; a table of imported comments would fix that.
-  Its lookup scans notes_history, which has no index on birth_time.
+- import-gist still knows a thread imported before `gists` existed by its
+  first note's time and URL, and its comments by their times, scanning
+  notes_history, which has no index on birth_time; once each such gist
+  has been imported again, record_gist can lose that part.
 - A thread page's draft is named by the thread's first note; if that
   changes from another tab, the draft is left under the old name.
 - dda1d1b and 89f60fa each hold two changes which should have been
@@ -184,6 +184,9 @@ The owner chose, on 2026-10-30:
 - `notes.agent`, per revision, for notes which agents write.
 - `tweets`: each imported tweet's archive JSON beside its note, per owner.
 - Import all of the tweets ("make sure they can all import").
+- On 2026-10-31, `gists` and `gist_comments`, like `tweets`: each
+  imported gist's and comment's API JSON beside its note, so that the
+  note links back to it and a later import knows a comment by its id.
 
 The owner then went to sleep, asking for defaults, or what Fable and
 Astra (consulted at the start) agreed on. So, all revisable:
@@ -203,8 +206,6 @@ Astra (consulted at the start) agreed on. So, all revisable:
   full-text search, which needed an index to be fast and ranks without IDF.
 - Retweets became notes; deleted tweets didn't; a reply to someone
   else's tweet starts with that tweet's URL.
-- A gist's thread is found again by its first note's time and URL, and
-  its comments by their times, without a table of imported gists.
 - SvelteKit 3 and adapter-node 6, the current majors; the other projects
   use Kit 2. Kit 3's `#lib` is a package.json import, which plain node
   resolves too, so the CLI shares src/lib/server.

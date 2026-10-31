@@ -21,6 +21,7 @@ describe("gist_id", () => {
 describe("gist_body", () => {
 	it("has the description, markdown as itself, code fenced, and the URL last", () => {
 		const gist: Gist = {
+			id:          "abc0123456789abcdef0",
 			html_url:    "https://gist.github.com/someone/abc0123456789abcdef0",
 			description: "Work log",
 			created_at:  "2023-03-23T23:54:43Z",
@@ -36,7 +37,7 @@ describe("gist_body", () => {
 
 describe("comment_body", () => {
 	it("says who wrote a comment, unless it's the gist's owner", () => {
-		expect(comment_body({ created_at: "", body: "mine", user: { login: "someone" } }, "someone")).toBe("mine");
-		expect(comment_body({ created_at: "", body: "theirs", user: { login: "other" } }, "someone")).toBe("@other wrote:\n\ntheirs");
+		expect(comment_body({ id: 1, created_at: "", body: "mine", user: { login: "someone" } }, "someone")).toBe("mine");
+		expect(comment_body({ id: 2, created_at: "", body: "theirs", user: { login: "other" } }, "someone")).toBe("@other wrote:\n\ntheirs");
 	});
 });
