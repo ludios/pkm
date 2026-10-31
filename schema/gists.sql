@@ -18,7 +18,7 @@ CREATE TABLE gists (
 	gist      jsonb   NOT NULL,
 	-- Its page, e.g. https://gist.github.com/someone/c5e71df6…, which a note
 	-- links to; kept apart so that the link doesn't read a gist of big files
-	html_url  text    NOT NULL GENERATED ALWAYS AS (gist ->> 'html_url') STORED,
+	html_url  text    NOT NULL GENERATED ALWAYS AS (gist ->> 'html_url') STORED CHECK (html_url ~ '\Ahttps://gist\.github\.com/\S+\Z'),
 
 	CHECK ((gist ->> 'id') IS NOT DISTINCT FROM id),
 	FOREIGN KEY (owner_id, note_id) REFERENCES notes (owner_id, id) ON DELETE SET NULL (note_id),

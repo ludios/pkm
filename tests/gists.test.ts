@@ -19,7 +19,7 @@ afterAll(async () => {
 /**
  * @param id      GitHub's id for the gist
  * @param note_id the pkm.notes id it was imported as
- * @param gist    the gist object, by default a minimal one with the right id
+ * @param gist    the gist object, by default a minimal one with the right id and a URL
  */
 async function insert_gist(id: string, note_id: number | null, gist: object = { id, html_url: `https://gist.github.com/someone/${id}` }): Promise<void> {
 	await sql`
@@ -60,6 +60,7 @@ describe("gists and gist_comments", () => {
 			await expect(insert_gist("b2", note_id, gist)).rejects.toMatchObject({ constraint_name: "gists_check" });
 		}
 		await expect(insert_gist("b2", note_id, { id: "b2" })).rejects.toMatchObject({ column_name: "html_url" });
+		await expect(insert_gist("b2", note_id, { id: "b2", html_url: "javascript:alert(1)" })).rejects.toMatchObject({ constraint_name: "gists_html_url_check" });
 		await insert_gist("b2", note_id);
 		for (const comment of [{ id: 3 }, {}, { id: "21x" }]) {
 			await expect(insert_comment("b2", 21, note_id, comment)).rejects.toMatchObject({ constraint_name: "gist_comments_check" });

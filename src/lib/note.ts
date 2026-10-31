@@ -22,7 +22,7 @@ export interface Note {
 	agent:       string | null;
 	/** How many notes reply to this one directly */
 	reply_count: number;
-	/** The URL of what the note was imported from: a tweet, a gist, or a gist's comment; null for a note written here */
+	/** The URL of what the note was imported from: a tweet, a gist, or a gist's comment; null for a note written here, or whose import's record was deleted */
 	orig:        string | null;
 }
 
