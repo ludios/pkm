@@ -88,7 +88,7 @@ export interface ThreadPage extends NotesPage {
 	/** The thread's first note, and its newest, which a note continuing the thread replies to */
 	first:  NoteTime;
 	end:    NoteTime;
-	/** How many of the thread's notes come before the first one listed, and after the last */
+	/** How many of the thread's notes which aren't deleted come before the first one listed, and after the last */
 	before: number;
 	after:  number;
 	/** Notes whose pages show the parts of the thread just before and after the ones listed; null at its ends */

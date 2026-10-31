@@ -165,4 +165,18 @@ describe("delete_note", () => {
 		expect(await shown_above(sql, owner_id, f)).toBe(e);
 		expect(await shown_above(sql, owner_id, 999_999_999)).toBeNull();
 	});
+
+	it("leaves deleted notes out of the counts around a part of a thread, but not what they reply to", async () => {
+		const chain: number[] = [];
+		for (let i = 0; i < 6; i++) {
+			chain.push(await insert_note(sql, owner_id, `link ${i}`, "text", chain.at(-1) ?? null));
+		}
+		await delete_note(sql, owner_id, chain[1]!);
+		await delete_note(sql, owner_id, chain[3]!);
+		// Three at a time: the deleted chain[3], chain[4], and chain[5]
+		const page = await get_thread(sql, owner_id, chain[5]!, [], 3);
+		expect([page.deleted.map((d) => d.id), page.notes.map((n) => n.id)]).toEqual([[chain[3]], [chain[4], chain[5]]]);
+		expect([page.before, page.after]).toEqual([2, 0]);
+		expect(Object.keys(page.related.notes)).toEqual([String(chain[2])]);
+	});
 });

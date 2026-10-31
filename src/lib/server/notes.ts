@@ -355,17 +355,21 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 	const from = Math.max(0, Math.min(at - half, members.length - max));
 	const shown = members.slice(from, from + max);
 	const after = from + shown.length;
-	const by_id = new Map((await get_notes(sql, owner_id, shown.map((m) => m.id))).map((n) => [n.id, n]));
+	const deleted = shown.filter((m) => m.deleted).map((m): DeletedNote => ({ id: m.id, birth_time: m.birth_time, parent_id: m.parent_id, deleted: true }));
+	const by_id = new Map((await get_notes(sql, owner_id, shown.flatMap((m) => m.deleted ? [] : [m.id]))).map((n) => [n.id, n]));
 	const notes = shown.flatMap((m) => by_id.get(m.id) ?? []);
+	/** @returns how many of `part` aren't deleted */
+	const live = (part: readonly ThreadMember[]): number => part.filter((m) => !m.deleted).length;
 	return {
 		notes,
-		related: await find_related(sql, owner_id, notes, origins),
+		// With what the deleted notes reply to, which may be before the first listed
+		related: await find_related(sql, owner_id, notes, origins, deleted.flatMap((d) => d.parent_id === null ? [] : [d.parent_id])),
 		next:    null,
-		deleted: shown.filter((m) => m.deleted).map((m): DeletedNote => ({ id: m.id, birth_time: m.birth_time, parent_id: m.parent_id, deleted: true })),
+		deleted,
 		first:   { id: first.id, birth_time: first.birth_time },
 		end:     { id: end.id, birth_time: end.birth_time },
-		before:  from,
-		after:   members.length - after,
+		before:  live(members.slice(0, from)),
+		after:   live(members.slice(after)),
 		// Notes whose windows end where this one starts, and start where it ends
 		previous_id: from === 0 ? null : members[Math.max(0, from - max + half)]!.id,
 		next_id:     after === members.length ? null : members[Math.min(members.length - 1, after + half)]!.id,
