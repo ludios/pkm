@@ -101,12 +101,13 @@ Delayed: attachments and images, previews of URLs, the agenda
   when, in UTC: before the period began, after it ended, or within it.
   Results newest first, paged by (birth_time, id).
 - ILIKE, by pg_trgm's GIN index of the bodies' trigrams, which also
-  serves similar notes' ILIKE and quoted-by's regexes. A term without
-  three letters or digits in a row has none, so it reads the notes
-  without the index, newest first. Statements are planned for their own
+  serves similar notes' ILIKE and quoted-by's regexes. A term with no
+  trigrams, such as `go` or `"->"`, reads the notes without the index,
+  newest first; a word shorter than three letters or digits has some
+  only beside something else in the term, as in `"(go)"`. Statements are planned for their own
   values, as a cached plan for any term reads the notes for a rare one.
 - Over 19K notes (scripts/bench-search.ts): a search 0.5–2.5 ms, or 7 ms
-  for a rare term without trigrams such as `"->"`; similar notes 5–20 ms;
+  for a rare term with no trigrams such as `"->"`; similar notes 5–20 ms;
   quoted-by under 1 ms.
 - The search box is always visible; `/` or Ctrl/Cmd+K focuses it. It
   filters the timeline in place, as you type. The query is in the URL

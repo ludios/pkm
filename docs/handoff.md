@@ -30,7 +30,7 @@ fixed up in a second and a third that night (below):
   pglite-eval's run of the schema tests still passes, skipping five
   which PGlite can't run.
 - Times on this machine, against the imported tweets: pages 3–31 ms,
-  search 0.5–2.5 ms (7 ms for a rare term without trigrams, such as
+  search 0.5–2.5 ms (7 ms for a rare term with no trigrams, such as
   `"->"`), similar notes 5–20 ms, posting 20–30 ms.
 
 The commits went through the five reviewers in AGENTS.md in four
