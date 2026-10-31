@@ -268,16 +268,16 @@
 		left: calc(var(--gutter) - var(--indent));
 	}
 
-	.context {
-		display: block;
-		margin-bottom: 4px;
-		font-size: 14px;
-		color: var(--text-muted);
 	/* Its text is a gutter in, so its bar is too, inside the tint */
 	.focused:global([data-selected])::before {
 		left: calc(var(--gutter) - 12px);
 	}
 
+	.context {
+		display: block;
+		margin-bottom: 4px;
+		font-size: 14px;
+		color: var(--text-muted);
 		text-decoration: none;
 		white-space: nowrap;
 		overflow: hidden;
