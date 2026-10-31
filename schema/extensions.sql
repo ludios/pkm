@@ -1,3 +1,5 @@
+-- Model-output: Claude Opus 5.5
+
 -- These extensions are intentionally installed to `public.` instead of `pkm.`.
 SET search_path TO public;
 
