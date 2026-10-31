@@ -134,8 +134,9 @@
 	}
 
 	async function remove(): Promise<void> {
-		const replies = note.reply_count === 0 ? "" : ` Its ${note.reply_count === 1 ? "reply" : `${note.reply_count} replies`} will move up to what it replies to.`;
-		if (!confirm(`Delete this note?${replies}`)) {
+		const replies = note.reply_count === 1 ? "Its reply" : `Its ${note.reply_count} replies`;
+		const fate    = note.parent_id === null ? `will${note.reply_count === 1 ? "" : " each"} start a thread` : "will move up to what it replies to";
+		if (!confirm(note.reply_count === 0 ? "Delete this note?" : `Delete this note? ${replies} ${fate}.`)) {
 			return;
 		}
 		action_error = null;
