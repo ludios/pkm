@@ -42,7 +42,7 @@
 			<span class="number">Revision {revision.revision}</span>
 			<Time iso={revision.saved_time} full />
 			{#if revision.agent !== null}
-				<span>by {revision.agent}</span>
+				<span class="agent">by {revision.agent}</span>
 			{/if}
 			{#if previous !== undefined && previous.format !== revision.format}
 				<span>{previous.format} → {revision.format}</span>
@@ -92,6 +92,10 @@
 
 	.number {
 		color: var(--edit);
+	}
+
+	.agent {
+		color: var(--agent);
 	}
 
 	.meta button {

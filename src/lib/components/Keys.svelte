@@ -61,8 +61,8 @@
 				{#each keys as [names, does]}
 					<tr>
 						<td>
-							{#each names as name}
-								<kbd>{name}</kbd>
+							{#each names as name, i}
+								{#if i > 0}, {/if}<kbd>{name}</kbd>
 							{/each}
 						</td>
 						<td>{does}</td>
@@ -118,11 +118,16 @@
 
 	kbd {
 		display: inline-block;
-		margin: 1px 6px 1px 0;
+		margin: 1px 0;
 		padding: 0 6px;
 		border: 1px solid var(--rule-strong);
 		border-bottom-width: 2px;
 		border-radius: 3px;
 		background-color: var(--tint);
+	}
+
+	/* After the comma before it */
+	kbd:not(:first-child) {
+		margin-left: 4px;
 	}
 </style>

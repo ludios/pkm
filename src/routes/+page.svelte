@@ -222,7 +222,7 @@
 		{:else}
 			Notes matching
 		{/if}
-		{#each query.include as term, i (i)}<span class="term">{term}</span>{/each}
+		{#each query.include as term, i (i)}<span class="term match">{term}</span>{/each}
 		{#each query.exclude as term, i (i)}<span class="term excluded">{term}</span>{/each}
 		{#if query.from !== null}<span class="term">from {query.from}</span>{/if}
 		{#if query.until !== null}<span class="term">before {query.until}</span>{/if}
@@ -316,20 +316,22 @@
 		color: var(--accent);
 	}
 
-	/* Marked as its matches are */
 	.term {
 		margin-left: 8px;
 		padding: 0 4px;
 		color: var(--text);
-		background-color: var(--mark);
 		border-radius: 2px;
 		text-transform: none;
 		letter-spacing: normal;
 		font-size: 13px;
 	}
 
+	/* A word to find, marked as what matches it is */
+	.match {
+		background-color: var(--mark);
+	}
+
 	.excluded {
-		background-color: transparent;
 		text-decoration: line-through;
 	}
 </style>
