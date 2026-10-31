@@ -4,9 +4,9 @@
 -- a timeline page of 20 notes writes 20 rows, all with the same view_time.
 -- A page which shows a note the same way twice, e.g. transcluded into two
 -- notes, has one row; write with ON CONFLICT DO NOTHING. Deliberately no
--- session: logging out deletes it. Deleted along with the note. Rows are
--- many and never change, so no history, and columns are ordered by size,
--- 8-byte first, to avoid padding.
+-- session: logging out deletes it. Deleted along with the note's row. Rows
+-- are many and never change, so no history, and columns are ordered by
+-- size, 8-byte first, to avoid padding.
 CREATE TABLE viewings (
 	-- Who was shown the note
 	viewer_id      bigint       NOT NULL REFERENCES users (id),
@@ -25,7 +25,7 @@ CREATE TABLE viewings (
 	PRIMARY KEY (viewer_id, view_time, note_id, via)
 );
 
--- For a note's history of viewings, and for deleting a note
+-- For a note's history of viewings, and for removing a note's row
 CREATE INDEX viewings_note_id_view_time_index ON viewings (note_id, view_time);
 
 CREATE TRIGGER viewings_check_update

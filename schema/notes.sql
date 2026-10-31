@@ -1,9 +1,9 @@
 -- Model-output: Claude Opus 5.5
 
 -- A note a user wrote, edited in place; notes_history keeps every earlier
--- version, so notes__as_of(t) shows a note as it was at time t. A note may
--- be deleted; its versions remain in notes_history. A note with replies
--- can't be deleted until they're moved, e.g. to its parent.
+-- version, so notes__as_of(t) shows a note as it was at time t. Deleting a
+-- note sets its delete_time rather than removing its row, so that its
+-- replies still reply to it, and its thread stays in one piece.
 --
 -- A thread is a note and its replies, their replies, and so on. Deliberately
 -- no thread id: it would have to be rewritten for every reply whenever a
@@ -40,6 +40,11 @@ CREATE TABLE notes (
 	-- format or body must set it; it can't change otherwise.
 	agent       text         CHECK (agent ~ '\A[a-z0-9]([-.a-z0-9]{0,62}[a-z0-9])?\Z'),
 
+	-- When the owner deleted the note, or NULL. Every reader but a thread treats a
+	-- deleted note as missing; a thread shows where it was, while a note below it isn't
+	-- deleted. Setting it back to NULL undeletes the note.
+	delete_time timestamptz,
+
 	-- For the foreign keys which keep a thread, or a tweet and its note, within one owner
 	UNIQUE (owner_id, id),
 	FOREIGN KEY (owner_id, parent_id) REFERENCES notes (owner_id, id)
@@ -55,7 +60,7 @@ CREATE INDEX notes_history_id_revision_index ON notes_history (id, revision);
 -- transaction, which share birth_time, so the timeline can be paged by (birth_time, id)
 CREATE INDEX notes_owner_id_birth_time_id_index ON notes (owner_id, birth_time, id);
 
--- For a note's replies, and for deleting a note; most notes reply to none
+-- For a note's replies, and for removing a note's row; most notes reply to none
 CREATE INDEX notes_parent_id_index ON notes (parent_id) WHERE parent_id IS NOT NULL;
 
 -- For finding notes by what their bodies contain, with ILIKE or ~: searches,
@@ -72,6 +77,13 @@ CREATE TRIGGER notes_check_update
 		OLD.birth_time != NEW.birth_time
 	)
 	EXECUTE FUNCTION raise_exception('cannot change id, owner_id, or birth_time');
+
+-- A deleted note stays as it was, unless it's undeleted
+CREATE TRIGGER notes_check_deleted
+	BEFORE UPDATE ON notes
+	FOR EACH ROW
+	WHEN (OLD.delete_time IS NOT NULL AND NEW.delete_time IS NOT NULL)
+	EXECUTE FUNCTION raise_exception('cannot change a deleted note');
 
 CREATE TRIGGER notes_check_insert
 	BEFORE INSERT ON notes

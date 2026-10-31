@@ -11,8 +11,8 @@ CREATE TABLE gists (
 	owner_id  bigint  NOT NULL REFERENCES users (id),
 	-- GitHub's id for the gist, as in its URL: hex, or for the oldest gists, decimal, such as 220583
 	id        text    NOT NULL CHECK (id ~ '\A[0-9a-f]{1,40}\Z'),
-	-- The note it was imported as; NULL once that note is deleted, so that
-	-- importing the gist again doesn't bring it back
+	-- The note it was imported as, even once deleted; NULL once that note's row is
+	-- removed, so that importing the gist again doesn't bring it back
 	note_id   int,
 	-- The gist object from GitHub's API, with the whole of each file's content
 	gist      jsonb   NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE gists (
 	PRIMARY KEY (owner_id, id)
 );
 
--- For the gist a note came from, and for deleting a note
+-- For the gist a note came from, and for removing a note's row
 CREATE UNIQUE INDEX gists_note_id_index ON gists (note_id);
 
 CREATE TRIGGER gists_check_insert
@@ -62,8 +62,8 @@ CREATE TABLE gist_comments (
 	gist_id   text    NOT NULL,
 	-- GitHub's id for the comment, as in its URL's #gistcomment-<id>
 	id        bigint  NOT NULL CHECK (id >= 1),
-	-- The note it was imported as; NULL once that note is deleted, so that
-	-- importing the gist again doesn't bring it back
+	-- The note it was imported as, even once deleted; NULL once that note's row is
+	-- removed, so that importing the gist again doesn't bring it back
 	note_id   int,
 	-- The comment object from GitHub's API
 	comment   jsonb   NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE gist_comments (
 	PRIMARY KEY (owner_id, id)
 );
 
--- For the comment a note came from, and for deleting a note
+-- For the comment a note came from, and for removing a note's row
 CREATE UNIQUE INDEX gist_comments_note_id_index ON gist_comments (note_id);
 
 -- For a gist's comments, and for deleting a gist

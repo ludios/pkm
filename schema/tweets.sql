@@ -14,8 +14,8 @@ CREATE TABLE tweets (
 	owner_id  bigint  NOT NULL REFERENCES users (id),
 	-- Twitter's id for the tweet, as in its URL
 	id        bigint  NOT NULL CHECK (id >= 1),
-	-- The note it was imported as; NULL once that note is deleted, so that
-	-- importing a later archive doesn't bring it back
+	-- The note it was imported as, even once deleted; NULL once that note's row is
+	-- removed, so that importing a later archive doesn't bring it back
 	note_id   int,
 	-- The tweet object from the archive's data/tweets.js, as it was there
 	tweet     jsonb   NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE tweets (
 	PRIMARY KEY (owner_id, id)
 );
 
--- For the tweet a note came from, and for deleting a note
+-- For the tweet a note came from, and for removing a note's row
 CREATE UNIQUE INDEX tweets_note_id_index ON tweets (note_id);
 
 CREATE TRIGGER tweets_check_insert

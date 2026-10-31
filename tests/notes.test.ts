@@ -87,6 +87,24 @@ describe("notes", () => {
 		}
 	});
 
+	it("forbids changing a deleted note, but lets it be undeleted", async () => {
+		const parent = await insert_note(sql, owner_id, "a thread");
+		const id     = await insert_note(sql, owner_id, "deleted soon", "text", parent);
+		await sql`UPDATE pkm.notes SET delete_time = now() WHERE id = ${id}`;
+		for (const assignment of [
+			sql`body = 'changed'`,
+			sql`parent_id = NULL`,
+			sql`delete_time = delete_time + interval '1 day'`,
+		]) {
+			await expect(sql`UPDATE pkm.notes SET ${assignment} WHERE id = ${id}`).rejects.toMatchObject({
+				message: "cannot change a deleted note",
+			});
+		}
+		await sql`UPDATE pkm.notes SET delete_time = NULL WHERE id = ${id}`;
+		await sql`UPDATE pkm.notes SET body = 'changed' WHERE id = ${id}`;
+		expect(await sql`SELECT parent_id, body, delete_time FROM pkm.notes WHERE id = ${id}`).toEqual([{ parent_id: parent, body: "changed", delete_time: null }]);
+	});
+
 	it("rejects an unknown format", async () => {
 		await expect(insert_note(sql, owner_id, "{\\rtf1}", "rtf")).rejects.toMatchObject({
 			constraint_name: "notes_format_check",
@@ -192,7 +210,7 @@ describe("threads", () => {
 		});
 	});
 
-	it("forbids deleting a note with replies", async () => {
+	it("forbids removing the row of a note with replies", async () => {
 		const root  = await insert_note(sql, owner_id, "root");
 		const child = await insert_note(sql, owner_id, "child", "text", root);
 		await expect(sql`DELETE FROM pkm.notes WHERE id = ${root}`).rejects.toMatchObject({
