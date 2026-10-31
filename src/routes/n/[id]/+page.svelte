@@ -158,7 +158,8 @@
 {#if quoting.notes.length > 0}
 	<h2 class="label">Quoted by</h2>
 	{#each quoting.notes as note (note.id)}
-		<NoteView {note} store={quoting} terms={[]} context={null} />
+		<!-- Their store is the page's other one, so a change to one reloads both -->
+		<NoteView {note} store={quoting} terms={[]} context={null} onmoved={() => refreshAll()} ondeleted={() => refreshAll()} />
 	{/each}
 {/if}
 
