@@ -3,7 +3,7 @@
 import { A } from "ayy";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { gist_body, import_gist, type Gist, type GistComment } from "../src/lib/server/gist.ts";
+import { import_gist, type Gist, type GistComment } from "../src/lib/server/gist.ts";
 import { delete_note, get_notes, move_note, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
@@ -96,24 +96,10 @@ describe("import_gist", () => {
 		expect(row!["parent_id"]).toBe(members.find((m) => m.birth_time.startsWith("2023-03-01T01"))?.id);
 	});
 
-	it("goes on from a thread which an import made before it kept gists, and the comments it brought in", async () => {
-		const g = gist(4);
-		const [c1, c2, c3] = comments(g, 3);
-		/** @returns a note written at `time`, as the import used to write them */
-		const legacy = async (time: string, body: string, parent_id: number | null) => (await sql`
-			INSERT INTO pkm.notes (owner_id, birth_time, parent_id, format, body)
-			VALUES (${owner_id}, ${time}, ${parent_id}, 'markdown', ${body})
-			RETURNING id
-		`)[0]!["id"] as number;
-		const root  = await legacy(g.created_at, gist_body(g), null);
-		const first = await legacy(c1!.created_at, c1!.body, root);
-		await delete_note(sql, owner_id, await legacy(c2!.created_at, c2!.body, first));
-
-		expect(await import_gist(sql, owner_id, { gist: g, comments: [c1!, c2!, c3!] })).toEqual({ root_id: root, imported: 1, already: 2 });
-		const recorded = await sql`SELECT id::int, note_id FROM pkm.gist_comments WHERE gist_id = ${g.id} ORDER BY id`;
-		const third = recorded[2]!["note_id"] as number;
-		expect(recorded).toEqual([{ id: c1!.id, note_id: first }, { id: c2!.id, note_id: null }, { id: c3!.id, note_id: third }]);
-		expect(await bodies(root)).toEqual([gist_body(g), "comment 1", "comment 3"]);
-		expect(await import_gist(sql, owner_id, { gist: g, comments: [c1!, c2!, c3!] })).toEqual({ root_id: root, imported: 0, already: 3 });
+	it("imports a comment written in the gist's second, and one GitHub listed twice once", async () => {
+		const g = gist(6);
+		const [comment] = comments(g, 1);
+		const prompt = { ...comment!, id: 6100, created_at: g.created_at, body: "first!" };
+		expect(await import_gist(sql, owner_id, { gist: g, comments: [prompt, comment!, comment!] })).toMatchObject({ imported: 2, already: 1 });
 	});
 });

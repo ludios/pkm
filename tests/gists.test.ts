@@ -62,7 +62,7 @@ describe("gists and gist_comments", () => {
 		await expect(insert_gist("b2", note_id, { id: "b2" })).rejects.toMatchObject({ column_name: "html_url" });
 		await insert_gist("b2", note_id);
 		for (const comment of [{ id: 3 }, {}, { id: "21x" }]) {
-			await expect(insert_comment("b2", 21, null, comment)).rejects.toMatchObject({ constraint_name: "gist_comments_check" });
+			await expect(insert_comment("b2", 21, note_id, comment)).rejects.toMatchObject({ constraint_name: "gist_comments_check" });
 		}
 	});
 
@@ -73,10 +73,10 @@ describe("gists and gist_comments", () => {
 		}
 	});
 
-	it("must have a note when a gist is inserted, but a comment needn't", async () => {
+	it("must have a note when inserted", async () => {
 		await expect(insert_gist("c1", null)).rejects.toMatchObject({ message: "a new gist must have a note" });
 		await insert_gist("c1", await insert_note(sql, owner_id, "a gist"));
-		await insert_comment("c1", 31, null);
+		await expect(insert_comment("c1", 31, null)).rejects.toMatchObject({ message: "a new comment must have a note" });
 	});
 
 	it("forbid changing a gist or a comment, or pointing at another note", async () => {
@@ -116,7 +116,7 @@ describe("gists and gist_comments", () => {
 
 	it("take a gist's comments along when it's deleted", async () => {
 		await insert_gist("f1", await insert_note(sql, owner_id, "a gist"));
-		await insert_comment("f1", 61, null);
+		await insert_comment("f1", 61, await insert_note(sql, owner_id, "hello"));
 		await sql`DELETE FROM pkm.gists WHERE id = 'f1'`;
 		expect(await sql`SELECT FROM pkm.gist_comments WHERE id = 61`).toHaveLength(0);
 	});

@@ -63,9 +63,7 @@ CREATE TABLE gist_comments (
 	-- GitHub's id for the comment, as in its URL's #gistcomment-<id>
 	id        bigint  NOT NULL CHECK (id >= 1),
 	-- The note it was imported as; NULL once that note is deleted, so that
-	-- importing the gist again doesn't bring it back. Also NULL for a comment
-	-- which an import made before this table existed brought in, and whose
-	-- note was deleted before a later import recorded the comment here.
+	-- importing the gist again doesn't bring it back
 	note_id   int,
 	-- The comment object from GitHub's API
 	comment   jsonb   NOT NULL,
@@ -81,6 +79,12 @@ CREATE UNIQUE INDEX gist_comments_note_id_index ON gist_comments (note_id);
 
 -- For a gist's comments, and for deleting a gist
 CREATE INDEX gist_comments_owner_id_gist_id_index ON gist_comments (owner_id, gist_id);
+
+CREATE TRIGGER gist_comments_check_insert
+	BEFORE INSERT ON gist_comments
+	FOR EACH ROW
+	WHEN (NEW.note_id IS NULL)
+	EXECUTE FUNCTION raise_exception('a new comment must have a note');
 
 CREATE TRIGGER gist_comments_check_update
 	BEFORE UPDATE ON gist_comments

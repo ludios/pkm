@@ -47,10 +47,6 @@ AGENTS.md says. Left as they are, on purpose:
   as searches.
 - Making the FK from parent_id DEFERRABLE, for a future sync which
   copies notes in id order.
-- import-gist still knows a thread imported before `gists` existed by its
-  first note's time and URL, and its comments by their times, scanning
-  notes_history, which has no index on birth_time; once each such gist
-  has been imported again, record_gist can lose that part.
 - A thread page's draft is named by the thread's first note; if that
   changes from another tab, the draft is left under the old name.
 - dda1d1b and 89f60fa each hold two changes which should have been
