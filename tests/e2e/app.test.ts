@@ -86,6 +86,11 @@ async function api_request(method: "POST" | "PATCH", path: string, input: object
 	}, path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
 }
 
+/** @returns the id of a note posted from the page */
+async function post_note(body: string, parent_id: number | null): Promise<number> {
+	return (await api_request("POST", "/api/notes", { body, parent_id })).note!.id;
+}
+
 /** Holds back the page's requests which `matches` until the test lets them go on, or fails them */
 class HeldRequests {
 	/** The page whose requests it holds, which stays its own though a later test has another */
@@ -587,6 +592,46 @@ describe("threads", () => {
 		await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
 		await page.waitForNetworkIdle();
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
+	});
+
+	it("nests each reply under its parent when asked, from note to note", async () => {
+		// Any page of the app's, to post from
+		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
+		const beans = await post_note("Where to plant the beans", null);
+		const sun   = await post_note("By the fence, for the sun", beans);
+		const shade = await post_note("Under the apple tree", beans);
+		const pole  = await post_note("With a pole to climb", sun);
+		/** @returns the thread's notes as shown: their ids, how far in each one's text starts, and whether it says what it replies to */
+		const shown = () => page.$$eval(".thread article.note", (e) => e.map((a) => [
+			Number(a.id.slice(1)),
+			a.querySelector(".body")!.getBoundingClientRect().left - a.parentElement!.getBoundingClientRect().left,
+			a.querySelector(".context") !== null,
+		]));
+
+		await page.goto(`${base}/n/${beans}`, { waitUntil: "networkidle0" });
+		expect(await shown()).toEqual([[beans, 0, false], [sun, 0, false], [shade, 0, true], [pole, 0, true]]);
+
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(".layout a", (a) => (a as HTMLElement).click())]);
+		expect(new URL(page.url()).search).toBe("?thread=nest");
+		expect(await shown()).toEqual([[beans, 0, false], [sun, 16, false], [pole, 32, false], [shade, 16, false]]);
+
+		// Its notes' links keep them nested
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(`#n${pole} .meta a`, (a) => (a as HTMLElement).click())]);
+		expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/n/${pole}?thread=nest`);
+		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, pole, shade]);
+
+		// Continuing the thread from its newest note, which isn't the last shown, says where the note went
+		await page.keyboard.press("n");
+		await page.keyboard.type("Beans like it warm");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelectorAll(".thread article.note").length === 5);
+		const [warm, indent] = (await shown())[3]!;
+		expect(indent).toBe(48);
+		expect(await page.$eval(".thread .more a", (a) => a.getAttribute("href"))).toBe(`#n${warm}`);
+
+		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(".layout a", (a) => (a as HTMLElement).click())]);
+		expect(new URL(page.url()).search).toBe("?thread=flat");
+		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, shade, pole, warm]);
 	});
 });
 

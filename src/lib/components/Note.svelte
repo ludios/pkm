@@ -16,6 +16,10 @@
 		context:  Note | "missing" | null;
 		/** The note a thread page is about */
 		focused?: boolean;
+		/** How many notes above it it's nested under, as a thread page can show replies */
+		depth?:   number;
+		/** For its links to notes of its thread: a note's path; a thread page gives one which shows the thread as it does */
+		path_of?: (id: number) => string;
 		/** A search's terms, to mark */
 		terms:    string[];
 		/** Called after the note moved, e.g. so a thread page can reload */
@@ -24,7 +28,7 @@
 		ondeleted?: () => void;
 	}
 
-	let { note, store, context, focused = false, terms, onmoved, ondeleted }: Props = $props();
+	let { note, store, context, focused = false, depth = 0, path_of = note_path, terms, onmoved, ondeleted }: Props = $props();
 
 	let replying = $state(false);
 	let editing  = $state(false);
@@ -145,11 +149,11 @@
 	}
 </script>
 
-<article class="note" class:focused id="n{note.id}">
+<article class="note" class:focused class:nested={depth > 0} style:--depth={depth} id="n{note.id}">
 	{#if context === "missing"}
 		<div class="context">↳ replying to a note which is gone</div>
 	{:else if context !== null}
-		<a class="context" href={note_path(context.id)}>↳ {excerpt(context.body) || "…"}</a>
+		<a class="context" href={path_of(context.id)}>↳ {excerpt(context.body) || "…"}</a>
 	{/if}
 
 	{#if editing}
@@ -179,7 +183,7 @@
 
 	{#if !editing}
 		<div class="meta label">
-			<a class="time" href={note_path(note.id)} data-key="o"><Time iso={note.birth_time} full={focused} /></a>
+			<a class="time" href={path_of(note.id)} data-key="o"><Time iso={note.birth_time} full={focused} /></a>
 			{#if note.agent !== null}
 				<span class="agent">by {note.agent}</span>
 			{/if}
@@ -220,9 +224,25 @@
 
 <style>
 	.note {
+		/* Nested under `--depth` notes, a step in for each */
+		--step:   16px;
+		--indent: calc(var(--depth) * var(--step));
 		position: relative;
+		margin-left: var(--indent);
 		padding: 14px 0 10px;
 		border-bottom: 1px solid var(--rule);
+	}
+
+	/* A hairline down from each note it's nested under, through its own bottom rule */
+	.nested::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: -1px;
+		left: calc(-1 * var(--indent));
+		width: var(--indent);
+		background-image: repeating-linear-gradient(to right, var(--rule) 0 1px, transparent 1px var(--step));
+		pointer-events: none;
 	}
 
 	/* Chosen with j and k (see +layout.svelte): a bar in the gutter, inset from the rules */
@@ -238,9 +258,14 @@
 
 	.focused {
 		background-color: var(--tint);
-		margin: 0 calc(-1 * var(--gutter));
+		margin-left: calc(var(--indent) - var(--gutter));
+		margin-right: calc(-1 * var(--gutter));
 		padding-left: var(--gutter);
 		padding-right: var(--gutter);
+	}
+
+	.focused.nested::after {
+		left: calc(var(--gutter) - var(--indent));
 	}
 
 	.context {

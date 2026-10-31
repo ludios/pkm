@@ -1,11 +1,13 @@
 <!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { afterNavigate, goto, refreshAll } from "$app/navigation";
+	import { page } from "$app/state";
 	import { api } from "#lib/client/api.ts";
 	import { move_draft } from "#lib/client/drafts.ts";
 	import { NoteStore } from "#lib/client/store.svelte.ts";
 	import Composer from "#lib/components/Composer.svelte";
 	import NoteView from "#lib/components/Note.svelte";
+	import { nest, type Nested } from "#lib/nest.ts";
 	import { excerpt, note_path, type Note, type NoteTime, type Related } from "#lib/note.ts";
 	import type { PageProps } from "./$types";
 
@@ -23,12 +25,22 @@
 	 */
 	const newest  = $derived([...store.notes, ...(store.last_added ? [store.last_added] : [])].reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
 
+	/** How the page shows the thread: "flat", oldest first, or "nest", each reply under its parent */
+	const layout = $derived(page.url.searchParams.get("thread") === "nest" ? "nest" : "flat");
+	/** The thread's notes in the order shown */
+	const rows   = $derived<Nested<Note>[]>(layout === "nest" ? nest(store.notes) : store.notes.map((note) => ({ note, depth: 0 })));
+
+	/** @returns the path of a note's page, showing its thread as this page does */
+	function path_of(id: number): string {
+		return layout === "nest" ? `${note_path(id)}?thread=nest` : note_path(id);
+	}
+
 	/**
-	 * @param i the note's index in the thread
-	 * @returns what it replies to, if that isn't the note just above it
+	 * @param i the note's index in the rows
+	 * @returns what it replies to, unless it's nested under that or follows it
 	 */
-	function context_of(note: Note, i: number): Note | "missing" | null {
-		if (note.parent_id === null || note.parent_id === store.notes[i - 1]?.id) {
+	function context_of({ note, depth }: Nested<Note>, i: number): Note | "missing" | null {
+		if (note.parent_id === null || depth > 0 || note.parent_id === rows[i - 1]?.note.id) {
 			return null;
 		}
 		return store.find(note.parent_id) ?? "missing";
@@ -75,7 +87,7 @@
 	/** Deleting a note can split the thread, if it had several replies, so the page reloads */
 	function deleted(note: Note): void {
 		if (note.id === data.id) {
-			void goto(note.parent_id === null ? "/" : note_path(note.parent_id), { replace: true });
+			void goto(note.parent_id === null ? "/" : path_of(note.parent_id), { replace: true });
 		} else {
 			void refreshAll();
 		}
@@ -86,34 +98,49 @@
 	<title>{focused ? excerpt(focused.body, 60) : "Note"} · pkm</title>
 </svelte:head>
 
+{#if store.notes.length > 1}
+	<p class="layout label">
+		{#if layout === "nest"}
+			<a href="?thread=flat">Flatten replies</a>
+		{:else}
+			<a href="?thread=nest">Nest replies</a>
+		{/if}
+	</p>
+{/if}
+
 <div class="thread">
 	{#if data.thread.previous_id !== null}
 		<p class="more label">
 			{data.thread.before} earlier notes:
-			<a href={note_path(data.thread.previous_id)}>the ones before these</a> ·
-			<a href={note_path(data.thread.first.id)}>the first</a>
+			<a href={path_of(data.thread.previous_id)}>the ones before these</a> ·
+			<a href={path_of(data.thread.first.id)}>the first</a>
 		</p>
 	{/if}
-	{#each store.notes as note, i (note.id)}
+	{#each rows as row, i (row.note.id)}
 		<NoteView
-			{note}
+			note={row.note}
 			{store}
 			terms={[]}
-			context={context_of(note, i)}
-			focused={note.id === data.id}
+			context={context_of(row, i)}
+			focused={row.note.id === data.id}
+			depth={row.depth}
+			{path_of}
 			onmoved={() => refreshAll()}
-			ondeleted={() => deleted(note)}
+			ondeleted={() => deleted(row.note)}
 		/>
 	{/each}
 	{#if data.thread.next_id !== null}
 		<p class="more label">
 			{data.thread.after} later notes:
-			<a href={note_path(data.thread.next_id)}>the ones after these</a> ·
-			<a href={note_path(data.thread.end.id)}>the newest</a>
+			<a href={path_of(data.thread.next_id)}>the ones after these</a> ·
+			<a href={path_of(data.thread.end.id)}>the newest</a>
 		</p>
 	{/if}
 	{#if store.last_added !== null && !store.notes.some((n) => n.id === store.last_added?.id)}
-		<p class="more label">Posted, after the notes shown · <a href={note_path(store.last_added.id)}>see it</a></p>
+		<p class="more label">Posted, after the notes shown · <a href={path_of(store.last_added.id)}>see it</a></p>
+	{:else if store.last_added !== null && rows.at(-1)?.note.id !== store.last_added.id}
+		<!-- Nested under a note further up than the last -->
+		<p class="more label">Posted, further up · <a href="#n{store.last_added.id}">see it</a></p>
 	{/if}
 </div>
 
@@ -130,6 +157,19 @@
 {/if}
 
 <style>
+	.layout {
+		margin: 12px 0 0;
+		text-align: right;
+	}
+
+	.layout a {
+		text-decoration: none;
+	}
+
+	.layout a:hover {
+		text-decoration: underline;
+	}
+
 	.thread {
 		padding-top: 4px;
 	}
