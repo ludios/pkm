@@ -20,7 +20,7 @@ export interface Note {
 	body:        string;
 	/** The agent which wrote this revision, or null for the owner */
 	agent:       string | null;
-	/** How many notes reply to this one directly */
+	/** How many notes which aren't deleted reply to this one directly */
 	reply_count: number;
 	/** The URL of what the note was imported from: a tweet, a gist, or a gist's comment; null for a note written here, or whose import's record was deleted */
 	orig:        string | null;
@@ -59,7 +59,7 @@ export interface Cursor {
  * its notes reply to, and the ones they transclude, two deep.
  */
 export interface Related {
-	/** Notes by id. An id which a note refers to but which is missing here doesn't exist. */
+	/** Notes by id. An id which a note refers to but which is missing here doesn't exist, or is deleted. */
 	notes:       Record<number, Note>;
 	/** The note which each imported tweet became, by tweet id; a tweet missing here wasn't imported */
 	tweet_notes: Record<string, number>;

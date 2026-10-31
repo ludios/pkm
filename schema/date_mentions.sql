@@ -5,10 +5,11 @@
 -- the agenda: readers join on notes.revision = note_revision, so a note's
 -- dates are missing between an edit and the scan of its new revision, and
 -- scans of earlier revisions are ignored until the application deletes
--- them. The notes with no scan of their current revision are the queue. To
--- rescan after improving the extractor, replace the scans with an older
--- scan_time, deleting and inserting each in one transaction, so the agenda
--- keeps the old dates meanwhile.
+-- them; readers skip deleted notes too. The notes which aren't deleted and
+-- have no scan of their current revision are the queue. To rescan after
+-- improving the extractor, replace the scans with an older scan_time,
+-- deleting and inserting each in one transaction, so the agenda keeps the
+-- old dates meanwhile.
 --
 -- Deliberately no foreign key to notes (id, revision): it would make revision
 -- a key column, so every edit would take the row lock which conflicts with
