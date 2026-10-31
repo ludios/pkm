@@ -69,7 +69,7 @@ describe("import_gist", () => {
 		expect(members.map((m) => orig.get(m.id))).toEqual([g.html_url, `${g.html_url}?permalink_comment_id=5001#gistcomment-5001`]);
 	});
 
-	it("doesn't bring back a comment whose note was deleted, nor the gist's note, and goes on below the comments left", async () => {
+	it("doesn't bring back a comment whose note was deleted, and goes on below the newest note left under the gist's", async () => {
 		const g = gist(2);
 		const { root_id } = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 2) });
 		A(root_id !== null);

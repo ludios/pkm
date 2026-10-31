@@ -119,8 +119,7 @@ export interface GistReport {
  * Import a gist as a thread, or continue the thread an earlier import of it
  * made with the comments written since. New comments continue from the
  * newest note below the gist's note, deleted or not, wherever it was moved;
- * or once that note's row is removed, below the newest of its comments'
- * notes left; or with none left, they start a thread.
+ * if an operator removed that note's row, they start a thread.
  *
  * @param gist     the gist, as fetch_gist gives it, kept beside its note
  * @param comments every comment on it, oldest first, as fetch_gist gives them
@@ -146,22 +145,12 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 		const rows = await tx`SELECT id::text FROM pkm.gist_comments WHERE owner_id = ${owner_id} AND gist_id = ${gist.id}`;
 		const known = new Set(rows.map((row) => Number(row["id"])));
 
-		/** The note which new comments go below */
-		let anchor = root_id;
-		if (anchor === null) {
-			const [comment] = await tx`
-				SELECT n.id FROM pkm.gist_comments AS c JOIN pkm.notes AS n ON n.id = c.note_id
-				WHERE c.owner_id = ${owner_id} AND c.gist_id = ${gist.id}
-				ORDER BY n.birth_time DESC, n.id DESC LIMIT 1
-			`;
-			anchor = (comment?.["id"] as number | undefined) ?? null;
-		}
 		/** The note which the next new comment replies to, or null for none */
 		let last_id: number | null = null;
-		if (anchor !== null) {
+		if (root_id !== null) {
 			const [newest] = await tx`
 				WITH RECURSIVE below AS (
-					SELECT id FROM pkm.notes WHERE id = ${anchor}
+					SELECT id FROM pkm.notes WHERE id = ${root_id}
 					UNION ALL
 					SELECT n.id FROM pkm.notes AS n JOIN below ON n.parent_id = below.id
 				)
