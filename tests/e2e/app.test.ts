@@ -399,6 +399,23 @@ describe("writing", () => {
 		await page.keyboard.press("Escape");
 		expect(await labels()).toBe("Reply, Quote, Edit, Delete");
 	});
+
+	it("deletes a note once that's confirmed, and not while a reply to it is open", async () => {
+		await page.goto(base, { waitUntil: "networkidle0" });
+		const id = await post_note("Thin the radishes", null);
+		await page.reload({ waitUntil: "networkidle0" });
+		await act(await article(id), "Reply");
+		expect(await page.$$eval(`#n${id} .meta button:disabled`, (buttons) => buttons.map((b) => b.textContent))).toEqual(["Delete"]);
+		await page.keyboard.press("Escape");
+
+		page.once("dialog", (dialog) => void dialog.dismiss());
+		await act(await article(id), "Delete");
+		expect(await page.$(`#n${id}`)).not.toBeNull();
+
+		page.once("dialog", (dialog) => void dialog.accept());
+		await act(await article(id), "Delete");
+		await page.waitForFunction((gone) => document.getElementById(`n${gone}`) === null, {}, id);
+	});
 });
 
 describe("finding", () => {
@@ -587,7 +604,7 @@ describe("threads", () => {
 		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 		const patience = await page.$$eval(".thread article.note", (e) => e.at(-1)!.id);
 		page.once("dialog", (dialog) => void dialog.accept());
-		await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>(".meta button")].find((b) => b.textContent === "Delete")!.click());
+		await act((await page.$(`#${patience}`))!, "Delete");
 		await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
 		await page.waitForNetworkIdle();
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);

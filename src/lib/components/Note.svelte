@@ -196,7 +196,8 @@
 				<button type="button" class="label-button" data-key="r" onclick={toggle_replying}>Reply{reply_drafted && !replying ? " · draft" : ""}</button>
 				<button type="button" class="label-button" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
 				<button type="button" class="label-button" data-key="e" onclick={start_editing}>Edit{edit_drafted === null ? "" : " · draft"}</button>
-				<button type="button" class="label-button" onclick={remove}>Delete</button>
+				<!-- Not while a reply to the note is being written or sent -->
+				<button type="button" class="label-button" disabled={replying} onclick={remove}>Delete</button>
 			</span>
 		</div>
 	{/if}
