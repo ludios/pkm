@@ -17,6 +17,6 @@
 		"noPropertyAccessFromIndexSignature": true,
 		"noFallthroughCasesInSwitch": true,
 	},
-	"include": ["src", "tests", "*"],
+	"include": ["src", "tests", "scripts", "*"],
 	"exclude": ["src/service-worker"],
 }

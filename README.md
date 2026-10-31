@@ -65,6 +65,12 @@ agent should set --agent or PKM_AGENT, so its notes say who wrote them.
 The end-to-end tests make their own database with pg_tmp and start their
 own dev server, so they leave the development database alone.
 
+	node scripts/bench-search.ts           # time searches on a copy of the notes
+
+It copies the notes of the database which the libpq environment names into
+a pg_tmp one with the schema as it is in schema/, so a schema change can be
+measured before it's applied.
+
 ## Deploying
 
 	pnpm build

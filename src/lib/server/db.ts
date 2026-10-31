@@ -11,13 +11,15 @@ const INT8 = 20;
  * (PGHOST, PGDATABASE, PGUSER, ...) describes it. Sessions use UTC, so the
  * timestamps which queries format as text all end in +00:00.
  *
- * @param max the most connections to open at once
+ * @param max      the most connections to open at once
+ * @param onnotice what to do with the notices which the server sends, such
+ *                 as auto_explain's plans; by default, nothing
  * @returns a pool; `end()` it when done
  */
-export function connect(max = 10): postgres.Sql {
+export function connect(max = 10, onnotice: (notice: postgres.Notice) => void = () => {}): postgres.Sql {
 	return postgres({
 		max,
-		onnotice: () => {},
+		onnotice,
 		connection: { TimeZone: "UTC" },
 		types: {
 			// Ids of users and sessions are bigint, but below 1T, so they fit in a
