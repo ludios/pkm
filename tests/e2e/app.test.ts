@@ -367,7 +367,7 @@ describe("writing", () => {
 		await act(await article(id), "Edit");
 		await page.keyboard.type(", and parsley");
 		await page.keyboard.press("Escape");
-		expect(await labels()).toBe("Reply · draft, Quote, Edit · draft");
+		expect(await labels()).toBe("Reply · draft, Quote, Edit · draft, Delete");
 
 		// Changed elsewhere since the edit began
 		expect((await api_request("PATCH", `/api/notes/${id}`, { body: "Basil, not mint", expected_revision: 1 })).status).toBe(200);
@@ -380,7 +380,7 @@ describe("writing", () => {
 		await ctrl_enter();
 		await page.waitForFunction((shown) => document.querySelector(`#n${shown} .composer`) === null, {}, id);
 		expect(await page.$eval(`#n${id} .body`, (e) => e.textContent?.trim())).toBe("Basil by the window, and parsley");
-		expect(await labels()).toBe("Reply · draft, Quote, Edit");
+		expect(await labels()).toBe("Reply · draft, Quote, Edit, Delete");
 
 		// Emptying the reply's box leaves no draft
 		await act(await article(id), "Reply · draft");
@@ -390,14 +390,14 @@ describe("writing", () => {
 		await page.keyboard.up("Control");
 		await page.keyboard.press("Backspace");
 		await page.keyboard.press("Escape");
-		expect(await labels()).toBe("Reply, Quote, Edit");
+		expect(await labels()).toBe("Reply, Quote, Edit, Delete");
 
 		// Nor does an edit typed and undone
 		await act(await article(id), "Edit");
 		await page.keyboard.type("x");
 		await page.keyboard.press("Backspace");
 		await page.keyboard.press("Escape");
-		expect(await labels()).toBe("Reply, Quote, Edit");
+		expect(await labels()).toBe("Reply, Quote, Edit, Delete");
 	});
 });
 
@@ -587,8 +587,7 @@ describe("threads", () => {
 		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 		const patience = await page.$$eval(".thread article.note", (e) => e.at(-1)!.id);
 		page.once("dialog", (dialog) => void dialog.accept());
-		await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>(".meta button")].find((b) => b.textContent === "Edit")!.click());
-		await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Delete")!.click());
+		await page.$eval(`#${patience}`, (a) => [...a.querySelectorAll<HTMLElement>(".meta button")].find((b) => b.textContent === "Delete")!.click());
 		await page.waitForFunction((id) => document.getElementById(id) === null, {}, patience);
 		await page.waitForNetworkIdle();
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
