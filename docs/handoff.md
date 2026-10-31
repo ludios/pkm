@@ -30,7 +30,8 @@ fixed up in a second and a third that night (below):
   pglite-eval's run of the schema tests still passes, skipping five
   which PGlite can't run.
 - Times on this machine, against the imported tweets: pages 3–31 ms,
-  search 10–15 ms, similar notes about 75 ms, posting 20–30 ms.
+  search 0.5–2.5 ms (7 ms for a rare term without trigrams, such as
+  `"->"`), similar notes 5–20 ms, posting 20–30 ms.
 
 The commits went through the five reviewers in AGENTS.md in four
 batches (0b2ebc4..6a81d62, 5a93774..fdfa83a, fdfa83a..fe43dbf,
@@ -183,6 +184,10 @@ The owner chose, on 2026-10-30:
 - On 2026-10-31, `gists` and `gist_comments`, like `tweets`: each
   imported gist's and comment's API JSON beside its note, so that the
   note links back to it and a later import knows a comment by its id.
+- On 2026-10-31, `notes_body_trgm_index` (pg_trgm) for searches, similar
+  notes, and quoted-by; statements planned for their own values
+  (`plan_cache_mode`), without which a one-word search doesn't use it;
+  and scripts/bench-search.ts, which measured both.
 
 The owner then went to sleep, asking for defaults, or what Fable and
 Astra (consulted at the start) agreed on. So, all revisable:
@@ -196,8 +201,8 @@ Astra (consulted at the start) agreed on. So, all revisable:
   but needs a column.
 - New notes are markdown with GitHub-comment line breaks; links only for
   URLs with a scheme (fuzzy linking made links of foo.ts and README.md).
-- Search is substrings, all must match, newest first, by pg_trgm's index
-  of trigrams (notes_body_trgm_index); full-text search would find words.
+- Search is substrings, all must match, newest first; full-text search
+  would find words.
 - Similar notes by substring overlap of the draft's longest words, not
   full-text search, which needed an index to be fast and ranks without IDF.
 - Retweets became notes; deleted tweets didn't; a reply to someone
@@ -291,3 +296,7 @@ What Fable and Astra agreed on in the third session:
   reload with networkidle0 too). Hence a browser context per test.
   Within a test, wait for a response or the DOM, not the network, after
   a navigation which may cut one off.
+- A search timed in psql, with its terms written into the SQL, is
+  planned for them. The app's statements are prepared, and PostgreSQL
+  planned one once for any terms after five runs, until connect() set
+  plan_cache_mode. Time the app's own functions: scripts/bench-search.ts.

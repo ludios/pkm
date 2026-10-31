@@ -11,6 +11,12 @@ const INT8 = 20;
  * (PGHOST, PGDATABASE, PGUSER, ...) describes it. Sessions use UTC, so the
  * timestamps which queries format as text all end in +00:00.
  *
+ * Every statement is planned for its own values, rather than with a plan
+ * cached for any values: how best to find a search's notes depends on its
+ * terms. A common one is found soonest by reading the newest notes until
+ * enough match, a rare one by notes_body_trgm_index. Planning costs a tenth
+ * of a millisecond or so a statement.
+ *
  * @param max      the most connections to open at once
  * @param onnotice what to do with the notices which the server sends, such
  *                 as auto_explain's plans; by default, nothing
@@ -20,7 +26,7 @@ export function connect(max = 10, onnotice: (notice: postgres.Notice) => void = 
 	return postgres({
 		max,
 		onnotice,
-		connection: { TimeZone: "UTC" },
+		connection: { TimeZone: "UTC", plan_cache_mode: "force_custom_plan" },
 		types: {
 			// Ids of users and sessions are bigint, but below 1T, so they fit in a
 			// number; so does any count.
