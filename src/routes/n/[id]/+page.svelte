@@ -36,10 +36,12 @@
 	}
 
 	/**
-	 * @param i the note's index in the rows
+	 * @param row a note, and how many notes above it it's nested under
+	 * @param i   its index in the rows
 	 * @returns what it replies to, unless it's nested under that or follows it
 	 */
-	function context_of({ note, depth }: Nested<Note>, i: number): Note | "missing" | null {
+	function context_of(row: Nested<Note>, i: number): Note | "missing" | null {
+		const { note, depth } = row;
 		if (note.parent_id === null || depth > 0 || note.parent_id === rows[i - 1]?.note.id) {
 			return null;
 		}

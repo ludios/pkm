@@ -16,9 +16,9 @@
 		context:  Note | "missing" | null;
 		/** The note a thread page is about */
 		focused?: boolean;
-		/** How many notes above it it's nested under, as a thread page can show replies */
+		/** How many notes above it it's nested under, a step in for each */
 		depth?:   number;
-		/** For its links to notes of its thread: a note's path; a thread page gives one which shows the thread as it does */
+		/** @returns the path of the page of a note of its thread, for its links to itself and what it replies to */
 		path_of?: (id: number) => string;
 		/** A search's terms, to mark */
 		terms:    string[];
