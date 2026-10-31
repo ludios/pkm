@@ -167,10 +167,11 @@ export async function find_related(sql: Sql, owner_id: number, notes: readonly N
 			}
 		}
 		if (tweet_ids.length > 0) {
+			// A tweet whose note is deleted stays a link to the tweet
 			const rows = await sql`
-				SELECT id::text, note_id
-				FROM pkm.tweets
-				WHERE owner_id = ${owner_id} AND id = ANY (${tweet_ids}::bigint[]) AND note_id IS NOT NULL
+				SELECT t.id::text, t.note_id
+				FROM pkm.tweets AS t JOIN pkm.notes AS n ON n.id = t.note_id
+				WHERE t.owner_id = ${owner_id} AND t.id = ANY (${tweet_ids}::bigint[]) AND n.delete_time IS NULL
 			`;
 			for (const row of rows) {
 				related.tweet_notes[row["id"] as string] = row["note_id"] as number;

@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { get_note } from "../src/lib/server/notes.ts";
+import { delete_note, find_related, get_note } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -43,6 +43,15 @@ describe("tweets", () => {
 		await sql`DELETE FROM pkm.notes WHERE id = ${note_id}`;
 		const [row] = await sql`SELECT note_id, tweet ->> 'full_text' AS text FROM pkm.tweets WHERE id = 1207732523716902912`;
 		expect(row).toEqual({ note_id: null, text: "hello" });
+	});
+
+	it("stay links to the tweet in other notes once their note is deleted", async () => {
+		const note_id = await insert_note(sql, owner_id, "a tweet");
+		await insert_tweet("1300000000000000001", note_id);
+		const quoting = await get_note(sql, owner_id, await insert_note(sql, owner_id, "https://x.com/someone/status/1300000000000000001"));
+		expect((await find_related(sql, owner_id, [quoting], [])).tweet_notes).toEqual({ "1300000000000000001": note_id });
+		await delete_note(sql, owner_id, note_id);
+		expect(await find_related(sql, owner_id, [quoting], [])).toEqual({ notes: {}, tweet_notes: {} });
 	});
 
 	it("reject a tweet whose id_str is not its id", async () => {
