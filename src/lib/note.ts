@@ -22,6 +22,8 @@ export interface Note {
 	agent:       string | null;
 	/** How many notes reply to this one directly */
 	reply_count: number;
+	/** The URL of what the note was imported from: a tweet, a gist, or a gist's comment; null for a note written here */
+	orig:        string | null;
 }
 
 /** A note's format and body as one change to them left it */

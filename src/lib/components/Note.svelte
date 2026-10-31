@@ -190,6 +190,9 @@
 			{#if note.revision > 1}
 				<a href={revisions_path(note.id)}>Edited</a>
 			{/if}
+			{#if note.orig !== null}
+				<a href={note.orig} target="_blank" rel="noopener noreferrer">Orig</a>
+			{/if}
 			{#if note.reply_count > 0 && store.options.order === "newest"}
 				<a class="replies" href={note_path(note.id)}>{note.reply_count} {note.reply_count === 1 ? "reply" : "replies"}</a>
 			{/if}

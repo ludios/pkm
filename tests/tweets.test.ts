@@ -2,6 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
+import { get_note } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -29,6 +30,13 @@ async function insert_tweet(id: string, note_id: number | null, tweet: object = 
 }
 
 describe("tweets", () => {
+	it("give their note the tweet's URL as where it came from", async () => {
+		const note_id = await insert_note(sql, owner_id, "hello");
+		expect((await get_note(sql, owner_id, note_id)).orig).toBeNull();
+		await insert_tweet("1003548649618591744", note_id);
+		expect((await get_note(sql, owner_id, note_id)).orig).toBe("https://x.com/i/status/1003548649618591744");
+	});
+
 	it("keep the tweet when its note is deleted", async () => {
 		const note_id = await insert_note(sql, owner_id, "hello");
 		await insert_tweet("1207732523716902912", note_id);

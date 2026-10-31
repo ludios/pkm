@@ -133,13 +133,15 @@ Delayed: attachments and images, previews of URLs, the agenda
 - `/login`, `/logout`.
 
 Each note: its body; a meta line with its time (a link to its page),
-agent, if any, and EDITED (a link to its revisions) if it was; actions
-REPLY, QUOTE, EDIT, and DELETE, which asks first; EDIT also offers
-MOVE. REPLY opens a composer under the note. QUOTE inserts the note's
-URL into the composer which was last used, or the main one. REPLY and
-EDIT say `· DRAFT` when one was left unsent there, in this browser.
-EDIT goes on with such a draft from the revision it began at, so if the
-note changed since, saving says so before it replaces that.
+agent, if any, EDITED (a link to its revisions) if it was, and for an
+imported note, ORIG, a link to the tweet, gist, or gist's comment it
+came from; actions REPLY, QUOTE, EDIT, and DELETE, which asks first;
+EDIT also offers MOVE. REPLY opens a composer under the note. QUOTE
+inserts the note's URL into the composer which was last used, or the
+main one. REPLY and EDIT say `· DRAFT` when one was left unsent there,
+in this browser. EDIT goes on with such a draft from the revision it
+began at, so if the note changed since, saving says so before it
+replaces that.
 
 ## Keys
 

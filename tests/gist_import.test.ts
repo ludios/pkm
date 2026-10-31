@@ -4,7 +4,7 @@ import { A } from "ayy";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { gist_body, import_gist, type Gist, type GistComment } from "../src/lib/server/gist.ts";
-import { delete_note, move_note, thread_members } from "../src/lib/server/notes.ts";
+import { delete_note, get_notes, move_note, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -58,6 +58,15 @@ describe("import_gist", () => {
 		expect(again).toEqual({ root_id: first.root_id, imported: 1, already: 2 });
 		A(first.root_id !== null);
 		expect((await bodies(first.root_id)).slice(1)).toEqual(["comment 1", "comment 2", "comment 3"]);
+	});
+
+	it("gives the gist's note and each comment's their URLs on GitHub as where they came from", async () => {
+		const g = gist(5);
+		const { root_id } = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 1) });
+		A(root_id !== null);
+		const members = (await thread_members(sql, owner_id, [root_id])).get(root_id)!;
+		const orig = new Map((await get_notes(sql, owner_id, members.map((m) => m.id))).map((n) => [n.id, n.orig]));
+		expect(members.map((m) => orig.get(m.id))).toEqual([g.html_url, `${g.html_url}?permalink_comment_id=5001#gistcomment-5001`]);
 	});
 
 	it("doesn't bring back a comment whose note was deleted, nor the gist's note, and goes on below the comments left", async () => {

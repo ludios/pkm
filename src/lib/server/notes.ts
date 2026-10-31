@@ -68,7 +68,15 @@ function note_columns(sql: Sql) {
 		n.format,
 		n.body,
 		n.agent,
-		(SELECT count(*) FROM pkm.notes AS r WHERE r.parent_id = n.id)::int AS reply_count
+		(SELECT count(*) FROM pkm.notes AS r WHERE r.parent_id = n.id)::int AS reply_count,
+		COALESCE(
+			(SELECT 'https://x.com/i/status/' || t.id FROM pkm.tweets AS t WHERE t.note_id = n.id),
+			(SELECT g.html_url FROM pkm.gists AS g WHERE g.note_id = n.id),
+			-- As GitHub links to a comment, which shows it even among a gist's comments which the page folds away
+			(SELECT format('%s?permalink_comment_id=%s#gistcomment-%s', g.html_url, c.id, c.id)
+			 FROM pkm.gist_comments AS c JOIN pkm.gists AS g ON g.owner_id = c.owner_id AND g.id = c.gist_id
+			 WHERE c.note_id = n.id)
+		) AS orig
 	`;
 }
 

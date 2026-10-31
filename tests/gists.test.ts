@@ -21,7 +21,7 @@ afterAll(async () => {
  * @param note_id the pkm.notes id it was imported as
  * @param gist    the gist object, by default a minimal one with the right id
  */
-async function insert_gist(id: string, note_id: number | null, gist: object = { id }): Promise<void> {
+async function insert_gist(id: string, note_id: number | null, gist: object = { id, html_url: `https://gist.github.com/someone/${id}` }): Promise<void> {
 	await sql`
 		INSERT INTO pkm.gists (owner_id, id, note_id, gist)
 		VALUES (${owner_id}, ${id}, ${note_id}, ${sql.json(gist as postgres.JSONValue)})
@@ -55,9 +55,11 @@ describe("gists and gist_comments", () => {
 
 	it("reject an object whose id is not the row's", async () => {
 		const note_id = await insert_note(sql, owner_id, "a gist");
-		for (const gist of [{ id: "b3" }, {}, { id: null }]) {
+		const html_url = "https://gist.github.com/someone/b2";
+		for (const gist of [{ id: "b3", html_url }, { html_url }, { id: null, html_url }]) {
 			await expect(insert_gist("b2", note_id, gist)).rejects.toMatchObject({ constraint_name: "gists_check" });
 		}
+		await expect(insert_gist("b2", note_id, { id: "b2" })).rejects.toMatchObject({ column_name: "html_url" });
 		await insert_gist("b2", note_id);
 		for (const comment of [{ id: 3 }, {}, { id: "21x" }]) {
 			await expect(insert_comment("b2", 21, null, comment)).rejects.toMatchObject({ constraint_name: "gist_comments_check" });
@@ -86,7 +88,7 @@ describe("gists and gist_comments", () => {
 		for (const assignment of [
 			sql`owner_id = ${await insert_user(sql, "someone")}`,
 			sql`id = 'd3'`,
-			sql`gist = ${sql.json({ id: "d1", description: "edited" })}`,
+			sql`gist = ${sql.json({ id: "d1", html_url: "https://gist.github.com/someone/d1", description: "edited" })}`,
 			sql`note_id = ${await insert_note(sql, owner_id, "a third")}`,
 		]) {
 			await expect(sql`UPDATE pkm.gists SET ${assignment} WHERE id = 'd1'`).rejects.toMatchObject({
