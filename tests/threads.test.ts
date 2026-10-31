@@ -167,16 +167,16 @@ describe("delete_note", () => {
 	});
 
 	it("leaves deleted notes out of the counts around a part of a thread, but not what they reply to", async () => {
-		const chain: number[] = [];
+		const links: number[] = [];
 		for (let i = 0; i < 6; i++) {
-			chain.push(await insert_note(sql, owner_id, `link ${i}`, "text", chain.at(-1) ?? null));
+			links.push(await insert_note(sql, owner_id, `link ${i}`, "text", links.at(-1) ?? null));
 		}
-		await delete_note(sql, owner_id, chain[1]!);
-		await delete_note(sql, owner_id, chain[3]!);
-		// Three at a time: the deleted chain[3], chain[4], and chain[5]
-		const page = await get_thread(sql, owner_id, chain[5]!, [], 3);
-		expect([page.deleted.map((d) => d.id), page.notes.map((n) => n.id)]).toEqual([[chain[3]], [chain[4], chain[5]]]);
+		await delete_note(sql, owner_id, links[1]!);
+		await delete_note(sql, owner_id, links[3]!);
+		// Three at a time: the deleted links[3], links[4], and links[5]
+		const page = await get_thread(sql, owner_id, links[5]!, [], 3);
+		expect([page.deleted.map((d) => d.id), page.notes.map((n) => n.id)]).toEqual([[links[3]], [links[4], links[5]]]);
 		expect([page.before, page.after]).toEqual([2, 0]);
-		expect(Object.keys(page.related.notes)).toEqual([String(chain[2])]);
+		expect(Object.keys(page.related.notes)).toEqual([String(links[2])]);
 	});
 });
