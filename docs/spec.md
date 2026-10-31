@@ -55,10 +55,12 @@ Delayed: attachments and images, previews of URLs, the agenda
 ## Model
 
 - `notes`: id, owner_id, birth_time, parent_id, revision, format, body,
-  agent; system-versioned with `periods`.
+  agent, delete_time; system-versioned with `periods`.
 - A thread: the root (parent_id NULL) and its descendants, found with a
-  recursive query. A note can move between threads; a note with replies
-  can't be deleted, so the app first moves its replies to its parent.
+  recursive query. A note can move between threads. Deleting a note sets
+  its delete_time and keeps its row, so its replies still reply to it.
+  Only a thread shows a deleted note, where it was, while a note below it
+  isn't deleted; everything else treats it as missing.
 - `agent`: the agent which wrote the revision; NULL for the owner. The
   CLI sets it from `--agent` or PKM_AGENT. Every edit sets it.
 - `tweets`: each imported tweet's archive JSON beside its note.
@@ -126,11 +128,14 @@ Delayed: attachments and images, previews of URLs, the agenda
 - `/n/<id>`: the note's whole thread, flat in time order, with the note
   highlighted and scrolled to, except by Back, Forward, or a reload,
   which keep the page where it was; a reply whose parent isn't the note
-  above it says which it replies to. A thread of more than 1000 notes
-  shows the 1000 around the note, with links to the 1000 before and
-  after, and to its first and newest. At the bottom, a composer which
-  continues the thread from its newest note, with one draft per thread.
-  Below the thread: notes which quote this one.
+  above it says which it replies to. A deleted note shows as DELETED in
+  its place, with its replies still under it; the page of a deleted note
+  with nothing below it goes to the nearest note above it which the
+  thread still shows. A thread of more than 1000 notes shows the 1000
+  around the note, with links to the 1000 before and after, and to its
+  first and newest. At the bottom, a composer which continues the thread
+  from its newest note, with one draft per thread. Below the thread:
+  notes which quote this one.
 - `/n/<id>/revisions`: the note's revisions, newest first, each with its
   time and agent, and its text marked with the words added and removed
   since the one before; unchanged lines more than two from a change are

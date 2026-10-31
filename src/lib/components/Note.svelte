@@ -13,8 +13,8 @@
 	interface Props {
 		note:     Note;
 		store:    NoteStore;
-		/** What the note replies to, shown above it: a note, "missing" if it's gone, or null to show nothing */
-		context:  Note | "missing" | null;
+		/** What the note replies to, shown above it: a note, "deleted" if it's deleted, or null to show nothing */
+		context:  Note | "deleted" | null;
 		/** The note a thread page is about */
 		focused?: boolean;
 		/** How many notes above it it's nested under, a step in for each */
@@ -135,15 +135,13 @@
 	}
 
 	async function remove(): Promise<void> {
-		const replies = note.reply_count === 1 ? "Its reply" : `Its ${note.reply_count} replies`;
-		const fate    = note.parent_id === null ? `will${note.reply_count === 1 ? "" : " each"} start a thread` : "will move up to what it replies to";
-		if (!confirm(note.reply_count === 0 ? "Delete this note?" : `Delete this note? ${replies} ${fate}.`)) {
+		if (!confirm("Delete this note?")) {
 			return;
 		}
 		action_error = null;
 		try {
-			const { parent_id, related } = await api<{ parent_id: number | null; related: Related }>("DELETE", `/api/notes/${note.id}`);
-			store.remove(note.id, parent_id, related);
+			const { related } = await api<{ related: Related }>("DELETE", `/api/notes/${note.id}`);
+			store.remove(note.id, related);
 			ondeleted?.();
 		} catch (e) {
 			action_error = e instanceof Error ? e.message : String(e);

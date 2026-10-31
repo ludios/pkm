@@ -39,15 +39,15 @@ export const PATCH: RequestHandler = async ({ params, request, url, locals }) =>
 };
 
 /**
- * Delete a note; its replies move up to its parent. Answers with
- * { parent_id, related }: the parent, and the parent's copy, counting them.
+ * Delete a note; its replies still reply to it. Answers with { related },
+ * which has the note's parent, no longer counting it.
  */
 export const DELETE: RequestHandler = async ({ params, url, locals }) => {
 	const id = note_id(params.id);
 	const owner = owner_id(locals);
 	try {
 		const { parent_id } = await delete_note(db(), owner, id);
-		return json({ parent_id, related: await find_related(db(), owner, [], origins_for(url), parent_id === null ? [] : [parent_id]) });
+		return json({ related: await find_related(db(), owner, [], origins_for(url), parent_id === null ? [] : [parent_id]) });
 	} catch (e) {
 		return api_error(e);
 	}

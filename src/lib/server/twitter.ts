@@ -139,7 +139,7 @@ export async function import_archive(sql: postgres.Sql, owner_id: number, archiv
 	});
 	const report: ImportReport = { imported: 0, already: 0, threaded: 0, replies_linked: 0 };
 	await sql.begin(async (tx) => {
-		/** The note of each tweet imported, now or before; null if that note was deleted */
+		/** The note of each tweet imported, now or before, even if deleted; null if that note's row was removed */
 		const note_of = new Map<string, number | null>();
 		for (const row of await tx`SELECT id::text, note_id FROM pkm.tweets WHERE owner_id = ${owner_id}`) {
 			note_of.set(row["id"] as string, row["note_id"] as number | null);

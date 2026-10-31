@@ -2,12 +2,13 @@
 
 // An owner's notes in PostgreSQL: what the pages, the API, and the CLI read
 // and write. Every function is scoped to one owner; another owner's note is
-// treated as missing.
+// treated as missing, and so is a deleted note, except where a thread shows
+// where it was.
 
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import postgres from "postgres";
-import { MAX_PAGE, type Cursor, type Format, type Note, type NotesPage, type NoteTime, type Related, type Revision, type ThreadPage } from "../note.ts";
+import { MAX_PAGE, type Cursor, type DeletedNote, type Format, type Note, type NotesPage, type NoteTime, type Related, type Revision, type ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
 
@@ -68,7 +69,7 @@ function note_columns(sql: Sql) {
 		n.format,
 		n.body,
 		n.agent,
-		(SELECT count(*) FROM pkm.notes AS r WHERE r.parent_id = n.id)::int AS reply_count,
+		(SELECT count(*) FROM pkm.notes AS r WHERE r.parent_id = n.id AND r.delete_time IS NULL)::int AS reply_count,
 		COALESCE(
 			(SELECT 'https://x.com/i/status/' || t.id FROM pkm.tweets AS t WHERE t.note_id = n.id),
 			(SELECT g.html_url FROM pkm.gists AS g WHERE g.note_id = n.id),
@@ -86,7 +87,7 @@ function to_notes(rows: postgres.RowList<postgres.Row[]>): Note[] {
 
 /**
  * @param ids notes' ids, which may repeat
- * @returns those of them which are the owner's
+ * @returns those of them which are the owner's and aren't deleted
  */
 export async function get_notes(sql: Sql, owner_id: number, ids: Iterable<number>): Promise<Note[]> {
 	const unique = [...new Set(ids)];
@@ -96,7 +97,7 @@ export async function get_notes(sql: Sql, owner_id: number, ids: Iterable<number
 	return to_notes(await sql`
 		SELECT ${note_columns(sql)}
 		FROM pkm.notes AS n
-		WHERE n.owner_id = ${owner_id} AND n.id = ANY (${unique}::int[])
+		WHERE n.owner_id = ${owner_id} AND n.id = ANY (${unique}::int[]) AND n.delete_time IS NULL
 	`);
 }
 
@@ -216,7 +217,7 @@ export async function list_notes(
 ): Promise<NotesPage> {
 	A.gte(limit, 1);
 	A.lte(limit, MAX_PAGE);
-	const conditions = [sql`n.owner_id = ${owner_id}`];
+	const conditions = [sql`n.owner_id = ${owner_id}`, sql`n.delete_time IS NULL`];
 	if (before !== null) {
 		conditions.push(sql`(n.birth_time, n.id) < (${before.birth_time}::timestamptz, ${before.id})`);
 	}
@@ -257,8 +258,8 @@ export async function list_notes(
 /**
  * @param note_ids notes' ids
  * @returns a WITH clause whose `down (start, id)` has, for each of them which
- *          is the owner's, every note of its thread: the first, and every
- *          reply below it
+ *          is the owner's, every note of its thread, deleted or not: the
+ *          first, and every reply below it
  */
 function thread_walk(sql: Sql, owner_id: number, note_ids: readonly number[]) {
 	return sql`
@@ -274,23 +275,40 @@ function thread_walk(sql: Sql, owner_id: number, note_ids: readonly number[]) {
 	`;
 }
 
+/** A note of a thread which the thread shows, enough to put it in its place */
+export interface ThreadMember extends NoteTime {
+	parent_id: number | null;
+	/** Whether it's deleted, and shown only where it was, as a note below it isn't */
+	deleted:   boolean;
+}
+
 /**
  * @param note_ids notes' ids
- * @returns for each of them which is the owner's, every note of its thread,
- *          oldest first: the first note, and every reply below it
+ * @returns for each of them which is the owner's, every note of its thread
+ *          which the thread shows, oldest first: those which aren't deleted,
+ *          and the deleted notes above them
  */
-export async function thread_members(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, NoteTime[]>> {
+export async function thread_members(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, ThreadMember[]>> {
 	const rows = await sql`
-		${thread_walk(sql, owner_id, note_ids)}
-		SELECT down.start, n.id, to_json(n.birth_time) #>> '{}' AS birth_time
-		FROM down JOIN pkm.notes AS n ON n.id = down.id
-		ORDER BY down.start, n.birth_time, n.id
+		${thread_walk(sql, owner_id, note_ids)}, shown AS (
+			SELECT down.start, n.id, n.parent_id FROM down JOIN pkm.notes AS n ON n.id = down.id WHERE n.delete_time IS NULL
+			UNION
+			SELECT shown.start, n.id, n.parent_id FROM pkm.notes AS n JOIN shown ON n.id = shown.parent_id
+		)
+		SELECT shown.start, n.id, to_json(n.birth_time) #>> '{}' AS birth_time, n.parent_id, n.delete_time IS NOT NULL AS deleted
+		FROM shown JOIN pkm.notes AS n ON n.id = shown.id
+		ORDER BY shown.start, n.birth_time, n.id
 	`;
-	const threads = new Map<number, NoteTime[]>();
+	const threads = new Map<number, ThreadMember[]>();
 	for (const row of rows) {
 		const start = row["start"] as number;
 		const members = threads.get(start) ?? [];
-		members.push({ id: row["id"] as number, birth_time: row["birth_time"] as string });
+		members.push({
+			id:         row["id"] as number,
+			birth_time: row["birth_time"] as string,
+			parent_id:  row["parent_id"] as number | null,
+			deleted:    row["deleted"] as boolean,
+		});
 		threads.set(start, members);
 	}
 	return threads;
@@ -299,13 +317,15 @@ export async function thread_members(sql: Sql, owner_id: number, note_ids: reado
 /**
  * @param note_ids notes' ids
  * @returns for each of them which is the owner's, the newest note of its
- *          thread, which a note continuing the thread replies to
+ *          thread which isn't deleted, which a note continuing the thread
+ *          replies to
  */
 export async function thread_ends(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, number>> {
 	const rows = await sql`
 		${thread_walk(sql, owner_id, note_ids)}
 		SELECT DISTINCT ON (down.start) down.start, n.id
 		FROM down JOIN pkm.notes AS n ON n.id = down.id
+		WHERE n.delete_time IS NULL
 		ORDER BY down.start, n.birth_time DESC, n.id DESC
 	`;
 	return new Map(rows.map((row) => [row["start"] as number, row["id"] as number]));
@@ -313,20 +333,23 @@ export async function thread_ends(sql: Sql, owner_id: number, note_ids: readonly
 
 /**
  * The thread which a note is in, oldest first: all of it, or for a thread
- * of more than `max` notes, the `max` around the note.
+ * of more than `max` notes, the `max` around the note. A deleted note is in
+ * its place while a note below it isn't deleted.
  *
  * @param max how many notes at most; Infinity for all of them
- * @throws NoteNotFoundError
+ * @throws NoteNotFoundError, also for a deleted note which isn't in its place
  */
 export async function get_thread(sql: Sql, owner_id: number, note_id: number, origins: readonly string[], max = MAX_THREAD): Promise<ThreadPage> {
-	const members = (await thread_members(sql, owner_id, [note_id])).get(note_id);
-	if (members === undefined) {
-		// Missing, or another owner's
+	A.gte(max, 1);
+	const members = (await thread_members(sql, owner_id, [note_id])).get(note_id) ?? [];
+	const at = members.findIndex((m) => m.id === note_id);
+	if (at === -1) {
+		// Missing, another owner's, or deleted with no note below it which isn't
 		throw new NoteNotFoundError(note_id);
 	}
-	A.gte(max, 1);
-	const at = members.findIndex((m) => m.id === note_id);
-	A.gte(at, 0);
+	const first = members[0]!;
+	const end = members.findLast((m) => !m.deleted);
+	A(end !== undefined, `thread of note ${note_id} shows only deleted notes`);
 	const half = Math.floor(max / 2);
 	const from = Math.max(0, Math.min(at - half, members.length - max));
 	const shown = members.slice(from, from + max);
@@ -337,14 +360,33 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		notes,
 		related: await find_related(sql, owner_id, notes, origins),
 		next:    null,
-		first:   members[0]!,
-		end:     members.at(-1)!,
+		deleted: shown.filter((m) => m.deleted).map((m): DeletedNote => ({ id: m.id, birth_time: m.birth_time, parent_id: m.parent_id, deleted: true })),
+		first:   { id: first.id, birth_time: first.birth_time },
+		end:     { id: end.id, birth_time: end.birth_time },
 		before:  from,
 		after:   members.length - after,
 		// Notes whose windows end where this one starts, and start where it ends
 		previous_id: from === 0 ? null : members[Math.max(0, from - max + half)]!.id,
 		next_id:     after === members.length ? null : members[Math.min(members.length - 1, after + half)]!.id,
 	};
+}
+
+/**
+ * @returns for a deleted note which its thread no longer shows, the nearest
+ *          note above it which the thread shows; null if there's none, or if
+ *          the note is missing or another owner's
+ */
+export async function shown_above(sql: Sql, owner_id: number, id: number): Promise<number | null> {
+	const ancestors = await sql`
+		WITH RECURSIVE up AS (
+			SELECT 0 AS height, parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id}
+			UNION ALL
+			SELECT up.height + 1, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
+		)
+		SELECT parent_id FROM up WHERE parent_id IS NOT NULL ORDER BY height
+	`;
+	const shown = new Set((await thread_members(sql, owner_id, [id])).get(id)?.map((m) => m.id));
+	return ancestors.map((row) => row["parent_id"] as number).find((ancestor) => shown.has(ancestor)) ?? null;
 }
 
 /**
@@ -368,10 +410,26 @@ function thread_error(error: unknown, note_id: number | null, parent_id: number 
 }
 
 /**
+ * @param parent_id the note which a note is to reply to, or null
+ * @throws NoteNotFoundError if it's missing, another owner's, or deleted
+ */
+async function check_parent(sql: Sql, owner_id: number, parent_id: number | null): Promise<void> {
+	if (parent_id === null) {
+		return;
+	}
+	const [row] = await sql`
+		SELECT FROM pkm.notes WHERE id = ${parent_id} AND owner_id = ${owner_id} AND delete_time IS NULL
+	`;
+	if (row === undefined) {
+		throw new NoteNotFoundError(parent_id);
+	}
+}
+
+/**
  * @param body      the note's text; it may not be only whitespace
  * @param parent_id the note it replies to, or null
  * @param agent     the agent writing it, or null for the owner
- * @throws EmptyNoteError, NoteNotFoundError for a missing parent
+ * @throws EmptyNoteError, NoteNotFoundError for a missing or deleted parent
  */
 export async function create_note(
 	sql: Sql,
@@ -381,6 +439,7 @@ export async function create_note(
 	if (body.trim() === "") {
 		throw new EmptyNoteError();
 	}
+	await check_parent(sql, owner_id, parent_id);
 	let id: number;
 	try {
 		const [row] = await sql`
@@ -415,7 +474,7 @@ export async function edit_note(
 	const rows = await sql`
 		UPDATE pkm.notes
 		SET body = ${body}, agent = CASE WHEN body = ${body} THEN agent ELSE ${agent} END
-		WHERE id = ${id} AND owner_id = ${owner_id} AND revision = ${expected_revision}
+		WHERE id = ${id} AND owner_id = ${owner_id} AND revision = ${expected_revision} AND delete_time IS NULL
 		RETURNING revision
 	`;
 	if (rows.length === 0) {
@@ -431,16 +490,17 @@ export async function edit_note(
  *
  * @param parent_id the note it will reply to, or null
  * @returns the note, and the note it replied to before, or null
- * @throws NoteNotFoundError, ThreadCycleError
+ * @throws NoteNotFoundError, also for a deleted note or parent; ThreadCycleError
  */
 export async function move_note(sql: postgres.Sql, owner_id: number, id: number, parent_id: number | null): Promise<{ note: Note; previous_parent_id: number | null }> {
 	return await sql.begin(async (tx) => {
 		const [row] = await tx`
-			SELECT parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id} FOR UPDATE
+			SELECT parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id} AND delete_time IS NULL FOR UPDATE
 		`;
 		if (row === undefined) {
 			throw new NoteNotFoundError(id);
 		}
+		await check_parent(tx, owner_id, parent_id);
 		try {
 			await tx`UPDATE pkm.notes SET parent_id = ${parent_id} WHERE id = ${id}`;
 		} catch (error) {
@@ -452,30 +512,23 @@ export async function move_note(sql: postgres.Sql, owner_id: number, id: number,
 }
 
 /**
- * Delete a note. Its replies move up to reply to its parent, so a thread
- * stays in one piece, unless the note started it: then each reply starts a
- * thread of its own.
+ * Delete a note. It stays in its place, so that its replies still reply to
+ * it, and its thread stays in one piece.
  *
- * @returns how many replies moved, and the note it replied to, which they now reply to, or null
- * @throws NoteNotFoundError
+ * @returns the note it replied to, or null
+ * @throws NoteNotFoundError, also for a note already deleted
  */
-export async function delete_note(sql: postgres.Sql, owner_id: number, id: number): Promise<{ moved: number; parent_id: number | null }> {
-	return await sql.begin(async (tx) => {
-		const [note] = await tx`
-			SELECT parent_id FROM pkm.notes WHERE id = ${id} AND owner_id = ${owner_id} FOR UPDATE
-		`;
-		if (note === undefined) {
-			throw new NoteNotFoundError(id);
-		}
-		const parent_id = note["parent_id"] as number | null;
-		const moved = await tx`
-			UPDATE pkm.notes SET parent_id = ${parent_id}
-			WHERE parent_id = ${id}
-		`;
-		await tx`DELETE FROM pkm.notes WHERE id = ${id}`;
-		log.info("deleted note {id}, moving {count} replies up", { id, count: moved.count });
-		return { moved: moved.count, parent_id };
-	});
+export async function delete_note(sql: Sql, owner_id: number, id: number): Promise<{ parent_id: number | null }> {
+	const [row] = await sql`
+		UPDATE pkm.notes SET delete_time = now()
+		WHERE id = ${id} AND owner_id = ${owner_id} AND delete_time IS NULL
+		RETURNING parent_id
+	`;
+	if (row === undefined) {
+		throw new NoteNotFoundError(id);
+	}
+	log.info("deleted note {id}", { id });
+	return { parent_id: row["parent_id"] as number | null };
 }
 
 /**
@@ -490,7 +543,7 @@ export async function quoted_by(sql: Sql, owner_id: number, id: number, origins:
 	const candidates = to_notes(await sql`
 		SELECT ${note_columns(sql)}
 		FROM pkm.notes AS n
-		WHERE n.owner_id = ${owner_id} AND n.id != ${id} AND n.body ~ ANY (${patterns}::text[])
+		WHERE n.owner_id = ${owner_id} AND n.id != ${id} AND n.delete_time IS NULL AND n.body ~ ANY (${patterns}::text[])
 		ORDER BY n.birth_time DESC, n.id DESC
 		LIMIT ${MAX_PAGE}
 	`);

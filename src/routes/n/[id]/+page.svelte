@@ -7,8 +7,9 @@
 	import { NoteStore } from "#lib/client/store.svelte.ts";
 	import Composer from "#lib/components/Composer.svelte";
 	import NoteView from "#lib/components/Note.svelte";
+	import NoteFrame from "#lib/components/NoteFrame.svelte";
 	import { nest, type Nested } from "#lib/nest.ts";
-	import { excerpt, note_path, type Note, type NoteTime, type Related } from "#lib/note.ts";
+	import { excerpt, note_path, type DeletedNote, type Note, type NoteTime, type Related } from "#lib/note.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -27,8 +28,12 @@
 
 	/** How the page shows the thread: "flat", oldest first, or "nest", each reply under its parent */
 	const layout = $derived(page.url.searchParams.get("thread") === "nest" ? "nest" : "flat");
+	/** The thread's notes, and the deleted notes which some of them are below, oldest first */
+	const members = $derived<(Note | DeletedNote)[]>([...store.notes, ...data.thread.deleted].toSorted((a, b) =>
+		a.birth_time < b.birth_time ? -1 : a.birth_time > b.birth_time ? 1 : a.id - b.id,
+	));
 	/** The thread's notes in the order shown */
-	const rows   = $derived<Nested<Note>[]>(layout === "nest" ? nest(store.notes) : store.notes.map((note) => ({ note, depth: 0 })));
+	const rows    = $derived<Nested<Note | DeletedNote>[]>(layout === "nest" ? nest(members) : members.map((note) => ({ note, depth: 0 })));
 
 	/** @returns the path of a note's page, showing its thread as this page does */
 	function path_of(id: number): string {
@@ -40,12 +45,12 @@
 	 * @param i   its index in the rows
 	 * @returns what it replies to, unless it's nested under that or follows it
 	 */
-	function context_of(row: Nested<Note>, i: number): Note | "missing" | null {
+	function context_of(row: Nested<Note | DeletedNote>, i: number): Note | "deleted" | null {
 		const { note, depth } = row;
 		if (note.parent_id === null || depth > 0 || note.parent_id === rows[i - 1]?.note.id) {
 			return null;
 		}
-		return store.find(note.parent_id) ?? "missing";
+		return store.find(note.parent_id) ?? "deleted";
 	}
 
 	// The draft is the thread's, named by its first note; if that changes while
@@ -90,10 +95,14 @@
 		posted = result.note.id;
 	}
 
-	/** Deleting a note can split the thread, if it had several replies, so the page reloads */
-	function deleted(note: Note): void {
-		if (note.id === data.id) {
-			void goto(note.parent_id === null ? "/" : path_of(note.parent_id), { replace: true });
+	/**
+	 * Deleting a note can leave notes above it with nothing below them to
+	 * show, so the page reloads, and goes up the thread if the note it's about
+	 * is one of those; or home, if the page has no note left
+	 */
+	function deleted(): void {
+		if (store.notes.length === 0) {
+			void goto("/", { replace: true });
 		} else {
 			void refreshAll();
 		}
@@ -101,10 +110,10 @@
 </script>
 
 <svelte:head>
-	<title>{focused ? excerpt(focused.body, 60) : "Note"} · pkm</title>
+	<title>{focused ? excerpt(focused.body, 60) : "Deleted note"} · pkm</title>
 </svelte:head>
 
-{#if store.notes.length > 1}
+{#if rows.length > 1}
 	<p class="layout label">
 		{#if layout === "nest"}
 			<a href="?thread=flat" data-sveltekit-noscroll>Flatten replies</a>
@@ -123,17 +132,23 @@
 		</p>
 	{/if}
 	{#each rows as row, i (row.note.id)}
-		<NoteView
-			note={row.note}
-			{store}
-			terms={[]}
-			context={context_of(row, i)}
-			focused={row.note.id === data.id}
-			depth={row.depth}
-			{path_of}
-			onmoved={() => refreshAll()}
-			ondeleted={() => deleted(row.note)}
-		/>
+		{#if "deleted" in row.note}
+			<NoteFrame note={row.note} context={context_of(row, i)} focused={row.note.id === data.id} depth={row.depth} {path_of}>
+				<p class="deleted label">Deleted</p>
+			</NoteFrame>
+		{:else}
+			<NoteView
+				note={row.note}
+				{store}
+				terms={[]}
+				context={context_of(row, i)}
+				focused={row.note.id === data.id}
+				depth={row.depth}
+				{path_of}
+				onmoved={() => refreshAll()}
+				ondeleted={deleted}
+			/>
+		{/if}
 	{/each}
 	{#if data.thread.next_id !== null}
 		<p class="more label">
@@ -189,6 +204,11 @@
 		padding-left: var(--gutter);
 		padding-right: var(--gutter);
 		overflow-x: auto;
+	}
+
+	.deleted {
+		margin: 0;
+		color: var(--text-muted);
 	}
 
 	.more {

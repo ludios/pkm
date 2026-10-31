@@ -2,7 +2,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
-import { MAX_THREAD, delete_note, find_related, get_note, get_thread, move_note, thread_ends, thread_members } from "../src/lib/server/notes.ts";
+import { MAX_PAGE } from "../src/lib/note.ts";
+import { MAX_THREAD, NoteNotFoundError, create_note, delete_note, edit_note, find_related, get_note, get_thread, list_notes, move_note, shown_above, thread_ends, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -95,16 +96,73 @@ describe("find_related", () => {
 	});
 });
 
-describe("move_note and delete_note", () => {
-	it("say which note the note replied to before", async () => {
-		const first = await insert_note(sql, owner_id, "first parent");
+describe("move_note", () => {
+	it("says which note the note replied to before", async () => {
+		const first  = await insert_note(sql, owner_id, "first parent");
 		const second = await insert_note(sql, owner_id, "second parent");
-		const note = await insert_note(sql, owner_id, "a note", "text", first);
-		const reply = await insert_note(sql, owner_id, "a reply to it", "text", note);
-		const moved = await move_note(sql, owner_id, note, second);
+		const note   = await insert_note(sql, owner_id, "a note", "text", first);
+		const moved  = await move_note(sql, owner_id, note, second);
 		expect(moved.previous_parent_id).toBe(first);
 		expect(moved.note.parent_id).toBe(second);
-		expect(await delete_note(sql, owner_id, note)).toEqual({ moved: 1, parent_id: second });
-		expect((await get_note(sql, owner_id, reply)).parent_id).toBe(second);
+	});
+});
+
+describe("delete_note", () => {
+	it("leaves the note's replies replying to it, and the note missing to all else", async () => {
+		const parent = await insert_note(sql, owner_id, "a parent");
+		const note   = await insert_note(sql, owner_id, "deleted soon", "text", parent);
+		const reply  = await insert_note(sql, owner_id, "a reply to it", "text", note);
+		expect(await delete_note(sql, owner_id, note)).toEqual({ parent_id: parent });
+
+		const kept = await get_note(sql, owner_id, reply);
+		expect(kept.parent_id).toBe(note);
+		expect((await get_note(sql, owner_id, parent)).reply_count).toBe(0);
+		expect((await find_related(sql, owner_id, [kept], [])).notes).toEqual({});
+		const listed = (await list_notes(sql, owner_id, { query: null, before: null, limit: MAX_PAGE, origins: [] })).notes.map((n) => n.id);
+		expect(listed).toContain(reply);
+		expect(listed).not.toContain(note);
+		for (const attempt of [
+			() => get_note(sql, owner_id, note),
+			() => delete_note(sql, owner_id, note),
+			() => edit_note(sql, owner_id, note, { body: "changed", expected_revision: 1, agent: null }),
+			() => move_note(sql, owner_id, note, null),
+			() => move_note(sql, owner_id, reply, note),
+			() => create_note(sql, owner_id, { body: "another reply", format: "text", parent_id: note, agent: null }),
+		]) {
+			await expect(attempt()).rejects.toThrow(NoteNotFoundError);
+		}
+	});
+
+	it("leaves a deleted note in its thread only while a note below it isn't deleted", async () => {
+		// root, then a with b below it, and c with d below it, all replying to
+		// it; then e, and f replying to e
+		const root = await insert_note(sql, owner_id, "root");
+		const a    = await insert_note(sql, owner_id, "a", "text", root);
+		const b    = await insert_note(sql, owner_id, "b", "text", a);
+		const c    = await insert_note(sql, owner_id, "c", "text", root);
+		const d    = await insert_note(sql, owner_id, "d", "text", c);
+		const e    = await insert_note(sql, owner_id, "e", "text", root);
+		const f    = await insert_note(sql, owner_id, "f", "text", e);
+		for (const id of [root, a, c, d, f]) {
+			await delete_note(sql, owner_id, id);
+		}
+
+		const members = (await thread_members(sql, owner_id, [b])).get(b)!;
+		expect(members.map((m) => [m.id, m.deleted])).toEqual([[root, true], [a, true], [b, false], [e, false]]);
+		for (const id of [b, root]) {
+			const page = await get_thread(sql, owner_id, id, []);
+			expect(page.notes.map((n) => n.id)).toEqual([b, e]);
+			expect(page.deleted).toEqual([
+				{ id: root, birth_time: members[0]!.birth_time, parent_id: null, deleted: true },
+				{ id: a,    birth_time: members[1]!.birth_time, parent_id: root, deleted: true },
+			]);
+			expect([page.first.id, page.end.id]).toEqual([root, e]);
+		}
+		expect(await thread_ends(sql, owner_id, [b])).toEqual(new Map([[b, e]]));
+
+		await expect(get_thread(sql, owner_id, c, [])).rejects.toThrow(NoteNotFoundError);
+		expect(await shown_above(sql, owner_id, d)).toBe(root);
+		expect(await shown_above(sql, owner_id, f)).toBe(e);
+		expect(await shown_above(sql, owner_id, 999_999_999)).toBeNull();
 	});
 });

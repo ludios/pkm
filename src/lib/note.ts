@@ -26,6 +26,14 @@ export interface Note {
 	orig:        string | null;
 }
 
+/** A deleted note, which a thread shows only where it was, so that its replies stay under it */
+export interface DeletedNote {
+	id:         number;
+	birth_time: string;
+	parent_id:  number | null;
+	deleted:    true;
+}
+
 /** A note's format and body as one change to them left it */
 export interface Revision {
 	revision:   number;
@@ -75,6 +83,8 @@ export interface NoteTime {
  * A thread, or for a long one, the part of it around one note, oldest first
  */
 export interface ThreadPage extends NotesPage {
+	/** The deleted notes in the part of the thread listed, which notes listed are below */
+	deleted: DeletedNote[];
 	/** The thread's first note, and its newest, which a note continuing the thread replies to */
 	first:  NoteTime;
 	end:    NoteTime;

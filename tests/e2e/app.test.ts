@@ -610,6 +610,40 @@ describe("threads", () => {
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(at_note);
 	});
 
+	it("keeps a deleted note's replies under it, until none is left", async () => {
+		// Any page of the app's, to post from
+		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
+		const peas   = await post_note("Sow the peas", null);
+		const when   = await post_note("In March?", peas);
+		const answer = await post_note("Once the soil can be worked", when);
+		/** @returns the thread's notes as shown: their ids, how many notes each is nested under, and whether it's deleted */
+		const shown = () => page.$$eval(".thread article.note", (e) => e.map((a) => [
+			Number(a.id.slice(1)),
+			Number(a.style.getPropertyValue("--depth")),
+			a.querySelector(".deleted") !== null,
+		]));
+		await page.goto(`${base}/n/${when}?thread=nest`, { waitUntil: "networkidle0" });
+
+		page.once("dialog", (dialog) => void dialog.accept());
+		await act(await article(when), "Delete");
+		await page.waitForSelector(`#n${when} .deleted`);
+		expect(await shown()).toEqual([[peas, 0, false], [when, 1, true], [answer, 2, false]]);
+		expect(await page.title()).toBe("Deleted note · pkm");
+
+		await page.goto(base, { waitUntil: "networkidle0" });
+		expect(await page.$(`#n${when}`)).toBeNull();
+		expect(await page.$eval(`#n${answer} .context`, (a) => [a.textContent, a.getAttribute("href")])).toEqual(["↳ replying to a deleted note", `/n/${when}`]);
+
+		// With no note below it, the deleted note's page goes up to the note above
+		await page.goto(`${base}/n/${when}?thread=nest`, { waitUntil: "networkidle0" });
+		page.once("dialog", (dialog) => void dialog.accept());
+		await act(await article(answer), "Delete");
+		await page.waitForFunction((path) => location.pathname === path, {}, `/n/${peas}`);
+		await page.waitForNetworkIdle();
+		expect(page.url()).toBe(`${base}/n/${peas}?thread=nest`);
+		expect(await shown()).toEqual([[peas, 0, false]]);
+	});
+
 	it("nests each reply under its parent when asked, from note to note", async () => {
 		// Any page of the app's, to post from
 		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });

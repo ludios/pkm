@@ -41,7 +41,7 @@ comments written since:
   back to writing. Escape clears the search. `?` shows all the keys.
 - REPLY answers a note; QUOTE puts its URL into the box, which shows the
   note inside yours. EDIT, then MOVE, puts a note into another thread or
-  takes it out; DELETE moves its replies up to its parent.
+  takes it out; DELETE leaves its replies where they are.
 - A note's time links to its thread, with a box at the end to continue it.
 
 ## The CLI

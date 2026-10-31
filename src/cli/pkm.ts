@@ -35,7 +35,7 @@ Notes:
   quoted-by ID                  notes which quote a note
   edit ID [--if-revision N]     replace a note's text with stdin
   move ID (--to ID | --detach)  make a note reply to another, or to none
-  delete ID                     delete a note; its replies move up
+  delete ID                     delete a note; its replies stay under it
 
 Admin:
   user-add USERNAME             make a user; password from stdin
@@ -234,8 +234,8 @@ async function run(command: string, args: string[], options: Options): Promise<v
 				break;
 			}
 			case "delete": {
-				const { moved } = await delete_note(sql, await owner_of(sql, options), parse_id(args[0]));
-				process.stderr.write(`deleted; ${moved} ${moved === 1 ? "reply" : "replies"} moved up\n`);
+				await delete_note(sql, await owner_of(sql, options), parse_id(args[0]));
+				process.stderr.write("deleted\n");
 				break;
 			}
 			case "user-add": {

@@ -108,7 +108,7 @@ export function comment_body(comment: GistComment, owner: string | null): string
 }
 
 export interface GistReport {
-	/** The thread's first note, or null if it was deleted */
+	/** The thread's first note, even if deleted; null if its row was removed */
 	root_id:  number | null;
 	imported: number;
 	/** Comments which an earlier import brought in */
@@ -118,9 +118,9 @@ export interface GistReport {
 /**
  * Import a gist as a thread, or continue the thread an earlier import of it
  * made with the comments written since. New comments continue from the
- * newest note below the gist's note, wherever it was moved; or once that's
- * deleted, below the newest of its comments' notes left; or with none left,
- * they start a thread.
+ * newest note below the gist's note, deleted or not, wherever it was moved;
+ * or once that note's row is removed, below the newest of its comments'
+ * notes left; or with none left, they start a thread.
  *
  * @param gist     the gist, as fetch_gist gives it, kept beside its note
  * @param comments every comment on it, oldest first, as fetch_gist gives them

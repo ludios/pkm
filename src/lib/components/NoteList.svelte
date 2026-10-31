@@ -33,7 +33,7 @@
 		{note}
 		{store}
 		{terms}
-		context={note.parent_id === null ? null : store.find(note.parent_id) ?? "missing"}
+		context={note.parent_id === null ? null : store.find(note.parent_id) ?? "deleted"}
 	/>
 {/each}
 

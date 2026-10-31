@@ -77,7 +77,7 @@ describe("import_gist", () => {
 		await delete_note(sql, owner_id, members[1]!.id);
 		expect(await import_gist(sql, owner_id, { gist: g, comments: comments(g, 2) })).toMatchObject({ imported: 0, already: 2 });
 		await delete_note(sql, owner_id, root_id);
-		expect(await import_gist(sql, owner_id, { gist: g, comments: comments(g, 3) })).toEqual({ root_id: null, imported: 1, already: 2 });
+		expect(await import_gist(sql, owner_id, { gist: g, comments: comments(g, 3) })).toEqual({ root_id, imported: 1, already: 2 });
 		const [row] = await sql`SELECT parent_id FROM pkm.notes WHERE id = (SELECT note_id FROM pkm.gist_comments WHERE id = ${comments(g, 3)[2]!.id})`;
 		expect(row!["parent_id"]).toBe(members[2]!.id);
 	});

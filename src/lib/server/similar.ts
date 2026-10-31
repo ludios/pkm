@@ -56,7 +56,7 @@ export async function similar_notes(sql: Sql, owner_id: number, text: string, li
 		SELECT id FROM (
 			SELECT n.id, n.birth_time, ${score} AS score
 			FROM pkm.notes AS n
-			WHERE n.owner_id = ${owner_id} AND n.body ILIKE ANY (${patterns}::text[])
+			WHERE n.owner_id = ${owner_id} AND n.delete_time IS NULL AND n.body ILIKE ANY (${patterns}::text[])
 		) AS scored
 		WHERE score >= 2
 		ORDER BY score DESC, birth_time DESC

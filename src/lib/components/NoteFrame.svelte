@@ -4,12 +4,12 @@
 	import { excerpt, note_path, type Note } from "#lib/note.ts";
 
 	// Where a note is shown in a list or a thread, with what it replies to
-	// above it.
+	// above it, whether the note is there or deleted.
 
 	interface Props {
-		note:     { id: number };
-		/** What the note replies to, shown above it: a note, "missing" if it's gone, or null to show nothing */
-		context:  Note | "missing" | null;
+		note:     { id: number; parent_id: number | null };
+		/** What the note replies to, shown above it: a note, "deleted" if it's deleted, or null to show nothing */
+		context:  Note | "deleted" | null;
 		/** The note a thread page is about */
 		focused?: boolean;
 		/** How many notes above it it's nested under, a step in for each */
@@ -23,9 +23,9 @@
 </script>
 
 <article class="note" class:focused class:nested={depth > 0} style:--depth={depth} id="n{note.id}">
-	{#if context === "missing"}
-		<div class="context">↳ replying to a note which is gone</div>
-	{:else if context !== null}
+	{#if context === "deleted" && note.parent_id !== null}
+		<a class="context" href={path_of(note.parent_id)}>↳ replying to a deleted note</a>
+	{:else if context !== null && context !== "deleted"}
 		<a class="context" href={path_of(context.id)}>↳ {excerpt(context.body) || "…"}</a>
 	{/if}
 
