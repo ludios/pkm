@@ -3,10 +3,11 @@
 	import { ApiError, api } from "#lib/client/api.ts";
 	import { load_draft, saved_drafts } from "#lib/client/drafts.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
-	import { excerpt, note_path, revisions_path, type Note, type Related } from "#lib/note.ts";
+	import { note_path, revisions_path, type Note, type Related } from "#lib/note.ts";
 	import { parse_typed_note } from "#lib/refs.ts";
 	import Composer, { insert_into_composer } from "./Composer.svelte";
 	import NoteBody from "./NoteBody.svelte";
+	import NoteFrame from "./NoteFrame.svelte";
 	import Time from "./Time.svelte";
 
 	interface Props {
@@ -150,13 +151,7 @@
 	}
 </script>
 
-<article class="note" class:focused class:nested={depth > 0} style:--depth={depth} id="n{note.id}">
-	{#if context === "missing"}
-		<div class="context">↳ replying to a note which is gone</div>
-	{:else if context !== null}
-		<a class="context" href={path_of(context.id)}>↳ {excerpt(context.body) || "…"}</a>
-	{/if}
-
+<NoteFrame {note} {context} {focused} {depth} {path_of}>
 	{#if editing}
 		<Composer
 			draft_key={edit_prefix + started_from}
@@ -225,79 +220,9 @@
 	{:else if replied !== null && store.options.order === "newest"}
 		<p class="replied label">Replied · <a href={note_path(replied)}>see it in the thread</a></p>
 	{/if}
-</article>
+</NoteFrame>
 
 <style>
-	.note {
-		/* Nested under `--depth` notes, a step in for each */
-		--step:   16px;
-		--indent: calc(var(--depth) * var(--step));
-		position: relative;
-		margin-left: var(--indent);
-		padding: 14px 0 10px;
-		border-bottom: 1px solid var(--rule);
-	}
-
-	/* Deep down, it keeps a width to read, and runs out past the right */
-	.nested {
-		min-width: max(16rem, 50%);
-	}
-
-	/* A hairline down from each note it's nested under, through its own bottom rule */
-	.nested::after {
-		content: "";
-		position: absolute;
-		top: 0;
-		bottom: -1px;
-		left: calc(-1 * var(--indent));
-		width: var(--indent);
-		background-image: repeating-linear-gradient(to right, var(--rule) 0 1px, transparent 1px var(--step));
-		pointer-events: none;
-	}
-
-	/* Chosen with j and k (see +layout.svelte): a bar in the gutter, inset from the rules */
-	.note:global([data-selected])::before {
-		content: "";
-		position: absolute;
-		left: -12px;
-		top: 14px;
-		bottom: 10px;
-		width: 2px;
-		background-color: var(--accent);
-	}
-
-	.focused {
-		background-color: var(--tint);
-		margin-left: calc(var(--indent) - var(--gutter));
-		margin-right: calc(-1 * var(--gutter));
-		padding-left: var(--gutter);
-		padding-right: var(--gutter);
-	}
-
-	.focused.nested::after {
-		left: calc(var(--gutter) - var(--indent));
-	}
-
-	/* Its text is a gutter in, so its bar is too, inside the tint */
-	.focused:global([data-selected])::before {
-		left: calc(var(--gutter) - 12px);
-	}
-
-	.context {
-		display: block;
-		margin-bottom: 4px;
-		font-size: 14px;
-		color: var(--text-muted);
-		text-decoration: none;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	a.context:hover {
-		color: var(--accent);
-	}
-
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
