@@ -567,7 +567,8 @@ describe("threads", () => {
 		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 		const scrolled = await page.evaluate(() => window.scrollY);
 		await page.reload({ waitUntil: "networkidle0" });
-		expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrolled, 0);
+		// Within a pixel: the bottom of a page of fractional height is rounded either way
+		expect(Math.abs(await page.evaluate(() => window.scrollY) - scrolled)).toBeLessThanOrEqual(1);
 	});
 
 	it("scrolls to the note it's about, but not again when a note is deleted", async () => {
