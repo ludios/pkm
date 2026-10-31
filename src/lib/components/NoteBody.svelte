@@ -47,6 +47,11 @@
 		margin: 0 0 0.6em;
 	}
 
+	/* A link in a note turns purple once followed, as the page's own links don't */
+	.body :global(a:visited) {
+		color: var(--visited);
+	}
+
 	.body :global(:is(p, ul, ol, pre, blockquote, table, .text):last-child) {
 		margin-bottom: 0;
 	}
@@ -65,13 +70,13 @@
 		overflow-x: auto;
 		padding: 8px 10px;
 		margin: 0 0 0.6em;
-		background-color: color-mix(in srgb, var(--accent) 6%, var(--card));
+		background-color: color-mix(in srgb, var(--text) 5%, var(--card));
 		line-height: 1.4;
 	}
 
 	.body :global(:not(pre) > code) {
 		padding: 1px 3px;
-		background-color: color-mix(in srgb, var(--accent) 10%, var(--card));
+		background-color: color-mix(in srgb, var(--text) 6%, var(--card));
 	}
 
 	.body :global(blockquote) {
