@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
 import { A } from "ayy";
+import { DECOY_HASH } from "cookied/lib/password.js";
 import postgres from "postgres";
 
 const schema_dir = fileURLToPath(new URL("../schema/", import.meta.url));
@@ -56,20 +57,15 @@ export function fresh_database(): postgres.Sql {
 }
 
 /**
- * For a user who never logs in: a PHC string which the CHECK on
- * pkm.users.hashed_password admits, and which no known password matches
- */
-const NO_LOGIN_HASH = "$argon2id$v=19$m=8,t=1,p=1$AAAAAAAAAAA$AAAAAAAAAAA";
-
-/**
  * @param sql      pool from `fresh_database`
  * @param username a `pkm.username`, unique within the database
- * @returns the new user's id
+ * @returns the new user's id; the user's hash is cookied's DECOY_HASH, which
+ *          no known password matches
  */
 export async function insert_user(sql: postgres.Sql, username: string): Promise<number> {
 	const [row] = await sql`
 		INSERT INTO pkm.users (username, hashed_password)
-		VALUES (${username}, ${NO_LOGIN_HASH})
+		VALUES (${username}, ${DECOY_HASH})
 		RETURNING id::int
 	`;
 	return row!["id"];
