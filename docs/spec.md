@@ -52,8 +52,8 @@ Delayed: attachments and images, previews of URLs, the agenda
 - Configuration is the libpq environment (PGHOST, PGDATABASE, ...), which
   postgres.js reads, plus PKM_ORIGINS (see Transclusion).
 - postgres.js 4 comes from the prime branch of ludios/postgres, at the
-  commit which pnpm-lock.yaml pins; `pnpm update postgres` moves it to the
-  head of that branch.
+  commit which pnpm-lock.yaml pins. Any `pnpm update` moves it to the head
+  of that branch, unless the update leaves it out with `'!postgres'`.
 
 ## Model
 
