@@ -16,7 +16,7 @@ importers:
         version: 5.0.1
       cookied:
         specifier: github:ludios/cookied#path:/packages/cookied
-        version: https://codeload.github.com/ludios/cookied/tar.gz/9bb2d3dd9a518535fedbd2579a64436498a28e47#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd)
+        version: https://codeload.github.com/ludios/cookied/tar.gz/de25b8f6f43977bbb565db84cd22b852e3ffc8aa#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -486,9 +486,10 @@ packages:
     resolution: {integrity: sha512-yuToqVvRrj6pfDXREyQAAv8SkAEk/8GS3jQRTiUMm66TVtBYmqQeoEjL2Lmq8Rpo6271vH76InTChTitEAm65w==}
     engines: {node: '>=22'}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/9bb2d3dd9a518535fedbd2579a64436498a28e47#path:/packages/cookied:
-    resolution: {gitHosted: true, integrity: sha512-dTNHMh20zhE2YsT5PeVgDqUuuBEEwpg0xGnJjsmZBdoM0h5+6j69FxiGNikCYCt7yKVGBLpTscNNkQVvG1iwMw==, path: /packages/cookied, tarball: https://codeload.github.com/ludios/cookied/tar.gz/9bb2d3dd9a518535fedbd2579a64436498a28e47}
-    version: 5.0.0
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/de25b8f6f43977bbb565db84cd22b852e3ffc8aa#path:/packages/cookied:
+    resolution: {gitHosted: true, integrity: sha512-1UV84PpLaUPAytOUK5bULOP3nUNKLf4hvKA0ulHYp321GSOjXGqDSgbHULdjq+AjhlTnDs2eqiU090i7NFih2w==, path: /packages/cookied, tarball: https://codeload.github.com/ludios/cookied/tar.gz/de25b8f6f43977bbb565db84cd22b852e3ffc8aa}
+    version: 6.1.0
+    engines: {node: '>=24.7.0'}
     peerDependencies:
       '@logtape/logtape': ^2.2.1
       '@sveltejs/kit': ^2.0.5 || ^3.0.0
@@ -572,9 +573,6 @@ packages:
   get-east-asian-width@1.7.0:
     resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
-
-  hash-wasm@4.12.0:
-    resolution: {integrity: sha512-+/2B2rYLb48I/evdOIhP+K/DD2ca2fgBjp6O+GBEnCDk2e4rpeXIK8GvIyRPjTezgmWn9gmKwkQjjx6BtqDHVQ==}
 
   is-reference@3.0.3:
     resolution: {integrity: sha512-ixkJoqQvAP88E6wLydLGGqCJsrFUnqoH6HnaczB8XmDH1oaWU+xxdptvikTgaEhtZ53Ky6YXiBuUI2WXLMCwjw==}
@@ -1213,11 +1211,10 @@ snapshots:
 
   cookie@2.0.1: {}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/9bb2d3dd9a518535fedbd2579a64436498a28e47#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd):
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/de25b8f6f43977bbb565db84cd22b852e3ffc8aa#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd):
     dependencies:
       '@logtape/logtape': 2.4.2
       ayy: 5.0.1
-      hash-wasm: 4.12.0
       postgres: https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd
     optionalDependencies:
       '@sveltejs/kit': 3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6))
@@ -1266,8 +1263,6 @@ snapshots:
   get-caller-file@2.0.5: {}
 
   get-east-asian-width@1.7.0: {}
-
-  hash-wasm@4.12.0: {}
 
   is-reference@3.0.3:
     dependencies:
