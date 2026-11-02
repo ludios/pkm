@@ -42,10 +42,11 @@ const DRAFTS = [
 ];
 
 // What to copy: the table and the columns to fill, and a query of the source
-// for their values; no passwords, nor more of tweets, gists, and comments
-// than the queries read
+// for their values; no passwords (rather, a PHC string which the CHECK on
+// hashed_password admits, and which no known password matches), nor more of
+// tweets, gists, and comments than the queries read
 const COPIES = [
-	["pkm.users (id, username, hashed_password, creation_time)", "SELECT id, username, '', creation_time FROM pkm.users"],
+	["pkm.users (id, username, hashed_password, creation_time)", "SELECT id, username, '$argon2id$v=19$m=8,t=1,p=1$AAAAAAAAAAA$AAAAAAAAAAA', creation_time FROM pkm.users"],
 	["pkm.notes (id, owner_id, birth_time, parent_id, format, body, agent, delete_time)", "SELECT id, owner_id, birth_time, parent_id, format, body, agent, delete_time FROM pkm.notes"],
 	["pkm.tweets (owner_id, id, note_id, tweet)", "SELECT owner_id, id, note_id, jsonb_build_object('id_str', id::text) FROM pkm.tweets"],
 	["pkm.gists (owner_id, id, note_id, gist)", "SELECT owner_id, id, note_id, jsonb_build_object('id', id, 'html_url', html_url) FROM pkm.gists"],
