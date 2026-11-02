@@ -61,6 +61,11 @@ Delayed: attachments and images, previews of URLs, the agenda
   cookied's sessions.sql lacks. It is handed the app's pool.
   tests/sessions.test.ts runs cookied's session queries on pkm's tables;
   the e2e tests log in and out through cookied, on the app's pool.
+- cookied checks passwords in worker threads, 2 at once, and keeps 8
+  more waiting; a login beyond those gets a 503. The workers run its
+  dist/lib/password_worker.js, so cookied must not be bundled: it stays
+  in `dependencies`, which adapter-node leaves out of the server's bundle
+  (a bundled cookied refuses to load).
 - postgres.js 4 comes from the prime branch of ludios/postgres, at the
   commit which pnpm-lock.yaml pins. Any `pnpm update` moves it to the head
   of that branch, unless the update leaves it out with `'!postgres'`.
