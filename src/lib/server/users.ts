@@ -4,7 +4,6 @@
 // keeps their sessions.
 
 import { getLogger } from "@logtape/logtape";
-import { hash_password } from "cookied/lib/password.js";
 import type { Sql } from "./notes.ts";
 
 const log = getLogger(["pkm", "users"]);
@@ -20,9 +19,13 @@ export interface User {
  * @returns the new user's id
  */
 export async function create_user(sql: Sql, username: string, password: string): Promise<number> {
+	// Imported only here: at import, cookied's password module checks that
+	// node:crypto can compute argon2, which no other command of the CLI needs
+	const { hash_password } = await import("cookied/lib/password.js");
+	const hashed_password = await hash_password(password);
 	const [row] = await sql`
 		INSERT INTO pkm.users (username, hashed_password)
-		VALUES (${username}, ${await hash_password(password)})
+		VALUES (${username}, ${hashed_password})
 		RETURNING id
 	`;
 	log.info("created user {username}", { username });
