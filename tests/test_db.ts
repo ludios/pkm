@@ -53,8 +53,6 @@ export function fresh_database_dir(): string {
  * @returns a postgres.js pool for the new database; `end()` it when done
  */
 export function fresh_database(): postgres.Sql {
-	// postgres.js ignores the `host` query parameter of a URL and would quietly
-	// connect to localhost:5432 instead, so it gets the socket's directory.
 	const env = test_database_env(fresh_database_dir());
 	return postgres({ host: env.PGHOST, port: Number(env.PGPORT), database: env.PGDATABASE, username: env.PGUSER, onnotice: () => {} });
 }
