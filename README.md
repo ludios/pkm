@@ -15,9 +15,9 @@ PostgreSQL holds everything (schema/); a SvelteKit server shows it; a CLI
 Needs Node 26, pnpm 11, and PostgreSQL 18 with the `periods` extension.
 
 	pnpm install
-	eval "$(scripts/dev-db.sh)"        # a database in .dev/, with the schema loaded
+	eval "$(scripts/dev-db.sh)"   # a database in .dev/, with the schema loaded
 	echo 'a password' | pnpm -s pkm user-add yourname
-	SESSION_COOKIE_SECURE=0 pnpm dev   # http://localhost:5173
+	pnpm dev                       # http://localhost:5173, with SESSION_COOKIE_SECURE=0
 
 Import a Twitter archive, as a .zip or the directory it unzips to. A
 second import skips the tweets already imported:
