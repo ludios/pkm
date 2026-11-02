@@ -16,7 +16,7 @@ importers:
         version: 5.0.1
       cookied:
         specifier: github:ludios/cookied#path:/packages/cookied
-        version: https://codeload.github.com/ludios/cookied/tar.gz/f381b86e6f99a2275622f4cc9e31715d4f88fa45#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd)
+        version: https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -486,9 +486,9 @@ packages:
     resolution: {integrity: sha512-yuToqVvRrj6pfDXREyQAAv8SkAEk/8GS3jQRTiUMm66TVtBYmqQeoEjL2Lmq8Rpo6271vH76InTChTitEAm65w==}
     engines: {node: '>=22'}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/f381b86e6f99a2275622f4cc9e31715d4f88fa45#path:/packages/cookied:
-    resolution: {gitHosted: true, integrity: sha512-AJDOp5d2Xqio8cZ1uaay1CR97f83DsH0wjPpOcnleazaxBCeUen3I7VVgs603UoWlpjpYxoNbzP+dEKGS5esrA==, path: /packages/cookied, tarball: https://codeload.github.com/ludios/cookied/tar.gz/f381b86e6f99a2275622f4cc9e31715d4f88fa45}
-    version: 6.2.0
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied:
+    resolution: {gitHosted: true, integrity: sha512-eZ7h7SyZ0Nzmrj11p3KTuUhGjPGj5VitpEfCRzITg7M2pnmRl6rmTgQYxZigJNZc8jluNnXKDSjNW+BPWGrmDg==, path: /packages/cookied, tarball: https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128}
+    version: 6.2.1
     engines: {node: '>=24.7.0'}
     peerDependencies:
       '@logtape/logtape': ^2.2.1
@@ -1211,7 +1211,7 @@ snapshots:
 
   cookie@2.0.1: {}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/f381b86e6f99a2275622f4cc9e31715d4f88fa45#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd):
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.5(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd):
     dependencies:
       '@logtape/logtape': 2.4.2
       ayy: 5.0.1
