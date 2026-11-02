@@ -781,8 +781,10 @@ describe("logging in", () => {
 	});
 
 	it("answers 503, with Retry-After, to logins beyond those which cookied checks or keeps waiting", async () => {
-		// cookied checks 2 passwords at once and keeps 8 waiting, so these 20 at once are too many
-		const responses = await Promise.all(Array.from({ length: 20 }, () => fetch(`${base}/login`, {
+		// More than cookied checks at once and keeps waiting (2 and 8, in cookied 6): a
+		// check takes only ~30 ms, so it takes many at once for some to find no room
+		const logins = 40;
+		const responses = await Promise.all(Array.from({ length: logins }, () => fetch(`${base}/login`, {
 			method:  "POST",
 			headers: { origin: base, accept: "text/html" },
 			body:    new URLSearchParams({ username: "nobody", password: "test-password" }),
@@ -794,6 +796,6 @@ describe("logging in", () => {
 			expect(retry_after).toBe("1");
 			expect(html).toContain("Too many logins are being tried at once. Try again in a moment.");
 		}
-		expect(responses.map((r) => r.status).filter((status) => status !== 503)).toEqual(Array(20 - refused.length).fill(400));
+		expect(responses.map((r) => r.status).filter((status) => status !== 503)).toEqual(Array(logins - refused.length).fill(400));
 	});
 });
