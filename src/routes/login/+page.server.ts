@@ -12,8 +12,10 @@ type LoginError = Extract<LoginResult, { error: unknown }>["error"];
 
 /** What the login page answers for a login which failed */
 interface Failure {
-	status:  number;
-	message: string;
+	status:       number;
+	message:      string;
+	/** Seconds to wait before trying again, when the login went unchecked */
+	retry_after?: number;
 }
 
 /**
@@ -26,7 +28,8 @@ const FAILURES: Record<Exclude<LoginError, "already logged in">, Failure> = {
 	"empty username":                  { status: 400, message: "Give a username and a password." },
 	"empty password":                  { status: 400, message: "Give a username and a password." },
 	"incorrect username or password":  { status: 400, message: "That username and password don't match." },
-	"too many login attempts at once": { status: 429, message: "Too many logins are being tried at once. Try again in a moment." },
+	// Not 429: the server is busy with everyone's logins, not this client's
+	"too many login attempts at once": { status: 503, message: "Too many logins are being tried at once. Try again in a moment.", retry_after: 1 },
 };
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -46,6 +49,9 @@ export const actions: Actions = {
 		// Undefined only for a reason from a cookied newer than the one svelte-check saw
 		const failure: Failure | undefined = FAILURES[result.error];
 		A(failure, () => `no answer for cookied's ${JSON.stringify(result.error)}`);
+		if (failure.retry_after !== undefined) {
+			event.setHeaders({ "retry-after": String(failure.retry_after) });
+		}
 		return fail(failure.status, { username: typeof username === "string" ? username : "", error: failure.message });
 	},
 };
