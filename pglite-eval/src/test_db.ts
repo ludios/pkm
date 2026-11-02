@@ -10,8 +10,19 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import postgres from "postgres";
 import { open_pglite, read_pkm_schema_sql } from "./node_db.ts";
 
-// All of tests/test_db.ts but fresh_database, which the one below shadows
+// All of tests/test_db.ts but fresh_database and fresh_database_dir, which
+// the ones below shadow
 export * from "../../tests/test_db.ts";
+
+/**
+ * Shadows tests/test_db.ts's, which starts a PostgreSQL: a test which got
+ * its database from it would pass on PostgreSQL, and seem to pass on PGlite.
+ *
+ * @throws always
+ */
+export function fresh_database_dir(): string {
+	throw new Error("on PGlite, a test gets its database from fresh_database, not fresh_database_dir, which would start a PostgreSQL");
+}
 
 /**
  * Start a PGlite with the pkm schema and serve it on a Unix socket.
