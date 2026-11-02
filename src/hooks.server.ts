@@ -2,7 +2,7 @@
 
 import { configure, getConsoleSink } from "@logtape/logtape";
 import { json, redirect } from "@sveltejs/kit";
-import { type Handle, sequence } from "@sveltejs/kit/hooks";
+import { type Handle, sequence, type ServerInit } from "@sveltejs/kit/hooks";
 import { session_kit } from "#lib/server/app.ts";
 
 // reset: in development, Vite evaluates this module again after each change to it
@@ -15,6 +15,15 @@ await configure({
 		{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["console"] },
 	],
 });
+
+/**
+ * Make the session kit as the server starts, so that a server without a valid
+ * SESSION_COOKIE_SECURE refuses to start, rather than answering each request
+ * with a 500
+ */
+export const init: ServerInit = () => {
+	session_kit();
+};
 
 /** Paths which someone not logged in may reach */
 const PUBLIC_PATHS = new Set(["/login"]);
