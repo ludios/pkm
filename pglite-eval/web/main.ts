@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Runs worker.ts with the database and note count from the URL, e.g.
 // ?db=idb://pkm&notes=5000&relaxed, and shows the results, which
 // bench_browser.ts reads from `window.bench`.

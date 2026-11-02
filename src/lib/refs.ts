@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // A note refers to another by containing its URL: the URL of its page here,
 // or, for a note imported from Twitter, the tweet's URL there.
 

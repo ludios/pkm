@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { note_path } from "#lib/note.ts";

@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import { excerpt, note_path, type Note } from "#lib/note.ts";

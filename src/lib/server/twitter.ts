@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Imports the tweets from an archive which Twitter made of an account: each
 // tweet becomes a note, kept beside it in pkm.tweets.
 

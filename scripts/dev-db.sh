@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Model-output: Claude Opus 5.5
 #
 # Start a PostgreSQL for development, kept in .dev/ and listening only on a
 # Unix socket there, and load the schema the first time. Prints the libpq

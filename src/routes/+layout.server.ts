@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { link_origin, origins_for } from "#lib/server/app.ts";
 import type { LayoutServerLoad } from "./$types";
 

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // A note as the server sends it to the browser and the CLI prints it.
 
 export type Format = "text" | "markdown" | "html";

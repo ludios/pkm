@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { error, json } from "@sveltejs/kit";
 import { api_error, db, is_note_number, note_id, origins_for, owner_id } from "#lib/server/app.ts";
 import { delete_note, edit_note, find_related, move_note } from "#lib/server/notes.ts";

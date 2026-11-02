@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // What's typed into a composer, saved on every keystroke, so that a reload,
 // a crash, or a closed tab loses nothing. One draft per composer: the new
 // note's, each reply's, each edit's. Which keys have one is kept too, so

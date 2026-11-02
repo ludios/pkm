@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Users, as schema/users.sql keeps them. cookied checks their passwords and
 // keeps their sessions.
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Model-output: Claude Opus 5.5
 
 // pkm's command line, for people and agents: the same queries as the web
 // app, straight to PostgreSQL, as the libpq environment (PGHOST, PGDATABASE,

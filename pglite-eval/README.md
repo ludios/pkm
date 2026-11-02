@@ -1,5 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
-
 # pglite-eval
 
 Can [PGlite](https://pglite.dev), PostgreSQL compiled to WebAssembly, hold

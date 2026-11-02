@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { SvelteSet } from "svelte/reactivity";
 	import { NoteStore } from "#lib/client/store.svelte.ts";

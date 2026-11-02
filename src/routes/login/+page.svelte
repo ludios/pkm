@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import type { PageProps } from "./$types";
 

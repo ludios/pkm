@@ -1,5 +1,3 @@
--- Model-output: Claude Opus 5.5
-
 -- A note a user wrote, edited in place; notes_history keeps every earlier
 -- version, so notes__as_of(t) shows a note as it was at time t. Deleting a
 -- note sets its delete_time rather than removing its row, so that its

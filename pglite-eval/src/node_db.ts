@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import fs from "node:fs";
 import { PGlite, type PGliteOptions } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";

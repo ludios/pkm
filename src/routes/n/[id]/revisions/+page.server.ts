@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { error } from "@sveltejs/kit";
 import { revision_diff, type DiffPart } from "#lib/diff.ts";
 import { db, note_id, origins_for, owner_id } from "#lib/server/app.ts";

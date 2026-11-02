@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 /** A response from /api other than 2xx, with what the server said */
 export class ApiError extends Error {
 	readonly status: number;

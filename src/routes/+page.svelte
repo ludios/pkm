@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { onDestroy, tick } from "svelte";
 	import { refreshAll, snapshot } from "$app/navigation";

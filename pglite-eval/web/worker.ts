@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // The browser benchmark, run in a worker because PGlite's OPFS storage needs
 // one. Opens the database, creating the schema and running the workload if
 // it is new, or else checking that it kept the workload, and reads the

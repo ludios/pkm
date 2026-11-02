@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Only Node's own modules, so that serve.ts runs without this package's dependencies
 
 import fs from "node:fs";

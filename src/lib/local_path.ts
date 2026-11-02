@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 /**
  * @param next where the login page was asked to go afterwards
  * @returns `next`'s path, query, and fragment, if it's a URL on this site;

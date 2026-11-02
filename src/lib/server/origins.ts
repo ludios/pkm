@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 /**
  * @returns the origins in PKM_ORIGINS, a comma-separated list such as
  *          "https://pkm.example.org,http://xclank:3000", at which a note's URL

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { MAX_PAGE } from "../src/lib/note.ts";

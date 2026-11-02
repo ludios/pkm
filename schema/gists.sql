@@ -1,5 +1,3 @@
--- Model-output: Claude Opus 5.5
-
 -- A GitHub gist which the owner imported, and the note it became, the first
 -- of a thread which the gist's comments continue. Kept whole as GitHub's API
 -- gave it, so that the note can link to the gist, and so that importing the

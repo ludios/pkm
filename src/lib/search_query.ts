@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 /** What a search asks for: notes containing every `include` and no `exclude`, written from `from` until `until` */
 export interface SearchQuery {
 	/** Substrings which must all appear, compared case-insensitively */

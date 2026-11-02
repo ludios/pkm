@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // The time which relative times count from, ticking each minute in the
 // browser. During SSR and hydration, `now` is null, so that the server's and
 // the browser's renders agree whatever their clocks and time zones.

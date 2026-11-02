@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // What the web app shares between requests: its database pool, cookied's
 // session kit, and which origins its notes' URLs may have. The pool and the
 // kit are made on first use, not at import: `vite build` imports the server

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Turns a note's body into HTML, split where it transcludes other notes, so
 // that a component can show each transcluded note between the pieces.
 

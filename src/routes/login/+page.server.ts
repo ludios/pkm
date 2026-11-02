@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { getLogger } from "@logtape/logtape";
 import { fail, redirect } from "@sveltejs/kit";
 import { A } from "ayy";

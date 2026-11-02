@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { A } from "ayy";
 import postgres from "postgres";
 

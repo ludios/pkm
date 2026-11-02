@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Runs opfs_worker.ts on the number of files in the URL, e.g. ?files=100,
 // and shows each step's time per file, with the browser's name, to copy.
 

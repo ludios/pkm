@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { afterNavigate, goto, refreshAll } from "$app/navigation";
 	import { page } from "$app/state";

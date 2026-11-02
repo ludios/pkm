@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { error, redirect } from "@sveltejs/kit";
 import { note_path } from "#lib/note.ts";
 import { db, note_id, origins_for, owner_id } from "#lib/server/app.ts";

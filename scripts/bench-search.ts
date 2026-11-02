@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Model-output: Claude Opus 5.5
 
 // Times the app's searches, similar notes, and quoted-by on a copy of the
 // notes in the database which the libpq environment names, e.g. after

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { join_drafts, load_draft, move_draft, save_draft, saved_drafts } from "./drafts.ts";
 

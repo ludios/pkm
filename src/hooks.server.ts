@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { configure, getConsoleSink } from "@logtape/logtape";
 import { json, redirect } from "@sveltejs/kit";
 import { type Handle, sequence, type ServerInit } from "@sveltejs/kit/hooks";

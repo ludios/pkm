@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { describe, expect, it } from "vitest";
 import { find_refs, parse_ref, parse_typed_note } from "./refs.ts";
 

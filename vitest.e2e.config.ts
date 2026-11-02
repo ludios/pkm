@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // tests/e2e, which `pnpm test` leaves out: they start Chrome and a dev server.
 
 import { defineConfig } from "vitest/config";

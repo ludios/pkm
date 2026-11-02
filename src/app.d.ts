@@ -1,4 +1,3 @@
-// Model-output: Claude Opus 5.5
 // See https://svelte.dev/docs/kit/types#app.d.ts
 
 import type { MinimizedDatabaseSession } from "cookied/lib/db/session.js";

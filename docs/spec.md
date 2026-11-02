@@ -1,5 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
-
 # pkm: spec
 
 A personal knowledge base which replaces Twitter (as a notebook), org-mode,

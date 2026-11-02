@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // How the benchmark pages talk to their workers, and show what they found.
 
 /** A worker's answer: what it found, or why it failed */

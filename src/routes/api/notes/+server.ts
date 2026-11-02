@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { error, json } from "@sveltejs/kit";
 import { FORMATS, MAX_PAGE, type Cursor, type Format } from "#lib/note.ts";
 import { api_error, db, is_note_number, origins_for, owner_id } from "#lib/server/app.ts";

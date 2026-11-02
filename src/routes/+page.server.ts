@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { db, origins_for, owner_id } from "#lib/server/app.ts";
 import { list_notes } from "#lib/server/notes.ts";
 import { is_empty, parse_query } from "#lib/search_query.ts";

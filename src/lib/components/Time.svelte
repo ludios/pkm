@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { clock, full_time, relative_time } from "#lib/client/clock.svelte.ts";
 

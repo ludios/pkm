@@ -1,4 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
 <script lang="ts">
 	import { ApiError, api } from "#lib/client/api.ts";
 	import { load_draft, saved_drafts } from "#lib/client/drafts.ts";

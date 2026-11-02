@@ -1,5 +1,3 @@
--- Model-output: Claude Opus 5.5
-
 -- A tweet from an archive which Twitter made of the owner's account, and the
 -- note it was imported as. Kept whole, so that what the archive says about it
 -- (its media, the tweet it replied to) survives; so that a link to the tweet,

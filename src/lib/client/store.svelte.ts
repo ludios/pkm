@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // The notes which a page shows, and the notes they refer to, as the page
 // loads more of them and the owner writes, edits, moves, and deletes.
 

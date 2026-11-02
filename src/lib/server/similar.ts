@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Notes like one being written, so that it can join an old thread rather
 // than start a new one. A note matching more of the draft's distinctive
 // words is more alike.

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // A thread's notes as a tree, each reply under the note it replies to.
 
 import { getLogger } from "@logtape/logtape";

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Marks a search's terms in a rendered note, leaving out embedded notes,
 // which mark themselves.
 

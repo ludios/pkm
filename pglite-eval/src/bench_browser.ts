@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Builds web/, serves it as a static host would, and runs it in headless
 // Chrome and Firefox: for each kind of browser storage, a first visit in a
 // new profile, which downloads everything and creates the database, then a

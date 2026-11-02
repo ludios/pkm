@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { NoteNotFoundError, delete_note, edit_note, list_revisions, move_note } from "../src/lib/server/notes.ts";

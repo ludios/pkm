@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Serves the built benchmark pages on localhost, to run by hand in any
 // browser. It needs only Node 22.18 or later, which runs TypeScript, so dist/
 // and src/ can be copied to a machine which lacks this package's dependencies.

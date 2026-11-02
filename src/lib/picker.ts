@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // "[[" in a composer, then some words, looks for a note to refer to.
 
 /** Where a "[[" being typed starts, and what follows it */

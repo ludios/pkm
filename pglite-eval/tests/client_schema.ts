@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Run by vitest.config.ts. Not named *.test.ts, so that the root's vitest,
 // which lacks this package's dependencies, doesn't run it.
 

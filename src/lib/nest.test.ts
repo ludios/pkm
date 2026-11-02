@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { nest, type Nested } from "./nest.ts";

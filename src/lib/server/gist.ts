@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Imports a GitHub gist and its comments as a thread: the gist is the first
 // note, and each comment continues the thread, as each did on GitHub. Each is
 // kept beside its note, in pkm.gists and pkm.gist_comments.

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // A day of notes work, run the same way in Node and in a browser so that their
 // timings compare: write notes, edit some, and read them back.
 

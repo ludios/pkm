@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // An owner's notes in PostgreSQL: what the pages, the API, and the CLI read
 // and write. Every function is scoped to one owner; another owner's note is
 // treated as missing, and so is a deleted note, except where a thread shows

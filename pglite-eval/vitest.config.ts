@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Runs the repository's tests/ on PGlite, substituting src/test_db.ts for
 // tests/test_db.ts, along with this package's own tests/. It must run under
 // the root's vitest, which the tests import; see "test:pkm" in package.json.

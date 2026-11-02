@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { SessionsQuery } from "cookied/lib/db/session.js";
 import { SessionCookie } from "cookied/lib/session.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

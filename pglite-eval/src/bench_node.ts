@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Times PGlite with a client's pkm database in Node: starting, creating the
 // schema, the workload, and starting again from a dump or a data directory.
 //

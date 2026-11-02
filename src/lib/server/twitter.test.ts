@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { describe, expect, it } from "vitest";
 import { parse_archive_js, tweet_body, tweet_time, type Tweet } from "./twitter.ts";
 

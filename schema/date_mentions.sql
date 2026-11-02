@@ -1,5 +1,3 @@
--- Model-output: Claude Opus 5.5
-
 -- The application has scanned a revision of a note for dates, and put what
 -- it found into date_mentions in the same transaction. Together they cache
 -- the agenda: readers join on notes.revision = note_revision, so a note's

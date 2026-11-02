@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { redirect } from "@sveltejs/kit";
 import { session_kit } from "#lib/server/app.ts";
 import type { Actions } from "./$types";

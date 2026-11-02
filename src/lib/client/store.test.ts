@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { describe, expect, it } from "vitest";
 import type { Note, Related } from "../note.ts";
 import { NoteStore } from "./store.svelte.ts";

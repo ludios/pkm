@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 /**
  * Reads a file from schema/.
  *

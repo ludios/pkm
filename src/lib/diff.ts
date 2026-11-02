@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // What changed in a note's text from one revision to the next: the words
 // added and removed, among enough of the rest to find them by.
 

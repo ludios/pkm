@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Stands in for tests/test_db.ts when vitest.config.ts runs tests/ on PGlite.
 
 import fs from "node:fs";

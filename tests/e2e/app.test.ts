@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // The web app in a headless Chrome, against a fresh database and a dev
 // server of its own: `pnpm test:e2e`. Needs google-chrome in $PATH, or with
 // PKM_E2E_BROWSER=firefox, firefox.

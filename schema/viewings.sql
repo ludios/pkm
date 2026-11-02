@@ -1,5 +1,3 @@
--- Model-output: Claude Opus 5.5
-
 -- A note was on a user's screen. One row per note per way it was shown, so
 -- a timeline page of 20 notes writes 20 rows, all with the same view_time.
 -- A page which shows a note the same way twice, e.g. transcluded into two

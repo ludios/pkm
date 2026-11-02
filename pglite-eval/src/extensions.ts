@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import type { Extension } from "@electric-sql/pglite";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";

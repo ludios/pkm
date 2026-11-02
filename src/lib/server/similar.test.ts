@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { describe, expect, it } from "vitest";
 import { distinctive_words } from "./similar.ts";
 

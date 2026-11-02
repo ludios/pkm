@@ -1,5 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
-
 # Handoff
 
 For the next session working on pkm. docs/spec.md is the plan, kept in

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 /** The name of the key held with Enter to post, or with K to search: ⌘ on Apple's systems, Ctrl elsewhere */
 export const mod_key = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 

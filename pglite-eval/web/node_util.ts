@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // The part of node:util which ayy uses to describe values in its messages
 
 /**

@@ -1,4 +1,3 @@
-// Model-output: Claude Opus 5.5
 import adapter from "@sveltejs/adapter-node";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vitest/config";

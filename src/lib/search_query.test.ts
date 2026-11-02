@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { is_empty, like_pattern, matches, parse_query } from "./search_query.ts";

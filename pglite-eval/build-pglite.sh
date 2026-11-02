@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Model-output: Claude Opus 5.5
 #
 # Build vendor/pglite.wasm, a PGlite backend which can load the periods
 # extension, and vendor/periods.tar.gz, the extension itself.

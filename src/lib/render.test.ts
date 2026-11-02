@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 import { describe, expect, it } from "vitest";
 import { type RenderContext, render_body } from "./render.ts";
 

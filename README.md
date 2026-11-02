@@ -1,5 +1,3 @@
-<!-- Model-output: Claude Opus 5.5 -->
-
 # pkm
 
 A personal knowledge base: notes without titles, written as fast as

@@ -1,5 +1,3 @@
-// Model-output: Claude Opus 5.5
-
 // Times, per file, what PGlite's opfs-ahp storage asks of OPFS: creating
 // files, opening and closing a sync access handle on each, and deleting
 // them, in a directory of its own which it deletes afterwards.
