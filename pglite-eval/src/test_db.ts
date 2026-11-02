@@ -51,9 +51,10 @@ export function fresh_database(): postgres.Sql {
 	// A failure to start reaches the tests through the socket and end(), but
 	// those may come later than Node's check for unhandled rejections
 	serving.catch(() => {});
-	// postgres.js documents the socket option, but its types lack it
+	// postgres.js 4 types the socket option, but its SocketLike refuses a
+	// net.Socket: one overload of its end() takes a callback, not data
 	const sql = postgres({
-		socket: async () => net.connect((await serving).socket_path),
+		socket:   async () => net.connect((await serving).socket_path),
 		onnotice: () => {},
 	} as postgres.Options<{}>);
 	const end = sql.end;
