@@ -13,8 +13,8 @@ import { MAX_PAGE, type Cursor, type DeletedNote, type Format, type Note, type N
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
 
-/** A pool, or a transaction from one */
-export type Sql = postgres.Sql | postgres.TransactionSql;
+/** A pool, a transaction, or a reserved connection: anything to run a query on */
+export type Sql = postgres.ISql;
 
 const log = getLogger(["pkm", "notes"]);
 

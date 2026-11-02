@@ -24,7 +24,7 @@ afterAll(async () => {
  * @param via     1 = its own page, 2 = a timeline, 3 = the agenda, 4 = transcluded
  * @returns the body which was shown
  */
-async function show_note(db: postgres.Sql | postgres.TransactionSql, note_id: number, via: number): Promise<string> {
+async function show_note(db: postgres.ISql, note_id: number, via: number): Promise<string> {
 	const [note] = await db`SELECT revision, body FROM pkm.notes WHERE id = ${note_id}`;
 	await db`
 		INSERT INTO pkm.viewings (viewer_id, note_id, note_revision, via)
