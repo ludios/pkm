@@ -1,6 +1,7 @@
 // Model-output: Claude Opus 5.5
 
 import { fail, redirect } from "@sveltejs/kit";
+import { A } from "ayy";
 import type { LoginResult } from "cookied/lib/kit/session.js";
 import { session_kit } from "#lib/server/app.ts";
 import { local_path } from "#lib/local_path.ts";
@@ -9,12 +10,19 @@ import type { Actions, PageServerLoad } from "./$types";
 /** Each reason that cookied gives for a login that failed */
 type LoginError = Extract<LoginResult, { error: unknown }>["error"];
 
+/** What the login page answers for a login which failed */
+interface Failure {
+	status:  number;
+	message: string;
+}
+
 /**
- * The status and message for each reason but "already logged in", which
- * goes on to the page instead. Keyed by LoginError, so that a reason which
- * cookied adds is a type error here until it has a message.
+ * The answer for each reason but "already logged in", for which the login
+ * page redirects to `next`, as for a login which worked. Keyed by
+ * LoginError, so that a reason which cookied adds is a type error here
+ * until it has an answer.
  */
-const FAILURES: Record<Exclude<LoginError, "already logged in">, { status: number; message: string }> = {
+const FAILURES: Record<Exclude<LoginError, "already logged in">, Failure> = {
 	"empty username":                  { status: 400, message: "Give a username and a password." },
 	"empty password":                  { status: 400, message: "Give a username and a password." },
 	"incorrect username or password":  { status: 400, message: "That username and password don't match." },
@@ -35,7 +43,9 @@ export const actions: Actions = {
 		if ("success" in result || result.error === "already logged in") {
 			redirect(303, local_path(event.url.searchParams.get("next")));
 		}
-		const { status, message } = FAILURES[result.error];
-		return fail(status, { username: typeof username === "string" ? username : "", error: message });
+		// Undefined only for a reason from a cookied newer than the one svelte-check saw
+		const failure: Failure | undefined = FAILURES[result.error];
+		A(failure, () => `no answer for cookied's ${JSON.stringify(result.error)}`);
+		return fail(failure.status, { username: typeof username === "string" ? username : "", error: failure.message });
 	},
 };
