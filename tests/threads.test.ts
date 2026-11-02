@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { MAX_PAGE } from "../src/lib/note.ts";
-import { MAX_THREAD, NoteNotFoundError, create_note, delete_note, edit_note, find_related, get_note, get_thread, list_notes, move_note, shown_above, thread_ends, thread_members } from "../src/lib/server/notes.ts";
+import { MAX_THREAD, NoteNotFoundError, ThreadCycleError, create_note, delete_note, edit_note, find_related, get_note, get_thread, list_notes, move_note, shown_above, thread_ends, thread_members } from "../src/lib/server/notes.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -104,6 +104,14 @@ describe("move_note", () => {
 		const moved  = await move_note(sql, owner_id, note, second);
 		expect(moved.previous_parent_id).toBe(first);
 		expect(moved.note.parent_id).toBe(second);
+	});
+
+	// The schema refuses the cycle; move_note says so with its own error, which
+	// needs PostgreSQL's error to be of the PostgresError that notes.ts imports
+	it("refuses to move a note under one of its replies, with ThreadCycleError", async () => {
+		const root  = await insert_note(sql, owner_id, "root");
+		const reply = await insert_note(sql, owner_id, "reply", "text", root);
+		await expect(move_note(sql, owner_id, root, reply)).rejects.toBeInstanceOf(ThreadCycleError);
 	});
 });
 
