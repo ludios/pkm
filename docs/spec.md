@@ -61,10 +61,13 @@ Delayed: attachments and images, previews of URLs, the agenda
   cookied's sessions.sql lacks. It is handed the app's pool.
   tests/sessions.test.ts runs cookied's session queries on pkm's tables;
   the e2e tests log in and out through cookied, on the app's pool.
-- cookied checks passwords with node:crypto's argon2, on libuv's
-  threadpool, 2 at once, and keeps 8 more waiting; a login beyond those
-  gets a 503. It needs Node.js 24.7.0 or later, built with OpenSSL 3.2 or
-  later, and refuses to load without them.
+- A login gets a 503 with Retry-After when cookied refuses to check its
+  password, because cookied is already checking, and keeping waiting, as
+  many passwords as it will.
+- cookied computes argon2 with node:crypto, which needs a Node.js built
+  with OpenSSL 3.2 or later. On a Node.js without that, importing
+  cookied's password module throws, so the server doesn't start, and the
+  CLI's user-add fails; the CLI's other commands don't import it.
 - postgres.js 4 comes from the prime branch of ludios/postgres, at the
   commit which pnpm-lock.yaml pins. Any `pnpm update` moves it to the head
   of that branch, unless the update leaves it out with `'!postgres'`.

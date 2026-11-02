@@ -12,7 +12,8 @@ PostgreSQL holds everything (schema/); a SvelteKit server shows it; a CLI
 
 ## Running it
 
-Needs Node 26, pnpm 11, and PostgreSQL 18 with the `periods` extension.
+Needs Node 26 built with OpenSSL 3.2 or later (`node -p process.versions.openssl`),
+pnpm 11, and PostgreSQL 18 with the `periods` extension.
 
 	pnpm install
 	eval "$(scripts/dev-db.sh)"   # a database in .dev/, with the schema loaded
