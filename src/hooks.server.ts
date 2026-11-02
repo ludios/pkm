@@ -12,8 +12,10 @@ await configure({
 	loggers: [
 		{ category: "pkm", lowestLevel: "info", sinks: ["console"] },
 		{ category: "cookied", lowestLevel: "info", sinks: ["console"] },
-		// What a login form's username field held, when it named no user: at times, a password typed into it
-		{ category: ["cookied", "form"], sinks: [], parentSinks: "override" },
+		// cookied's lines with what a login form's username field held, before or
+		// without finding a user it names: at times, a password typed into it.
+		// The login page logs each failed login's reason instead.
+		{ category: ["cookied", "form"], lowestLevel: null },
 		{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["console"] },
 	],
 });
