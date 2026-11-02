@@ -50,7 +50,15 @@ Delayed: attachments and images, previews of URLs, the agenda
 - The CLI (src/cli/pkm.ts) talks to PostgreSQL directly with the same
   functions. It starts and answers in about 50 ms.
 - Configuration is the libpq environment (PGHOST, PGDATABASE, ...), which
-  postgres.js reads, plus PKM_ORIGINS (see Transclusion).
+  postgres.js reads, plus PKM_ORIGINS (see Transclusion) and
+  SESSION_COOKIE_SECURE (1 or 0: whether the session cookie is Secure).
+- cookied (the master branch of github:ludios/cookied, at the commit
+  which pnpm-lock.yaml pins; any `pnpm update` moves it, as it moves
+  postgres.js) logs users in and out, finds the session of each request,
+  and hashes the password which `user-add` is given. It keeps them in
+  schema/users.sql and schema/sessions.sql, which are copies of cookied's
+  own schema files, in `pkm`. It is handed the app's pool;
+  tests/sessions.test.ts runs its session queries on such a pool.
 - postgres.js 4 comes from the prime branch of ludios/postgres, at the
   commit which pnpm-lock.yaml pins. Any `pnpm update` moves it to the head
   of that branch, unless the update leaves it out with `'!postgres'`.

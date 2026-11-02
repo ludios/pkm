@@ -168,7 +168,8 @@ beforeAll(async () => {
 	base = `http://localhost:${port}`;
 	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort"], {
 		cwd:   root,
-		env:   { ...process.env, PKM_ORIGINS: base },
+		// The dev server is plain HTTP
+		env:   { ...process.env, PKM_ORIGINS: base, SESSION_COOKIE_SECURE: "0" },
 		stdio: "ignore",
 	});
 	await wait_for_server(`${base}/login`);
@@ -738,5 +739,39 @@ describe("revisions", () => {
 		await page.$eval(".revision .meta button", (b) => (b as HTMLElement).click());
 		await page.waitForSelector(".revision .body strong");
 		expect(await page.$eval(".revision .body strong", (e) => e.textContent)).toBe("Thursday");
+	});
+});
+
+describe("logging in", () => {
+	it("keeps the username after a failed login, goes on to where it was headed, and logs out", async () => {
+		// Without the session which the other tests share, so that logging out ends only this one
+		const anon = await browser.createBrowserContext();
+		try {
+			const visitor = await anon.newPage();
+			await visitor.goto(`${base}/n/${seed.root}`, { waitUntil: "networkidle0" });
+			expect(new URL(visitor.url()).pathname).toBe("/login");
+			const submit = () => Promise.all([visitor.waitForNavigation({ waitUntil: "networkidle0" }), visitor.click("button[type=submit]")]);
+
+			for (const [username, password] of [["tester", "wrong-password"], ["nobody", "test-password"]] as const) {
+				await visitor.$eval("input[name=username]", (input) => input.value = "");
+				await visitor.type("input[name=username]", username);
+				await visitor.type("input[name=password]", password);
+				await submit();
+				expect(await visitor.$eval(".error", (p) => p.textContent)).toBe("That username and password don't match.");
+				expect(await visitor.$eval("input[name=username]", (input) => input.value)).toBe(username);
+			}
+
+			await visitor.$eval("input[name=username]", (input) => input.value = "TESTER");
+			await visitor.type("input[name=password]", "test-password");
+			await submit();
+			expect(new URL(visitor.url()).pathname).toBe(`/n/${seed.root}`);
+
+			await Promise.all([visitor.waitForNavigation({ waitUntil: "networkidle0" }), visitor.click("form[action='/logout'] button")]);
+			expect(new URL(visitor.url()).pathname).toBe("/login");
+			await visitor.goto(base, { waitUntil: "networkidle0" });
+			expect(new URL(visitor.url()).pathname).toBe("/login");
+		} finally {
+			await anon.close();
+		}
 	});
 });

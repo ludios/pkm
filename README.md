@@ -15,9 +15,9 @@ PostgreSQL holds everything (schema/); a SvelteKit server shows it; a CLI
 Needs Node 26, pnpm 11, and PostgreSQL 18 with the `periods` extension.
 
 	pnpm install
-	eval "$(scripts/dev-db.sh)"   # a database in .dev/, with the schema loaded
+	eval "$(scripts/dev-db.sh)"        # a database in .dev/, with the schema loaded
 	echo 'a password' | pnpm -s pkm user-add yourname
-	pnpm dev                       # http://localhost:5173
+	SESSION_COOKIE_SECURE=0 pnpm dev   # http://localhost:5173
 
 Import a Twitter archive, as a .zip or the directory it unzips to. A
 second import skips the tweets already imported:
@@ -74,12 +74,16 @@ measured before it's applied.
 ## Deploying
 
 	pnpm build
-	PGHOST=... PGDATABASE=pkm PKM_ORIGINS=https://pkm.example.org PORT=3000 node build
+	PGHOST=... PGDATABASE=pkm PKM_ORIGINS=https://pkm.example.org SESSION_COOKIE_SECURE=1 PORT=3000 node build
 
 - Serve it over HTTPS, e.g. with `tailscale serve 3000`, which also gives
   the iPhone a real certificate. Behind plain HTTP, set
   `PROTOCOL_HEADER=x-forwarded-proto` and have the proxy send `http`:
   adapter-node otherwise assumes HTTPS, so logins fail as cross-site.
+  Set `SESSION_COOKIE_SECURE=0` too, as browsers keep a Secure cookie
+  only from HTTPS (and localhost).
+- SESSION_COOKIE_SECURE=1 marks the session cookie Secure, so that
+  browsers send it only over HTTPS; it's required, and must be 0 or 1.
 - PKM_ORIGINS lists the origins at which a note's URL means a note here,
   comma-separated; the first is the one QUOTE writes. Note URLs are kept
   in note bodies, so keep old origins in the list after moving.

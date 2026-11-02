@@ -2,9 +2,8 @@
 
 import { configure, getConsoleSink } from "@logtape/logtape";
 import { json, redirect } from "@sveltejs/kit";
-import type { Handle } from "@sveltejs/kit/hooks";
-import { db, SESSION_COOKIE } from "#lib/server/app.ts";
-import { parse_token, session_user } from "#lib/server/users.ts";
+import { type Handle, sequence } from "@sveltejs/kit/hooks";
+import { session_kit } from "#lib/server/app.ts";
 
 // reset: in development, Vite evaluates this module again after each change to it
 await configure({
@@ -12,6 +11,7 @@ await configure({
 	sinks:   { console: getConsoleSink() },
 	loggers: [
 		{ category: "pkm", lowestLevel: "info", sinks: ["console"] },
+		{ category: "cookied", lowestLevel: "info", sinks: ["console"] },
 		{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["console"] },
 	],
 });
@@ -19,20 +19,23 @@ await configure({
 /** Paths which someone not logged in may reach */
 const PUBLIC_PATHS = new Set(["/login"]);
 
-export const handle: Handle = async ({ event, resolve }) => {
-	event.locals.user = null;
-	const value = event.cookies.get(SESSION_COOKIE);
-	if (value !== undefined) {
-		const token = parse_token(value);
-		const user  = token === null ? null : await session_user(db(), token);
-		if (user === null || token === null) {
-			event.cookies.delete(SESSION_COOKIE, { path: "/" });
-		} else {
-			event.locals.user = { ...user, session_id: token.id };
-		}
-	}
+let parse_session: Handle | null = null;
 
-	if (event.locals.user === null && !PUBLIC_PATHS.has(event.url.pathname)) {
+/** Find the session which the request's cookie names, for event.locals.session */
+const with_session: Handle = (input) => {
+	input.event.locals.session = null;
+	parse_session ??= session_kit().make_parse_session_cookie_hook(({ session, event }) => {
+		event.locals.session = session;
+	});
+	return parse_session(input);
+};
+
+/**
+ * Send anyone not logged in to /login, which brings them back here once they
+ * are; tell the API's caller instead, with a 401
+ */
+const require_login: Handle = async ({ event, resolve }) => {
+	if (event.locals.session === null && !PUBLIC_PATHS.has(event.url.pathname)) {
 		if (event.url.pathname.startsWith("/api/")) {
 			return json({ error: "not logged in" }, { status: 401 });
 		}
@@ -40,3 +43,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	return await resolve(event);
 };
+
+export const handle = sequence(with_session, require_login);

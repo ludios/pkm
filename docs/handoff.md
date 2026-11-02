@@ -268,6 +268,8 @@ What Fable and Astra agreed on in the third session:
 
 - adapter-node 6 assumes HTTPS. Over plain HTTP, logins fail as
   cross-site, unless PROTOCOL_HEADER says otherwise (README).
+- The server needs SESSION_COOKIE_SECURE: 0 over plain HTTP, as for
+  `pnpm dev`. Without it, every request fails with a 500.
 - `eval "$(scripts/dev-db.sh)"` sets PGHOST, PGUSER, and PGDATABASE for
   the dev database in .dev/; its user is `notegone`, password
   `dev-password`, with the tweets and the example gist imported. A dev
