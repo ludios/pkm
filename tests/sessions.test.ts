@@ -5,15 +5,12 @@ import { SessionCookie } from "cookied/lib/session.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { SESSION_IDENTIFIERS } from "../src/lib/server/app.ts";
-import { connect } from "../src/lib/server/db.ts";
-import { fresh_database_dir, insert_user, test_database_env } from "./test_db.ts";
+import { fresh_database, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
 
 beforeAll(() => {
-	// A pool as the app makes it, int8 parsing and all, as cookied gets it
-	Object.assign(process.env, test_database_env(fresh_database_dir()));
-	sql = connect(2);
+	sql = fresh_database();
 }, 60_000);
 
 afterAll(async () => {
@@ -43,7 +40,7 @@ describe("new_session", () => {
 	});
 });
 
-describe("cookied's SessionsQuery, on pkm's tables and the app's pool", () => {
+describe("cookied's SessionsQuery, on pkm's tables", () => {
 	it("creates a session, accepts its cookie only with its secret, and deletes it", async () => {
 		const user_id = await insert_user(sql, "Cookie-Tester");
 		const sessions = new SessionsQuery({ identifiers: SESSION_IDENTIFIERS, sql });
