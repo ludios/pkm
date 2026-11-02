@@ -17,9 +17,6 @@ importers:
       ayy:
         specifier: ^4.1.0
         version: 4.1.0
-      postgres:
-        specifier: github:ludios/postgres#prime
-        version: https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd
     devDependencies:
       '@types/node':
         specifier: ^26.6.5
@@ -360,11 +357,6 @@ packages:
     resolution: {integrity: sha512-YUbWYCgErwnMAVkjUnYa+KlMBzGpHwiIt/DE7f0G33AuX2LH9UcTk6KgWxd3zRU+pN3u/C+Xl3EnMLM4Hea7Sg==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd:
-    resolution: {gitHosted: true, integrity: sha512-T+AjGSWDIsSyAF4y46O7PLTGjkd11AYSdpW3qabsrpTZaFL4qdLDgIYRcgYJ+Uin5VCpinnfsg22hIP4sHEjIw==, tarball: https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd}
-    version: 4.0.0
-    engines: {node: '>=20'}
-
   puppeteer-core@25.16.0:
     resolution: {integrity: sha512-VA5Pf54N8shfopNkZZXCdiiwfnnY8ZJYAMqFQRhlH5mGUhfwf53Ar770GPtdpTDLUqvQeYpIBtC9/G2Jij2IJw==}
     engines: {node: '>=22.12.0'}
@@ -684,8 +676,6 @@ snapshots:
       nanoid: 3.3.20
       picocolors: 1.1.1
       source-map-js: 1.2.2
-
-  postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd: {}
 
   puppeteer-core@25.16.0:
     dependencies:

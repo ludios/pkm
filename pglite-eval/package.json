@@ -15,8 +15,7 @@
 	"dependencies": {
 		"@electric-sql/pglite": "0.5.12",
 		"@electric-sql/pglite-socket": "0.2.15",
-		"ayy": "^4.1.0",
-		"postgres": "github:ludios/postgres#prime"
+		"ayy": "^4.1.0"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.5",
