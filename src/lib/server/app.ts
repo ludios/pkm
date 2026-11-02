@@ -8,7 +8,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { Identifiers } from "cookied/lib/db/config.js";
 import { type CookieOptions, SessionKit } from "cookied/lib/kit/session.js";
-import { env } from "cookied/lib/util.js";
 import type postgres from "postgres";
 import { connect } from "./db.ts";
 import { EmptyNoteError, NoteNotFoundError, RevisionConflictError, ThreadCycleError } from "./notes.ts";
@@ -29,9 +28,9 @@ export function db(): postgres.Sql {
  */
 function cookie_options(): CookieOptions {
 	// Only "0" or "1": Boolean(Number("true")) would be false, silently
-	const secure = env("SESSION_COOKIE_SECURE");
+	const secure = process.env["SESSION_COOKIE_SECURE"];
 	if (secure !== "0" && secure !== "1") {
-		throw new Error(`SESSION_COOKIE_SECURE must be 0 or 1, not ${JSON.stringify(secure)}`);
+		throw new Error(`SESSION_COOKIE_SECURE must be 0 or 1, not ${secure === undefined ? "unset" : JSON.stringify(secure)}`);
 	}
 	return { name: "pkm_session", path: "/", secure: secure === "1" };
 }
