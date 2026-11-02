@@ -743,7 +743,7 @@ describe("revisions", () => {
 });
 
 describe("logging in", () => {
-	it("keeps the username after a failed login, goes on to where it was headed, and logs out", async () => {
+	it("keeps the username after a failed login, goes on to where it was headed, and logs out, ending the session", async () => {
 		// Without the session which the other tests share, so that logging out ends only this one
 		const anon = await browser.createBrowserContext();
 		try {
@@ -766,8 +766,13 @@ describe("logging in", () => {
 			await submit();
 			expect(new URL(visitor.url()).pathname).toBe(`/n/${seed.root}`);
 
+			const logged_in = await anon.cookies();
 			await Promise.all([visitor.waitForNavigation({ waitUntil: "networkidle0" }), visitor.click("form[action='/logout'] button")]);
 			expect(new URL(visitor.url()).pathname).toBe("/login");
+			await visitor.goto(base, { waitUntil: "networkidle0" });
+			expect(new URL(visitor.url()).pathname).toBe("/login");
+			// The cookie from before is no good either: logging out deleted its session, not only the cookie
+			await anon.setCookie(...logged_in);
 			await visitor.goto(base, { waitUntil: "networkidle0" });
 			expect(new URL(visitor.url()).pathname).toBe("/login");
 		} finally {
