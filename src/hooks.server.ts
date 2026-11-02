@@ -12,6 +12,8 @@ await configure({
 	loggers: [
 		{ category: "pkm", lowestLevel: "info", sinks: ["console"] },
 		{ category: "cookied", lowestLevel: "info", sinks: ["console"] },
+		// What a login form's username field held, when it named no user: at times, a password typed into it
+		{ category: ["cookied", "form"], sinks: [], parentSinks: "override" },
 		{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["console"] },
 	],
 });
