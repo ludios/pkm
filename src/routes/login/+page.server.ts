@@ -1,11 +1,14 @@
 // Model-output: Claude Opus 5.5
 
+import { getLogger } from "@logtape/logtape";
 import { fail, redirect } from "@sveltejs/kit";
 import { A } from "ayy";
 import type { LoginResult } from "cookied/lib/kit/session.js";
 import { session_kit } from "#lib/server/app.ts";
 import { local_path } from "#lib/local_path.ts";
 import type { Actions, PageServerLoad } from "./$types";
+
+const log = getLogger(["pkm", "login"]);
 
 /** Each reason that cookied gives for a login that failed */
 type LoginError = Extract<LoginResult, { error: unknown }>["error"];
@@ -49,6 +52,8 @@ export const actions: Actions = {
 		// Undefined only for a reason from a cookied newer than the one svelte-check saw
 		const failure: Failure | undefined = FAILURES[result.error];
 		A(failure, () => `no answer for cookied's ${JSON.stringify(result.error)}`);
+		// Without the username field, which may hold a password typed into it; cookied names a user whose password was wrong
+		log.info("a login failed: {reason}", { reason: result.error });
 		if (failure.retry_after !== undefined) {
 			event.setHeaders({ "retry-after": String(failure.retry_after) });
 		}
