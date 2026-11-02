@@ -7,7 +7,8 @@
 
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
-import postgres from "postgres";
+import { PostgresError } from "postgres";
+import type postgres from "postgres";
 import { MAX_PAGE, type Cursor, type DeletedNote, type Format, type Note, type NotesPage, type NoteTime, type Related, type Revision, type ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
@@ -405,7 +406,7 @@ export async function shown_above(sql: Sql, owner_id: number, id: number): Promi
  *          missing or would make a cycle; otherwise `error`
  */
 function thread_error(error: unknown, note_id: number | null, parent_id: number | null): unknown {
-	if (!(error instanceof postgres.PostgresError) || parent_id === null) {
+	if (!(error instanceof PostgresError) || parent_id === null) {
 		return error;
 	}
 	if (error.constraint_name === "notes_owner_id_parent_id_fkey") {

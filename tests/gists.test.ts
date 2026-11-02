@@ -24,7 +24,7 @@ afterAll(async () => {
 async function insert_gist(id: string, note_id: number | null, gist: object = { id, html_url: `https://gist.github.com/someone/${id}` }): Promise<void> {
 	await sql`
 		INSERT INTO pkm.gists (owner_id, id, note_id, gist)
-		VALUES (${owner_id}, ${id}, ${note_id}, ${sql.json(gist as postgres.JSONValue)})
+		VALUES (${owner_id}, ${id}, ${note_id}, ${sql.json(gist)})
 	`;
 }
 
@@ -37,7 +37,7 @@ async function insert_gist(id: string, note_id: number | null, gist: object = { 
 async function insert_comment(gist_id: string, id: number, note_id: number | null, comment: object = { id, body: "hello" }): Promise<void> {
 	await sql`
 		INSERT INTO pkm.gist_comments (owner_id, gist_id, id, note_id, comment)
-		VALUES (${owner_id}, ${gist_id}, ${id}, ${note_id}, ${sql.json(comment as postgres.JSONValue)})
+		VALUES (${owner_id}, ${gist_id}, ${id}, ${note_id}, ${sql.json(comment)})
 	`;
 }
 

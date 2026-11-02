@@ -25,7 +25,7 @@ afterAll(async () => {
 async function insert_tweet(id: string, note_id: number | null, tweet: object = { id_str: id, full_text: "hello" }): Promise<void> {
 	await sql`
 		INSERT INTO pkm.tweets (owner_id, id, note_id, tweet)
-		VALUES (${owner_id}, ${id}, ${note_id}, ${sql.json(tweet as postgres.JSONValue)})
+		VALUES (${owner_id}, ${id}, ${note_id}, ${sql.json(tweet)})
 	`;
 }
 

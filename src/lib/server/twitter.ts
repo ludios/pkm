@@ -159,7 +159,7 @@ export async function import_archive(sql: postgres.Sql, owner_id: number, archiv
 			const note_id = row!["id"] as number;
 			await tx`
 				INSERT INTO pkm.tweets (owner_id, id, note_id, tweet)
-				VALUES (${owner_id}, ${tweet.id_str}, ${note_id}, ${tx.json(tweet as unknown as postgres.JSONValue)})
+				VALUES (${owner_id}, ${tweet.id_str}, ${note_id}, ${tx.json(tweet)})
 			`;
 			note_of.set(tweet.id_str, note_id);
 			report.imported++;

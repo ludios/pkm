@@ -137,7 +137,7 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			root_id = row!["id"] as number;
 			await tx`
 				INSERT INTO pkm.gists (owner_id, id, note_id, gist)
-				VALUES (${owner_id}, ${gist.id}, ${root_id}, ${tx.json(gist as unknown as postgres.JSONValue)})
+				VALUES (${owner_id}, ${gist.id}, ${root_id}, ${tx.json(gist)})
 			`;
 		} else {
 			root_id = recorded["note_id"] as number | null;
@@ -176,7 +176,7 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			last_id = row!["id"] as number;
 			await tx`
 				INSERT INTO pkm.gist_comments (owner_id, gist_id, id, note_id, comment)
-				VALUES (${owner_id}, ${gist.id}, ${comment.id}, ${last_id}, ${tx.json(comment as unknown as postgres.JSONValue)})
+				VALUES (${owner_id}, ${gist.id}, ${comment.id}, ${last_id}, ${tx.json(comment)})
 			`;
 			// GitHub may list a comment twice, as when one is added between the pages it's fetched in
 			known.add(comment.id);
