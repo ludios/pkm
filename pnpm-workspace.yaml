@@ -1,6 +1,6 @@
-# postgres.js from ludios/postgres#prime builds its dist/ with tsc in a
-# `prepare` script, which pnpm runs for a git-hosted package only when
-# `allowBuilds` names it. This key names the repository, so it allows the
-# script of every commit; pnpm-lock.yaml pins the commit.
+# pnpm runs a dependency's build script only when `allowBuilds` names the
+# dependency. postgres.js from ludios/postgres#prime builds its dist/ with tsc
+# in a `prepare` script. This key names its repository, so it allows the script
+# of every commit; pnpm-lock.yaml pins the commit.
 allowBuilds:
   'postgres@git+https://github.com/ludios/postgres.git': true
