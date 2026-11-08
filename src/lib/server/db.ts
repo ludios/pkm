@@ -18,9 +18,9 @@ const INT8 = 20;
  * than 0.07.
  *
  * Idle connections don't keep the process alive, so that a server can exit
- * by itself once it stops taking requests, without ending the pool. A
- * connection with a query in flight or a transaction open still keeps the
- * process alive.
+ * by itself after it stops taking requests, without ending the pool. A
+ * connection still keeps the process alive while it has a query in flight,
+ * or while `sql.begin()` or `sql.reserve()` holds it.
  *
  * @param max      the most connections to open at once
  * @param onnotice what to do with the notices which the server sends, such
