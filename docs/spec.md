@@ -78,7 +78,20 @@ Delayed: attachments and images, previews of URLs, the agenda
   page on github.com succeeds. When that request fails, as it does while
   github.com answers 504, `pnpm update` rewrites the dependency in
   package.json and pnpm-lock.yaml as a `git+https` clone, without an
-  integrity hash; discard that and update again later.
+  integrity hash. Discard that, and then either update again later, or
+  edit pnpm-lock.yaml by hand while codeload.github.com still works:
+  replace each occurrence of the old commit's full hash with the new
+  commit's full hash; under `packages:`, set the package's `version` to
+  the one in the new commit's package.json, and set its `integrity` to
+  `sha512-` followed by the output of
+  `curl -sf https://codeload.github.com/OWNER/REPO/tar.gz/COMMIT | openssl dgst -sha512 -binary | base64 -w0`.
+  `pnpm install --frozen-lockfile` then checks the tarball against that
+  integrity, but it does not notice when the lockfile leaves out one of
+  the package's dependencies: it installs the package without that
+  dependency, and the package's import of it fails, unless pkm itself
+  also depends on it. So compare the package's `dependencies` and
+  `peerDependencies` in the lockfile with the ones in the new commit's
+  package.json.
 
 ## Model
 
