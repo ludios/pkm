@@ -17,15 +17,21 @@ const INT8 = 20;
  * 25 deep, whose trigger looks up each of its ancestors, took 0.2 ms rather
  * than 0.07.
  *
+ * Idle connections don't keep the process alive, so that a server can exit
+ * by itself once it stops taking requests, without ending the pool. A
+ * connection with a query in flight or a transaction open still keeps the
+ * process alive.
+ *
  * @param max      the most connections to open at once
  * @param onnotice what to do with the notices which the server sends, such
  *                 as auto_explain's plans; by default, nothing
- * @returns a pool; `end()` it when done
+ * @returns a pool; `end()` it to close its connections
  */
 export function connect(max = 10, onnotice: (notice: postgres.Notice) => void = () => {}): postgres.Sql {
 	return postgres({
 		max,
 		onnotice,
+		unref_sockets: true,
 		connection: { TimeZone: "UTC", plan_cache_mode: "force_custom_plan" },
 		types: {
 			// Ids of users and sessions are bigint, but below 1T, so they fit in a
