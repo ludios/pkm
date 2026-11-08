@@ -73,6 +73,12 @@ Delayed: attachments and images, previews of URLs, the agenda
   `allowBuilds` in pnpm-workspace.yaml allows for every commit of
   ludios/postgres; to run it, pnpm also downloads prime's
   devDependencies.
+- pnpm resolves cookied and postgres.js to tarballs from
+  codeload.github.com only when its HEAD request for the repository's page
+  on github.com succeeds. When that request fails, as it does while
+  github.com answers 504, `pnpm update` rewrites the dependency in
+  package.json and pnpm-lock.yaml as a `git+https` clone, without an
+  integrity hash; discard that and update again later.
 
 ## Model
 
