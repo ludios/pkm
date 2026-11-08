@@ -160,9 +160,9 @@ export async function check_workload(db: PGliteInterface, note_count: number): P
 export async function run_workload(db: PGliteInterface, note_count: number, timings: Timings): Promise<void> {
 	A.gte(note_count, 10);
 	const { rows: [user] } = await db.query<{ id: number }>(`
-		-- A hash which no known password matches; "bench" doesn't log in
+		-- Not a hash: "bench" never logs in
 		INSERT INTO pkm.users (username, hashed_password)
-		VALUES ('bench', '$argon2id$v=19$m=8,t=1,p=1$AAAAAAAAAAA$AAAAAAAAAAA')
+		VALUES ('bench', 'not-a-real-hash')
 		RETURNING id::int
 	`);
 	A(user);
