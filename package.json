@@ -33,7 +33,7 @@
 		"@types/node": "^26.6.6",
 		"fast-check": "^4.10.2",
 		"oxlint": "^1.92.0",
-		"oxlint-tsgolint": "^7.0.2005",
+		"oxlint-tsgolint": "^7.0.2006",
 		"puppeteer-core": "^25.16.0",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
