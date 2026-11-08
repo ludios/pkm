@@ -69,6 +69,10 @@ Delayed: attachments and images, previews of URLs, the agenda
 - postgres.js 4 comes from the prime branch of ludios/postgres, at the
   commit which pnpm-lock.yaml pins. Any `pnpm update` moves it to the head
   of that branch, unless the update leaves it out with `'!postgres'`.
+  prime builds its dist/ with tsc in a `prepare` script, which
+  `allowBuilds` in pnpm-workspace.yaml allows for every commit of
+  ludios/postgres; to run it, pnpm also downloads prime's
+  devDependencies.
 
 ## Model
 

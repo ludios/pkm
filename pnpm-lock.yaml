@@ -16,7 +16,7 @@ importers:
         version: 5.0.1
       cookied:
         specifier: github:ludios/cookied#path:/packages/cookied
-        version: https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.6(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd)
+        version: https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.6(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -25,7 +25,7 @@ importers:
         version: 15.0.3
       postgres:
         specifier: github:ludios/postgres#prime
-        version: https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd
+        version: https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: ^6.0.1
@@ -726,10 +726,10 @@ packages:
     resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd:
-    resolution: {gitHosted: true, integrity: sha512-T+AjGSWDIsSyAF4y46O7PLTGjkd11AYSdpW3qabsrpTZaFL4qdLDgIYRcgYJ+Uin5VCpinnfsg22hIP4sHEjIw==, tarball: https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd}
+  postgres@https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0:
+    resolution: {gitHosted: true, integrity: sha512-KlSvhl21AUzahb0yODq1FTAHcBroZ2BOgGC0/bEiwXvKBdD1wbHDeHBd+wToOK2R4P9q9KzkJsGvDkSSrTnJKw==, tarball: https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0}
     version: 4.0.0
-    engines: {node: '>=20'}
+    engines: {node: '>=22'}
 
   punycode.js@2.3.1:
     resolution: {integrity: sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA==}
@@ -1211,11 +1211,11 @@ snapshots:
 
   cookie@2.0.1: {}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.6(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd):
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/8677cf8c961d9d9a9c9e9fbbde2ea975943a5128#path:/packages/cookied(@logtape/logtape@2.4.2)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.6(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0):
     dependencies:
       '@logtape/logtape': 2.4.2
       ayy: 5.0.1
-      postgres: https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd
+      postgres: https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0
     optionalDependencies:
       '@sveltejs/kit': 3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3)(vite@8.3.6(@types/node@26.6.6)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6))
 
@@ -1398,7 +1398,9 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  postgres@https://codeload.github.com/ludios/postgres/tar.gz/2279b5d51f4e4ad92b0c7119632916f66bb4e9cd: {}
+  postgres@https://codeload.github.com/ludios/postgres/tar.gz/cb9e77e8d617ed85bd34f0e9171ede9f4f78d9a0:
+    dependencies:
+      '@logtape/logtape': 2.4.2
 
   punycode.js@2.3.1: {}
 
