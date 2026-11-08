@@ -14,6 +14,9 @@ await configure({
 		// without finding a user it names: at times, a password typed into it.
 		// The login page logs each failed login's reason instead.
 		{ category: ["cookied", "form"], lowestLevel: null },
+		// postgres.js: the pool's failed and lost connections, long waits for a
+		// connection, and slow queries
+		{ category: "postgres", lowestLevel: "info", sinks: ["console"] },
 		{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["console"] },
 	],
 });

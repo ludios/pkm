@@ -361,6 +361,7 @@ async function main(): Promise<void> {
 		sinks:   { stderr: getStreamSink(Writable.toWeb(process.stderr)) },
 		loggers: [
 			{ category: "pkm", lowestLevel: process.env["PKM_VERBOSE"] ? "info" : "warning", sinks: ["stderr"] },
+			{ category: "postgres", lowestLevel: process.env["PKM_VERBOSE"] ? "info" : "warning", sinks: ["stderr"] },
 			{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["stderr"] },
 		],
 	});
