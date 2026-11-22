@@ -63,8 +63,8 @@ describe("import_gist", () => {
 		const { root_id } = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 1) });
 		A(root_id !== null);
 		const members = (await thread_members(sql, owner_id, [root_id])).get(root_id)!;
-		const orig = new Map((await get_notes(sql, owner_id, members.map((m) => m.id))).map((n) => [n.id, n.orig]));
-		expect(members.map((m) => orig.get(m.id))).toEqual([g.html_url, `${g.html_url}?permalink_comment_id=5001#gistcomment-5001`]);
+		const source_urls = new Map((await get_notes(sql, owner_id, members.map((m) => m.id))).map((n) => [n.id, n.source_url]));
+		expect(members.map((m) => source_urls.get(m.id))).toEqual([g.html_url, `${g.html_url}?permalink_comment_id=5001#gistcomment-5001`]);
 	});
 
 	it("doesn't bring back a comment whose note was deleted, and goes on below the newest note left under the gist's", async () => {

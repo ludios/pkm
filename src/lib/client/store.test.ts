@@ -4,7 +4,7 @@ import { NoteStore } from "./store.svelte.ts";
 
 /** @returns a note with `fields`, the rest made up */
 function note(id: number, fields: Partial<Note> = {}): Note {
-	return { id, birth_time: `2026-10-30T00:00:0${id}.000000+00:00`, parent_id: null, revision: 1, format: "markdown", body: `note ${id}`, agent: null, reply_count: 0, orig: null, ...fields };
+	return { id, birth_time: `2026-10-30T00:00:0${id}.000000+00:00`, parent_id: null, revision: 1, format: "markdown", body: `note ${id}`, agent: null, reply_count: 0, source_url: null, ...fields };
 }
 
 /** @returns `notes`, as the server sends them with an answer */

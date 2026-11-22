@@ -151,7 +151,7 @@ function print_notes(notes: readonly Note[], options: Options, focus?: number): 
 		note.parent_id === null ? null : `reply to #${note.parent_id}`,
 		note.reply_count === 0 ? null : `${note.reply_count} ${note.reply_count === 1 ? "reply" : "replies"}`,
 		note.agent === null ? null : `by ${note.agent}`,
-		note.orig === null ? null : `from ${note.orig}`,
+		note.source_url === null ? null : `from ${note.source_url}`,
 		`r${note.revision}`,
 		note.id === focus ? "<--" : null,
 	]);

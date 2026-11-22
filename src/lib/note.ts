@@ -21,7 +21,7 @@ export interface Note {
 	/** How many notes which aren't deleted reply to this one directly */
 	reply_count: number;
 	/** The URL of what the note was imported from: a tweet, a gist, or a gist's comment; null for a note written here, or whose import's record was deleted */
-	orig:        string | null;
+	source_url:  string | null;
 }
 
 /** A deleted note, which a thread shows only where it was, so that its replies stay under it */

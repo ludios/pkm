@@ -76,7 +76,7 @@ function note_columns(sql: Sql) {
 			(SELECT format('%s?permalink_comment_id=%s#gistcomment-%s', g.html_url, c.id, c.id)
 			 FROM pkm.gist_comments AS c JOIN pkm.gists AS g ON g.owner_id = c.owner_id AND g.id = c.gist_id
 			 WHERE c.note_id = n.id)
-		) AS orig
+		) AS source_url
 	`;
 }
 
