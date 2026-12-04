@@ -164,7 +164,9 @@ beforeAll(async () => {
 
 	const port = await free_port();
 	base = `http://localhost:${port}`;
-	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort"], {
+	// --bypass-lock lets this server start while another `vite dev` runs in
+	// this checkout, such as the owner's on :5173 (see docs/handoff.md)
+	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort", "--bypass-lock"], {
 		cwd:   root,
 		// The dev server is plain HTTP
 		env:   { ...process.env, PKM_ORIGINS: base, SESSION_COOKIE_SECURE: "0" },
