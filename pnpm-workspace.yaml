@@ -5,8 +5,11 @@
 allowBuilds:
   'postgres@git+https://github.com/ludios/postgres.git': true
 
-# When pnpm would pick a version published less than minimumReleaseAge (1 day)
-# ago, directly or for a dependency, it asks in a terminal and fails elsewhere.
-# Otherwise pnpm would add that version to minimumReleaseAgeExclude and install
-# it without asking. The project's owner approves each exception.
+# pnpm picks a version published less than minimumReleaseAge (in minutes) ago
+# only when no older version satisfies the range, for a direct dependency or
+# any other. With minimumReleaseAgeStrict, pnpm then asks if stdin is a
+# terminal and CI is unset, and fails in every other case. Without it, pnpm
+# would add the version to minimumReleaseAgeExclude and install it without
+# asking. Ask the project's owner before adding an exception.
+minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true

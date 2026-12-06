@@ -1,2 +1,4 @@
-# See the comment on minimumReleaseAgeStrict in the root's pnpm-workspace.yaml.
+# pnpm doesn't read the root's pnpm-workspace.yaml in pglite-eval/, so this
+# file repeats its release-age settings; see the comment there.
+minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
