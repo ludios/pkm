@@ -4,3 +4,9 @@
 # of every commit; pnpm-lock.yaml pins the commit.
 allowBuilds:
   'postgres@git+https://github.com/ludios/postgres.git': true
+
+# When pnpm would pick a version published less than minimumReleaseAge (1 day)
+# ago, directly or for a dependency, it asks in a terminal and fails elsewhere.
+# Otherwise pnpm would add that version to minimumReleaseAgeExclude and install
+# it without asking. The project's owner approves each exception.
+minimumReleaseAgeStrict: true

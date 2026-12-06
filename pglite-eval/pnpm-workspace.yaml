@@ -1,0 +1,2 @@
+# See the comment on minimumReleaseAgeStrict in the root's pnpm-workspace.yaml.
+minimumReleaseAgeStrict: true
