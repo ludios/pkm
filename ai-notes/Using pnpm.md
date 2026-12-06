@@ -1,5 +1,5 @@
-The user prefers pnpm 11. The system `pnpm` was 11.29.0 on 2026-12-04; if `pnpm --version` says 12, use `nix shell nixpkgs#pnpm_11`.
+Use pnpm 11. If `pnpm --version` fails or doesn't print 11.x, use `/run/current-system/sw/bin/pnpm` (the NixOS pnpm) or `nix shell nixpkgs#pnpm_11`.
 
-Edit `package.json` by hand instead of running `pnpm init`: pnpm 12's `pnpm init` added a `packageManager`/`devEngines` pin, and the pnpm that the pin downloads can't run on NixOS.
+Don't let a `package.json` pin a pnpm version. Since 11.25.0, `pnpm init` pins the latest pnpm (now 12.x) in both `packageManager` and `devEngines.packageManager`; every later pnpm command in that directory, even one started from pnpm 11, then runs a downloaded pnpm, which fails to start on NixOS. Run `pnpm init --no-init-package-manager` or write the file by hand. If a `package.json` already has the pin, delete both fields.
 
-pnpm 11's `minimumReleaseAge` (1 day) skips versions published less than a day ago. Asking for such a version explicitly makes pnpm add it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. The user said that bypassing the age check is fine (2026-10-27, for a PGlite release with a fix we wanted), but tell the user when you do it.
+Both `pnpm-workspace.yaml` files (the root's and pglite-eval's) set `minimumReleaseAgeStrict`, so when pnpm would install a version published less than a day ago, even for a transitive dependency, it fails instead (or asks, in a terminal). Ask the user before adding such a version to `minimumReleaseAgeExclude`, and remove the entry once the version is a day old.
