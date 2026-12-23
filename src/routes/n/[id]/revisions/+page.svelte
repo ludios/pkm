@@ -35,7 +35,7 @@
 <a class="back" href={note_path(data.note.id)}>← {excerpt(data.note.body) || "The note"}</a>
 
 {#each data.revisions as revision, i (revision.revision)}
-	{@const previous = data.revisions[i + 1]}
+	{const previous = $derived(data.revisions[i + 1])}
 	<section class="revision">
 		<div class="meta label">
 			<span class="number">Revision {revision.revision}</span>
