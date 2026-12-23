@@ -46,7 +46,7 @@ importers:
         specifier: ^1.99.0
         version: 1.99.0(oxlint-tsgolint@7.0.2009)
       oxlint-tsgolint:
-        specifier: ^7.0.2009
+        specifier: 7.0.2009
         version: 7.0.2009
       puppeteer-core:
         specifier: ^26.3.0
