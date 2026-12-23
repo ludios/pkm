@@ -180,7 +180,9 @@ the outline, whose spec is docs/outline.md.
   around the note, with links to the 1000 before and after, and to its
   first and newest. At the bottom, a composer which continues the thread
   from its newest note, with one draft per thread. Below the thread:
-  notes which quote this one.
+  notes which quote this one. With `?thread=nest`, which a link above the
+  thread turns on and off, each reply is indented under the note it
+  replies to instead.
 - `/n/<id>/revisions`: the note's revisions, newest first, each with its
   time and agent, and its text marked with the words added and removed
   since the one before; unchanged lines more than two from a change are
