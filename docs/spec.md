@@ -31,7 +31,8 @@ logs. One owner per deployment for now; the schema allows more.
 6. **Humans and agents both use a CLI**, which shares the server's code.
 
 Delayed: attachments and images, previews of URLs, the agenda
-(date_mentions), recording viewings, rendering `html`-format notes.
+(date_mentions), recording viewings, rendering `html`-format notes, and
+the outline, whose spec is docs/outline.md.
 
 ## Architecture
 
