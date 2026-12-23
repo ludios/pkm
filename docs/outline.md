@@ -7,7 +7,7 @@ It's written from the Org manual's sections on [visibility cycling](https://orgm
 The owner chose, on 2026-12-23:
 
 - Each heading is a note, and `notes.parent_id` is the tree.
-- Alt+←/→ changes the level of the heading alone, as in Org, and reparents whatever that calls for.
+- Alt+←/→ changes the level of the heading alone, as in Org, and reparents whatever that calls for. Alt+← and then Alt+→ gives back the same outline, as in Org.
 - A heading is either selected, when single letters are commands, or being edited.
 - The order of siblings is kept in a table of its own.
 - The timeline lists every heading, as it lists replies now.
@@ -18,7 +18,8 @@ The owner chose, on 2026-12-23:
 ## Words
 
 - **Entry**: a note shown in an outline. Its **heading** is the first line of its body, and its **text** is the rest. The body is split there only if its first line can be rendered apart from the rest: it's a `#` heading, or a line of a paragraph whose emphasis doesn't run on into the next line. Otherwise, as with a code block, list, quote, or table, the heading is the note's `excerpt()`, and the text is the whole body.
-- **Root**: the thread's one note which isn't a reply, at level 0. It's usually the oldest, but not always, as an old note can be moved under a newer one. The entries which reply to it are at level 1, and so on.
+- **Root**: the thread's one note which isn't a reply, at level 0. It's usually the oldest, but not always, as an old note can be moved under a newer one. The entries which reply to it are at level 1, and so on, unless levels are skipped (see Levels and parents).
+- **Siblings**: entries with the same parent, at the same level.
 - **Subtree** of an entry: the entry and everything below it in the tree.
 - **Document order**: the order of the entries from top to bottom when nothing is folded.
 
@@ -79,7 +80,7 @@ Promoting and demoting never change the document order, only levels. One rule th
 
 > An entry's parent is the nearest entry above it which has a lower level.
 
-Org allows a gap, such as a level-3 heading directly under a level-1 heading. A tree of parents can't store one, so the entry is then shown one level below its parent. That is the only difference from Org.
+As in Org, an entry can be more than one level below its parent, such as a level-3 heading directly under a level-1 one. It's shown at its own level, and the levels which are skipped are stored with it. So an outline behaves as the same headings would in an org file. In particular, Alt+← and then Alt+→, or the other way around, gives back the same outline. (Checked with every command on every outline of up to 6 entries and 5 levels.)
 
 **Demoting** X, which follows its sibling S and has a child C:
 
@@ -89,24 +90,23 @@ Org allows a gap, such as a level-3 heading directly under a level-1 heading. A 
 	  C             C                 C
 	Y             Y               Y
 
-- An entry which is its parent's first child doesn't have a sibling to go under, so Alt+Shift+→ is refused. Alt+→ then leaves the entry where it is, but its children become its siblings; it's refused if it doesn't have any.
-- Alt+→ on an entry whose children are folded away is refused, as in Org: "Hidden subtree: open it with Tab, or use Alt+Shift+→".
+**Promoting** X, which has a child C. Y comes after X at what is now a lower level, so it becomes X's child, as in Org:
 
-**Promoting** X makes its later siblings its children, because they come after it at what is now a lower level. Org does the same:
+	before        Alt+← on X      Alt+Shift+← on X
+	P             P               P
+	  X           X               X
+	    C             C             C
+	  Y             Y               Y
+	Q             Q               Q
 
-	before        Alt+← or Alt+Shift+← on X
-	P             P
-	  X           X
-	    C           C
-	  Y             Y
-	Q             Q
-
-- Promoting the heading alone and promoting its subtree give the same tree, because C can't stay two levels below X. (Checked on every tree of up to 8 entries.) So Alt+← also works on a folded entry, which Org refuses.
-- Demoting X again isn't the way back. Alt+Shift+→ takes Y along under X, as in Org. Alt+→ gives Y back to P, but C too, whereas in Org C would still be X's, as it kept its stars. Undo restores the tree.
-- If X was folded, it opens to CHILDREN when it takes in Y, so that Y doesn't disappear.
+- After Alt+←, C and Y are both children of X, but C is two levels below it. Alt+→ on X then makes C its only child again, and Y is P's.
+- After Alt+Shift+←, Alt+Shift+→ takes Y along under X, as in Org. Undo gives Y back to P.
+- An entry can be demoted even if there's nothing above it to go under, as in Org. Its parent stays the same, and it skips a level.
+- Alt+← and Alt+→ on an entry whose children are folded away are refused, as in Org: "Hidden subtree: open it with Tab, or use Alt+Shift+← or →".
+- If X was folded, it opens to CHILDREN when Alt+Shift+← gives it Y, so that Y doesn't disappear.
 - An entry at level 1 can't be promoted, as it would leave the outline.
 
-**Moving** up or down swaps the subtree with its previous or next sibling's subtree. At the first or last sibling it's refused, as in Org: "Can't move past the parent or the end".
+**Moving** up or down swaps the subtree with its previous or next sibling's subtree. If it doesn't have one there at its own level, that's refused, as in Org: "Can't move past the parent or the end".
 
 The root can be edited, folded, and given a TODO state, but it can't be moved, promoted, demoted, or deleted here. An edit or a TODO key on a deleted root is refused, as on any deleted note.
 
@@ -116,7 +116,7 @@ A demoted entry always stays visible: if its new parent was folded, that opens.
 
 ## Several at once
 
-Shift+↑ and Shift+↓ extend the selection to siblings of the selected entry, each with its subtree. This is what repeating `C-c @` does in Org. The other end stays where the selection began, so the opposite key takes the last one off again. The selection doesn't go past the parent.
+Shift+↑ and Shift+↓ extend the selection to siblings of the selected entry, each with its subtree. This is what repeating `C-c @` does in Org. The other end stays where the selection began, so the opposite key takes the last one off again. The selection doesn't go past the parent, or on to another level.
 
 Moving swaps the whole run with the sibling before or after it. Promote and demote, with or without Shift, take the subtrees along. A TODO key gives every selected entry the state which the first one gets. Delete deletes all of them. Selecting with a click, or any key which moves without Shift, goes back to one entry.
 
@@ -140,7 +140,7 @@ Tab goes through Org's three states, by Org's rule:
 2. If the command before this one was also Tab on this entry (or `c`, or a click on its marker), and it showed CHILDREN: **SUBTREE**, which shows everything below.
 3. Otherwise: **FOLDED**, which shows only the heading.
 
-Shift+Tab goes to **OVERVIEW** (the root's heading and those at level 1). Pressed again at once, it goes to **CONTENTS** (every heading, without text), and then to **SHOW ALL**.
+Shift+Tab goes to **OVERVIEW** (the headings of the root and its children). Pressed again at once, it goes to **CONTENTS** (every heading, without text), and then to **SHOW ALL**.
 
 - A marker before each heading says whether it's folded, open, or has nothing to fold. A click or tap on it does what Tab does. `…` after a heading says that something is hidden, as in Org.
 - If the selected entry gets hidden, the nearest visible entry above it in the tree is selected. If it was being edited, it's saved first.
@@ -182,8 +182,7 @@ Under the selected heading is a row of buttons: ← → ↑ ↓ TODO NEW DELETE 
 ## Storage
 
 ```sql
--- Where a note comes among the notes which reply to the same note, once an
--- outline has put those in order. A note without a row comes after the ones
+-- Where an outline puts a note among the notes which reply to the same note. A note without a row comes after the ones
 -- which have one, by birth_time; so a thread which was never an outline doesn't
 -- have rows, and a new reply comes last. When the note moves to another parent,
 -- its row is replaced, or deleted, as its position was among its old siblings.
@@ -191,10 +190,14 @@ Under the selected heading is a row of buttons: ← → ↑ ↓ TODO NEW DELETE 
 -- each sibling's body in notes_history. This table doesn't have a history, so
 -- notes__as_of(t) shows what replied to what at t, but not in which order.
 CREATE TABLE note_positions (
-	note_id   int  PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
+	note_id         int  PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
 	-- 1 for the first. Deleted siblings are numbered too, so that undeleting one puts
 	-- it back in its place. Numbers may be missing, as after a note moved elsewhere.
-	position  int  NOT NULL CHECK (position >= 1 AND position < 1000000000)
+	position        int  NOT NULL CHECK (position >= 1 AND position < 1000000000),
+	-- How many levels are skipped between the note's parent and it: 1 for a level-3
+	-- heading directly under a level-1 one. Kept so that promoting a heading alone,
+	-- which leaves its children two levels below it, can be taken back by demoting it.
+	skipped_levels  int  NOT NULL DEFAULT 0 CHECK (skipped_levels >= 0 AND skipped_levels < 1000)
 );
 
 CREATE TRIGGER note_positions_check_update
@@ -211,7 +214,9 @@ CREATE TRIGGER note_positions_forbid_truncate
 ALTER TABLE note_positions CLUSTER ON note_positions_pkey;
 ```
 
-Siblings are ordered by `position NULLS LAST, birth_time, id`. The nested layout uses that order too, so that it agrees with the outline; the flat one stays in time order.
+Siblings are ordered by `position NULLS LAST, birth_time, id`. The nested layout uses that order too, so that it agrees with the outline; the flat one stays in time order. The nested layout doesn't show skipped levels.
+
+A note without a row doesn't skip levels. An entry's level is its parent's, plus 1, plus its `skipped_levels`. Among one parent's children, a later one never skips more levels than an earlier one, as it would otherwise be under that one by the rule for parents. If the database ever says so anyway, the outline shows such an entry at the level of the one before it, and logs a warning.
 
 A change to the order of a note's children numbers all of them again from 1, deleted ones too. Tried on the real schema: 3–5 ms for 1000 siblings, and nothing added to `notes_history`.
 
@@ -222,6 +227,9 @@ A change to the order of a note's children numbers all of them again from 1, del
 `POST /api/outline` takes one command's changes and makes all of them or none:
 
 ```ts
+/** A child in its parent's list, and how many levels it skips */
+type Place = [id: number, skipped_levels: number];
+
 interface OutlineChange {
 	/** The note which is the outline's root */
 	root_id:  number;
@@ -229,7 +237,7 @@ interface OutlineChange {
 	create:   { body: string; format: Format } | null;
 	edits:    { id: number; body: string; expected_revision: number }[];
 	/** For each note whose children change, or which is to be deleted: all of its children in order, with the deleted ones which the outline doesn't show */
-	children: { parent_id: number; before: number[]; after: number[] }[];
+	children: { parent_id: number; before: Place[]; after: Place[] }[];
 	delete:   { id: number; expected_revision: number }[];
 	/** Deleted entries to bring back */
 	restore:  number[];
@@ -247,7 +255,7 @@ interface OutlineChange {
 ## Code
 
 - `schema/note_positions.sql`, loaded by `schema/schema.sql` after `notes.sql`, and its tests.
-- `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, to the new list and an `OutlineChange`, without DOM or Svelte. `nest()` makes the first list, given the notes in the order of siblings.
+- `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, skipped ones included, to the new list and an `OutlineChange`, without DOM or Svelte. `nest()` makes the first list, given the notes in their order, except that it doesn't know of skipped levels.
 - `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the whole thread, the root's id (`ThreadPage.first` is the oldest note instead), and the ids and parents of the deleted notes which aren't shown.
 - `src/lib/client/outline.svelte.ts`: a class with the selection, the entry being edited, what is folded, the undo steps, and the queue of requests.
 - `src/lib/components/Outline.svelte` and `OutlineEntry.svelte`: a flat keyed list of the visible entries, indented by level, with ARIA's `tree` roles.
@@ -264,7 +272,7 @@ Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a mo
 
 ## Tests
 
-- With fast-check, on any tree: promoting and demoting keep the document order; down, unless it's refused, then up changes nothing; each command then undo changes nothing; `before` and `after` hold the same ids; every parent follows the rule.
+- With fast-check, on any tree: promoting and demoting keep the document order; Alt+← then Alt+→ changes nothing, and neither do Alt+→ then Alt+← or Alt+Shift+→ then Alt+Shift+←; storing an outline and loading it gives the same levels; down, unless it's refused, then up changes nothing; each command then undo changes nothing; `before` and `after` hold the same ids; every parent follows the rule.
 - The examples above, one by one.
 - `change_outline`: a stale `before`, a stale revision, a reply added under an entry being deleted, a deletion undone after its siblings were reordered, an id from another thread or owner, a deleted entry given another parent, and that nothing is done when one part fails.
 - In a browser: a request whose answer is lost, then TRY AGAIN; a split which is abandoned; Alt+↓ while typing keeps the focus and the caret; Alt+← on a level-1 entry doesn't go Back; a reload shows the same tree and folds; two tabs which both change the outline.
