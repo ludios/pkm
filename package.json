@@ -23,7 +23,7 @@
 		"ayy": "^5.0.1",
 		"cookied": "github:ludios/cookied#path:/packages/cookied",
 		"diff": "^9.0.0",
-		"markdown-it": "^15.0.3",
+		"markdown-it": "^15.2.0",
 		"postgres": "github:ludios/postgres#prime"
 	},
 	"devDependencies": {
