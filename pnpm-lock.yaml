@@ -16,7 +16,7 @@ importers:
         version: 5.0.1
       cookied:
         specifier: github:ludios/cookied#path:/packages/cookied
-        version: https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4)
+        version: https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -29,13 +29,13 @@ importers:
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: ^6.0.6
-        version: 6.0.6(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(vite@8.4.5(@types/node@26.6.12))
+        version: 6.0.6(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(vite@8.4.5(@types/node@26.6.12))
       '@sveltejs/kit':
         specifier: ^3.4.1
-        version: 3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
+        version: 3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
       '@sveltejs/vite-plugin-svelte':
-        specifier: ^7.3.2
-        version: 7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12))
+        specifier: ^7.4.0
+        version: 7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12))
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -408,8 +408,8 @@ packages:
     resolution: {integrity: sha512-VT3qmUb8pRV2QrZjd8iAmtg8lf4W0TIjZbvXtz5MKei/q96teWZgGJyyidJzOjzZzvdq616eSRVeMYIQChUTAQ==}
     engines: {node: '>= 18.0.0'}
 
-  '@sveltejs/vite-plugin-svelte@7.3.2':
-    resolution: {integrity: sha512-86J4nBLeTqYYIx/paBIRqYJMFYlpTS2sepUdQ6tUyU1jxqRV72ejOrIV2wsqlOsKlkM+h0G1SgwoHI30N+n9CA==}
+  '@sveltejs/vite-plugin-svelte@7.4.0':
+    resolution: {integrity: sha512-axdrLTE4UTT2j7DNJpinwn/ltwKsnwCd+16Bpk1QDrECqbnijL9PBxe4yBduXldJ8PmToGsp1lne+7gFMI+O8g==}
     engines: {node: ^20.19 || ^22.12 || >=24}
     peerDependencies:
       svelte: ^5.46.4
@@ -510,10 +510,6 @@ packages:
     peerDependenciesMeta:
       '@sveltejs/kit':
         optional: true
-
-  deepmerge@4.3.1:
-    resolution: {integrity: sha512-3sUqbMEc77XqpdNO7FRyRog+eW3ph+GYCbj+rK+uYyRMuwsVy0rMiVtPn+QJlKFvWP/1PYpapqYn0Me2knFn+A==}
-    engines: {node: '>=0.10.0'}
 
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
@@ -1142,10 +1138,10 @@ snapshots:
     dependencies:
       acorn: 8.19.0
 
-  '@sveltejs/adapter-node@6.0.6(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(vite@8.4.5(@types/node@26.6.12))':
+  '@sveltejs/adapter-node@6.0.6(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(vite@8.4.5(@types/node@26.6.12))':
     dependencies:
       '@sveltejs/adapter-server': 0.2.0(vite@8.4.5(@types/node@26.6.12))
-      '@sveltejs/kit': 3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
+      '@sveltejs/kit': 3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
     transitivePeerDependencies:
       - vite
 
@@ -1153,12 +1149,12 @@ snapshots:
     dependencies:
       vite: 8.4.5(@types/node@26.6.12)
 
-  '@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))':
+  '@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@rolldown/pluginutils': 1.1.1
       '@standard-schema/spec': 1.1.0
-      '@sveltejs/vite-plugin-svelte': 7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12))
+      '@sveltejs/vite-plugin-svelte': 7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12))
       cookie: 2.0.2
       devalue: 5.9.4
       esm-env: 1.2.2
@@ -1172,9 +1168,8 @@ snapshots:
 
   '@sveltejs/load-config@0.2.3': {}
 
-  '@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12))':
+  '@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12))':
     dependencies:
-      deepmerge: 4.3.1
       obug: 3.0.0
       svelte: 5.60.0
       vite: 8.4.5(@types/node@26.6.12)
@@ -1244,15 +1239,13 @@ snapshots:
 
   cookie@2.0.2: {}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4):
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4):
     dependencies:
       '@logtape/logtape': 2.4.3
       ayy: 5.0.1
       postgres: https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4
     optionalDependencies:
-      '@sveltejs/kit': 3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
-
-  deepmerge@4.3.1: {}
+      '@sveltejs/kit': 3.4.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.60.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.60.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
 
   detect-libc@2.1.2: {}
 
