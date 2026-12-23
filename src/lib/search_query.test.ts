@@ -21,8 +21,8 @@ describe("parse_query", () => {
 		expect(is_empty(parse_query("  -  "))).toBe(true);
 	});
 
-	it("never yields an empty term, nor one with a space unless quoted", () => {
-		fc.assert(fc.property(fc.string(), (text) => {
+	it("never yields an empty term, nor one with a space unless quoted", async () => {
+		await fc.assert(fc.property(fc.string(), (text) => {
 			const query = parse_query(text);
 			const bad = [...query.include, ...query.exclude].filter((term) => term === "" || (/\s/.test(term) && !text.includes(`"${term}`)));
 			expect(bad).toEqual([]);

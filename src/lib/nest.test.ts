@@ -36,14 +36,14 @@ describe("nest", () => {
 		expect(shape(rows)).toEqual([[5, 0], [9, 1], [7, 1]]);
 	});
 
-	it("leaves no note out, puts each under its parent, and keeps their order among replies to the same note", () => {
+	it("leaves no note out, puts each under its parent, and keeps their order among replies to the same note", async () => {
 		// Each note replies to a note not given (-1), nothing (0), or one with
 		// a smaller id; given in any order, as a reply moved under a newer
 		// note comes before it
 		const thread = fc.array(fc.integer({ min: -1, max: 60 }), { maxLength: 60 })
 			.map((picks) => notes(picks.map((p, i) => p < 0 ? 1000 : p === 0 || i === 0 ? null : (p - 1) % i + 1)))
 			.chain((all) => fc.shuffledSubarray(all, { minLength: all.length }));
-		fc.assert(fc.property(thread, (given) => {
+		await fc.assert(fc.property(thread, (given) => {
 			const rows = nest(given);
 			expect(rows.map((r) => r.note).toSorted((a, b) => a.id - b.id)).toEqual(given.toSorted((a, b) => a.id - b.id));
 			for (const parent of new Set(given.map((n) => n.parent_id))) {

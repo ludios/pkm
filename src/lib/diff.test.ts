@@ -44,9 +44,9 @@ describe("revision_diff", () => {
 		]);
 	});
 
-	it("keeps both texts whole when they have at most four lines", () => {
+	it("keeps both texts whole when they have at most four lines", async () => {
 		const text = fc.stringMatching(/^[ab \n]{0,12}$/).filter((t) => t.split("\n").length <= 4);
-		fc.assert(fc.property(text, text, (before, after) => {
+		await fc.assert(fc.property(text, text, (before, after) => {
 			const parts = revision_diff(before, after);
 			expect(text_of(parts, ["same", "added"])).toBe(after);
 			expect(text_of(parts, ["same", "removed"])).toBe(before);
