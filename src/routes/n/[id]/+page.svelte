@@ -121,7 +121,7 @@
 	</p>
 {/if}
 
-<div class="thread" class:nested={layout === "nest"}>
+<div class={["thread", { nested: layout === "nest" }]}>
 	{#if data.thread.previous_id !== null}
 		<p class="more label">
 			{data.thread.before} earlier notes:

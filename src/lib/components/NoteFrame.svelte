@@ -21,7 +21,7 @@
 	let { note, context, focused = false, depth = 0, path_of = note_path, children }: Props = $props();
 </script>
 
-<article class="note" class:focused class:nested={depth > 0} style:--depth={depth} id="n{note.id}">
+<article class={["note", { focused, nested: depth > 0 }]} style:--depth={depth} id="n{note.id}">
 	{#if context === "deleted" && note.parent_id !== null}
 		<a class="context" href={path_of(note.parent_id)}>↳ replying to a deleted note</a>
 	{:else if context !== null && context !== "deleted"}
