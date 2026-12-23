@@ -16,7 +16,7 @@ importers:
         version: 5.0.1
       cookied:
         specifier: github:ludios/cookied#path:/packages/cookied
-        version: https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.6.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.63.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4)
+        version: https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.6.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.63.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -25,7 +25,7 @@ importers:
         version: 15.2.0
       postgres:
         specifier: github:ludios/postgres#prime
-        version: https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4
+        version: https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: ^6.0.8
@@ -734,8 +734,8 @@ packages:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4:
-    resolution: {gitHosted: true, integrity: sha512-UPV+7MvkZuKZOucyt12cHYNhkQntUh4oW1xOXszKxDEli5Lo8UGud31VznUKLvjRVX7r+XyYjIxsnIFuU0NzPw==, tarball: https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4}
+  postgres@https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084:
+    resolution: {gitHosted: true, integrity: sha512-THwm4Qkwz4NIgJBW5qNSeMBa3QNGJjIuqwxmw5Mp8KjImVb969Fc394ir1QXFxcMD3GSwTaJXH4VylawpUduLw==, tarball: https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084}
     version: 4.0.0
     engines: {node: '>=22'}
 
@@ -1228,11 +1228,11 @@ snapshots:
 
   cookie@2.0.2: {}
 
-  cookied@https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.6.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.63.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4):
+  cookied@https://codeload.github.com/ludios/cookied/tar.gz/2cdd5330a93ce46d87af1de33ad21686013c20d9#path:/packages/cookied(@logtape/logtape@2.4.3)(@sveltejs/kit@3.6.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.63.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)))(postgres@https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084):
     dependencies:
       '@logtape/logtape': 2.4.3
       ayy: 5.0.1
-      postgres: https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4
+      postgres: https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084
     optionalDependencies:
       '@sveltejs/kit': 3.6.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0)(vite@8.4.5(@types/node@26.6.12)))(svelte@5.63.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12))
 
@@ -1418,7 +1418,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  postgres@https://codeload.github.com/ludios/postgres/tar.gz/10ae681d3cd245fb98711bd43a562923867f90e4:
+  postgres@https://codeload.github.com/ludios/postgres/tar.gz/15ed838af285d8d33feec0171860ca5d099ef084:
     dependencies:
       '@logtape/logtape': 2.4.3
 
