@@ -31,6 +31,10 @@ describe("render_body, markdown", () => {
 		]);
 	});
 
+	it("keeps the line breaks among the lines on either side of a transcluded note", () => {
+		expect(flat("one\ntwo\nhttps://pkm.example.org/n/3\nthree\nfour")).toBe("<p>one<br>\ntwo</p>\nEMBED 3\n<p>three<br>\nfour</p>\n");
+	});
+
 	it("transcludes an imported tweet by its URL", () => {
 		expect(flat("https://x.com/old_name/status/1207732523716902912")).toBe("EMBED 5\n");
 	});

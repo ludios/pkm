@@ -2,7 +2,7 @@
 // that a component can show each transcluded note between the pieces.
 
 import { A } from "ayy";
-import MarkdownIt, { type Env } from "markdown-it";
+import MarkdownIt, { type Env, type Token } from "markdown-it";
 import type { Format, Related } from "./note.ts";
 import { note_path } from "./note.ts";
 import { parse_ref } from "./refs.ts";
@@ -52,9 +52,6 @@ const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false });
 // Nor protocol-relative ones: //foo would be a path in a note about code
 md.linkify.add("//", null);
-
-const Token = md.core.State.prototype.Token;
-type Token = InstanceType<typeof Token>;
 
 md.renderer.rules["link_open"] = (tokens, idx, options, env, self) => {
 	const token = tokens[idx]!;
@@ -167,7 +164,7 @@ function render_markdown(body: string, ctx: RenderContext): Segment[] {
 				segments.push({ kind: "embed", ...embed });
 			} else {
 				if (run.length > 0) {
-					run.push(new Token("softbreak", "br", 0));
+					run.push(new MarkdownIt.Token("softbreak", "br", 0));
 				}
 				run.push(...line);
 			}
