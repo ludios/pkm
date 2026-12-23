@@ -1,6 +1,7 @@
 // The web app in a headless Chrome, against a fresh database and a dev
 // server of its own: `pnpm test:e2e`. Needs google-chrome in $PATH, or with
-// PKM_E2E_BROWSER=firefox, firefox.
+// PKM_E2E_BROWSER=firefox, firefox. With PKM_E2E_SERVER=build, the server is
+// instead the one which the last `pnpm build` made.
 
 import { A } from "ayy";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -166,10 +167,13 @@ beforeAll(async () => {
 	base = `http://localhost:${port}`;
 	// --bypass-lock lets this server start while another `vite dev` runs in
 	// this checkout, such as the owner's on :5173 (see docs/handoff.md)
-	server = spawn("pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort", "--bypass-lock"], {
+	const [command, args] = process.env["PKM_E2E_SERVER"] === "build"
+		? [process.execPath, ["build"]]
+		: ["pnpm", ["exec", "vite", "dev", "--port", String(port), "--strictPort", "--bypass-lock"]];
+	server = spawn(command, args, {
 		cwd:   root,
-		// The dev server is plain HTTP
-		env:   { ...process.env, PKM_ORIGINS: base, SESSION_COOKIE_SECURE: "0" },
+		// Either server is plain HTTP; only the built one reads PORT and ORIGIN
+		env:   { ...process.env, PORT: String(port), ORIGIN: base, PKM_ORIGINS: base, SESSION_COOKIE_SECURE: "0" },
 		stdio: "ignore",
 	});
 	await wait_for_server(`${base}/login`);
