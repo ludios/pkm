@@ -18,7 +18,9 @@ export class ApiError extends Error {
  * @param body    sent as JSON, if given
  * @param signal  gives up on the answer when it's aborted, if given
  * @returns the response's JSON
- * @throws ApiError; a TypeError when the server can't be reached; or a DOMException when `signal` aborts
+ * @throws ApiError; a TypeError when the server can't be reached, or the
+ *         connection breaks before all of the answer is there; a DOMException
+ *         when `signal` aborts; or a SyntaxError when the answer isn't JSON
  */
 export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
 	const response = await fetch(path, {
@@ -27,12 +29,11 @@ export async function api<T>(method: string, path: string, body?: unknown, signa
 		body:    body === undefined ? null : JSON.stringify(body),
 		signal:  signal ?? null,
 	});
-	const json = await response.json().catch(() => ({})) as Record<string, unknown>;
 	if (!response.ok) {
 		if (response.status === 401) {
 			location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 		}
-		throw new ApiError(response.status, json);
+		throw new ApiError(response.status, await response.json().catch(() => ({})) as Record<string, unknown>);
 	}
-	return json as T;
+	return await response.json() as T;
 }
