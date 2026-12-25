@@ -9,7 +9,7 @@ The owner chose, on 2026-12-23:
 - Each heading is a note, and `notes.parent_id` is the tree.
 - Alt+←/→ changes the level of the heading alone, as in Org, and reparents whatever that calls for. Alt+← and then Alt+→ gives back the same outline, as in Org.
 - A heading is either selected, when single letters are commands, or being edited.
-- The order of siblings is kept in a table of its own.
+- The order of siblings is kept in a table of its own. On 2026-12-25: as an array for each parent, not a position for each note.
 - The timeline lists every heading, as it lists replies now.
 - An entry is saved when it's left.
 - On the iPhone, the selected heading has a row of buttons.
@@ -30,7 +30,7 @@ The owner chose, on 2026-12-23:
 
 The outline replaces the box which continues the thread. "Quoted by" stays, and QUOTE there puts the URL into the entry being edited, or else into a new one, the root's last child.
 
-Elsewhere, the box which continues a thread and ADD TO THREAD reply to the thread's newest note. In an outline, that would put a passing thought under whichever heading was written last. So in a thread where any note has a row in `note_positions`, they reply to the root.
+Elsewhere, the box which continues a thread and ADD TO THREAD reply to the thread's newest note. In an outline, that would put a passing thought under whichever heading was written last. So in a thread where any note has a row in `child_orders`, they reply to the root.
 
 A thread of more than 5000 notes isn't shown as an outline, and the page says so. At that size an outline refuses to make another heading. Measure before settling on the number.
 
@@ -192,45 +192,52 @@ Under the selected heading is a row of buttons: ← → ↑ ↓ TODO NEW DELETE 
 ## Storage
 
 ```sql
--- Where an outline puts a note among the notes which reply to the same note. A note without a row comes after the ones
--- which have one, by birth_time; so a thread which was never an outline doesn't
--- have rows, and a new reply comes last. When the note moves to another parent,
--- its row is replaced, or deleted, as its position was among its old siblings.
--- Deliberately apart from notes: a reordering would otherwise put a copy of
--- each sibling's body in notes_history. This table doesn't have a history, so
+-- The order which an outline gave to a note's children, the notes which reply to
+-- it. notes.parent_id says which notes those are: an id here which isn't a child's,
+-- as after the note moved elsewhere, is ignored, and a child which isn't here comes
+-- after the ones which are, by birth_time. So a thread which was never an outline
+-- doesn't have rows, and a new reply comes last.
+-- Deliberately apart from notes: a reordering would otherwise put a copy of the
+-- parent's body in notes_history. This table doesn't have a history, so
 -- notes__as_of(t) shows what replied to what at t, but not in which order.
-CREATE TABLE note_positions (
-	note_id         int  PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
-	-- 1 for the first. Deleted siblings are numbered too, so that undeleting one puts
-	-- it back in its place. Numbers may be missing, as after a note moved elsewhere.
-	position        int  NOT NULL CHECK (position >= 1 AND position < 1000000000),
-	-- How many levels are skipped between the note's parent and it: 1 for a level-3
-	-- heading directly under a level-1 one. Kept so that promoting a heading alone,
-	-- which leaves its children two levels below it, can be taken back by demoting it.
-	skipped_levels  int  NOT NULL DEFAULT 0 CHECK (skipped_levels >= 0 AND skipped_levels < 1000)
+CREATE TABLE child_orders (
+	parent_id       int    PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
+	-- Deleted children too, so that undeleting one puts it back in its place
+	child_ids       int[]  NOT NULL CHECK (array_position(child_ids, NULL) IS NULL),
+	-- For each of child_ids, how many levels are skipped between the parent and it: 1
+	-- for a level-3 heading directly under a level-1 one. Kept so that promoting a
+	-- heading alone, which leaves its children two levels below it, can be taken back
+	-- by demoting it.
+	skipped_levels  int[]  NOT NULL CHECK (
+		array_position(skipped_levels, NULL) IS NULL AND
+		0    <= ALL (skipped_levels)                 AND
+		1000 >  ALL (skipped_levels)
+	),
+
+	CHECK (cardinality(skipped_levels) = cardinality(child_ids))
 );
 
-CREATE TRIGGER note_positions_check_update
-	BEFORE UPDATE ON note_positions
+CREATE TRIGGER child_orders_check_update
+	BEFORE UPDATE ON child_orders
 	FOR EACH ROW
-	WHEN (OLD.note_id != NEW.note_id)
-	EXECUTE FUNCTION raise_exception('cannot change note_id');
+	WHEN (OLD.parent_id != NEW.parent_id)
+	EXECUTE FUNCTION raise_exception('cannot change parent_id');
 
-CREATE TRIGGER note_positions_forbid_truncate
-	BEFORE TRUNCATE ON note_positions
+CREATE TRIGGER child_orders_forbid_truncate
+	BEFORE TRUNCATE ON child_orders
 	EXECUTE FUNCTION raise_exception('truncate is forbidden');
 
 -- Set the index to use for future CLUSTER operations
-ALTER TABLE note_positions CLUSTER ON note_positions_pkey;
+ALTER TABLE child_orders CLUSTER ON child_orders_pkey;
 ```
 
-Siblings are ordered by `position NULLS LAST, birth_time, id`. The nested layout uses that order too, so that it agrees with the outline; the flat one stays in time order. The nested layout doesn't show skipped levels.
+To read the arrays as rows, use `unnest(child_ids, skipped_levels) WITH ORDINALITY`, and join those to `notes` by both the parent and the id. Siblings are ordered by their place in the array `NULLS LAST`, then `birth_time, id`. The nested layout uses that order too, so that it agrees with the outline; the flat one stays in time order. The nested layout doesn't show skipped levels.
 
-A note without a row doesn't skip levels. An entry's level is its parent's, plus 1, plus its `skipped_levels`. Among one parent's children, a later one never skips more levels than an earlier one, as it would otherwise be under that one by the rule for parents. If the database ever says so anyway, the outline shows such an entry at the level of the one before it, and logs a warning.
+A child which isn't in its parent's array doesn't skip levels. An entry's level is its parent's, plus 1, plus the levels it skips. Among one parent's children, a later one never skips more levels than an earlier one, as it would otherwise be under that one by the rule for parents. If the database ever says so anyway, the outline shows such an entry at the level of the one before it, and logs a warning.
 
-A change to the order of a note's children numbers all of them again from 1, deleted ones too. Tried on the real schema: 3–5 ms for 1000 siblings, and nothing added to `notes_history`.
+An array for each parent, rather than a position for each note, because the order belongs to the list: a note's position would mean nothing once the note is under another parent, so everything which moves a note would have to reset it. `move_note`, which MOVE and the CLI use, doesn't need to know of `child_orders`. A note which it moves comes last under its new parent, unless it was there before: then it goes back to its old place, if the order wasn't changed in between.
 
-`move_note`, which MOVE and the CLI use, deletes the note's row if the parent changes, so the note comes after its new siblings which have rows.
+PostgreSQL can't check that an id in the array is a child's, or that it's there only once, so `change_outline` does. pg-ddl advises arrays "only when short and rarely queried"; these are read whole, and mostly short. Tried on the real schema: reordering 1000 siblings took 0.3 ms and added nothing to `notes_history`, and loading the order of 5001 notes took 3 ms.
 
 ## Server
 
@@ -255,6 +262,7 @@ interface OutlineChange {
 ```
 
 - It answers with every note which it changed, and what they refer to, as `/api/notes` does.
+- What `after` says becomes the parent's row in `child_orders`. A list which doesn't change isn't written.
 - Every id must be in the root's thread. Together, the `before` lists hold the same ids as the `after` lists, each once, except that `after` has 0 for the entry being made. A parent is named once.
 - It locks the rows of all the notes which are named, lowest id first, and then reads their children and revisions. If a `before` list or a revision isn't what it reads, it answers 409 and changes nothing. Tried on the real schema: while a parent and its children are locked `FOR UPDATE`, other writers can't add, move, edit, or delete a child. So `move_note` and the others don't need to know about this. If PostgreSQL ends one of two writers because of a deadlock, the server tries that change once more.
 - A deleted entry's own children are in `children`, so a reply which the browser hasn't heard of makes the deletion a 409, rather than being left behind.
@@ -264,7 +272,7 @@ interface OutlineChange {
 
 ## Code
 
-- `schema/note_positions.sql`, loaded by `schema/schema.sql` after `notes.sql`, and its tests.
+- `schema/child_orders.sql`, loaded by `schema/schema.sql` after `notes.sql`, and its tests.
 - `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, skipped ones included, to the new list and an `OutlineChange`, without DOM or Svelte. `nest()` makes the first list, given the notes in their order, except that it doesn't know of skipped levels.
 - `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the whole thread, the root's id (`ThreadPage.first` is the oldest note instead), and the ids and parents of the deleted notes which aren't shown.
 - `src/lib/client/outline.svelte.ts`: a class with the selection, the entry being edited, what is folded, the undo steps, and the queue of requests.
