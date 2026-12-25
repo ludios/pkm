@@ -24,6 +24,8 @@ describe("nest", () => {
 
 	it("nests a chain one level for each reply", () => {
 		expect(shape(nest(notes([null, 1, 2, 3])))).toEqual([[1, 0], [2, 1], [3, 2], [4, 3]]);
+		const deep = nest(notes(Array.from({ length: 20_000 }, (_, i) => i === 0 ? null : i)));
+		expect(deep.at(-1)).toMatchObject({ depth: 19_999, note: { id: 20_000 } });
 	});
 
 	it("starts a tree at each note whose parent isn't among them, in their order", () => {

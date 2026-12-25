@@ -58,18 +58,25 @@ export function nest<T extends { id: number; parent_id: number | null }>(notes: 
 	}
 	const rows: Nested<T>[] = [];
 	const shown = new Set<number>();
-	const show = (note: T, depth: number, level: number): void => {
-		if (shown.has(note.id)) {
-			return;
-		}
-		shown.add(note.id);
-		rows.push({ note, depth, level });
-		for (const reply of replies.get(note.id) ?? []) {
-			show(reply, depth + 1, level + 1 + (places.get(note.id)?.get(reply.id)?.skipped ?? 0));
+	/** Add a note and what's below it; without recursion, as a chain of replies can be thousands deep */
+	const show = (first: T): void => {
+		/** What is left to add, the next one last */
+		const rest: Nested<T>[] = [{ note: first, depth: 0, level: 0 }];
+		while (rest.length > 0) {
+			const row = rest.pop()!;
+			const { id } = row.note;
+			if (shown.has(id)) {
+				continue;
+			}
+			shown.add(id);
+			rows.push(row);
+			for (const reply of (replies.get(id) ?? []).toReversed()) {
+				rest.push({ note: reply, depth: row.depth + 1, level: row.level + 1 + (places.get(id)?.get(reply.id)?.skipped ?? 0) });
+			}
 		}
 	};
 	for (const note of replies.get(null) ?? []) {
-		show(note, 0, 0);
+		show(note);
 	}
 	// Notes in a circle of replies, and those below one, as a page's copies of
 	// notes can be after some moved elsewhere, are in no tree yet; the first
@@ -77,7 +84,7 @@ export function nest<T extends { id: number; parent_id: number | null }>(notes: 
 	for (const note of notes) {
 		if (!shown.has(note.id)) {
 			log.warn("note {id} is in or below a circle of replies", { id: note.id });
-			show(note, 0, 0);
+			show(note);
 		}
 	}
 	return rows;
