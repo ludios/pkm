@@ -40,7 +40,7 @@ While the outline has the focus, one entry is **selected**, or several siblings 
 
 While the `[[` list of notes is open in the textarea, the keys which it uses (↑ ↓ Enter Tab Escape) are the list's.
 
-Escape goes one step out: from editing to selected, from several selected to one, and from one to leaving the outline, after which Tab moves the focus as on any page.
+Escape cancels a `t` which waits for its second key (see TODO states). Otherwise, it goes one step out: from editing to selected, from several selected to one, and from one to leaving the outline, after which Tab moves the focus as on any page.
 
 ## Keys
 
@@ -120,7 +120,7 @@ A demoted entry always stays visible: if its new parent was folded, that opens.
 
 Shift+↑ and Shift+↓ extend the selection to siblings of the selected entry, each with its subtree. This is what repeating `C-c @` does in Org. The other end stays where the selection began, so the opposite key takes the last one off again. The selection doesn't go past the parent, or on to another level.
 
-Moving swaps the whole run with the sibling before or after it. Promote and demote, with or without Shift, take the subtrees along. `t d` and the like mark every selected entry. Shift+→ and Shift+← give all of them the state which the first one gets. Delete deletes all of them. Selecting with a click, or any key which moves without Shift, goes back to one entry.
+Moving swaps the whole run with the sibling before or after it. Promote and demote, with or without Shift, take the subtrees along. The TODO keys mark each selected entry, but not the entries below them. Shift+→ and Shift+← give all of them the state which the topmost one gets. Delete deletes all of them. Selecting with a click, or any key which moves without Shift, goes back to one entry.
 
 ## New headings
 
@@ -150,17 +150,22 @@ Shift+Tab goes to **OVERVIEW** (the headings of the root and its children). Pres
 
 ## TODO states
 
-The state is the first word of the body, in capitals, as in Org: `TODO`, `DONE`, or `CANCELED`, followed by a space or the end of the line. So it can be typed, searched for, and seen in the timeline and by the CLI, and changing it is an ordinary edit which makes a revision.
+The state is the first word of the heading, in capitals, as in Org: `TODO`, `DONE`, or `CANCELED`, followed by a space or the end of the line. In a `#` heading, it comes after the `#`s, as in `# TODO Plan the trip`. So it can be typed, searched for, and seen in the timeline and by the CLI, and changing it is an ordinary edit which makes a revision.
 
-If the heading can't be split from the text (see Words), or is only a note's URL, which shows that note, the keys put the word on a line of its own above, with a blank line after it, so that the rest is rendered as before.
+If the heading can't be split from the text (see Words), or is only a note's URL, which shows that note, the keys put the word on a line of its own above, with a blank line after it, so that the rest is rendered as before. The outline then shows the word and the rest's `excerpt()` as the heading. Removing the state removes the blank line too.
 
-`t` and then a second key sets the state, as `C-c C-t` does in Org when the states are given the letters t, d, and c. It's one change, and so one revision, whatever the state was before.
+`t` and then a second key sets the state, as `C-c C-t` does in Org when the states are given the letters t, d, and c. Whatever the state was before, that's one change, and one revision; or none, if the entry has that state already.
 
-- After `t`, the line at the bottom of the window lists the second keys: `t` TODO, `d` DONE, `c` CANCELED, Space none. The wait for the second key doesn't time out.
-- Any other key, such as Escape, cancels the `t` and does nothing else. So does a click, except that the click still does what it does. Pressing Shift or another modifier by itself doesn't count as a key, and neither do the repeats of a `t` which is held down.
-- Setting the state which an entry already has changes nothing.
+- After `t`, the line at the bottom of the window shows the choices, each with its key: `t` TODO, `d` DONE, `c` CANCELED, Space none. They're buttons too. The TODO button under the heading does the same as `t`, so that every state is two taps away on a phone.
+- The wait for the second key doesn't time out. It ends without a change when the outline loses the focus, when something else is clicked, or when the outline stops taking commands or is loaded again.
+- Any other key ends it too. A key with Ctrl, Alt, or ⌘, or Tab, then does what it usually does, and any other key does nothing else. So Ctrl+C after `t` copies, and doesn't mark the entry CANCELED.
+- The repeats of a key which is held down, whether the first or the second, are ignored.
 
-Shift+→ and the TODO button go through: unmarked, TODO, DONE, CANCELED, unmarked. Shift+← goes the other way. If the word is all there is, they skip unmarked, and `t Space` is refused, as a note can't be empty. While editing, the TODO button changes the word in the textarea.
+Shift+→ goes through: unmarked, TODO, DONE, CANCELED, unmarked. Shift+← goes the other way.
+
+A note can't be empty, so an entry which has nothing but the word keeps it when any of these would remove it, and the outline says so.
+
+While editing, the TODO button's choices change the word in the textarea.
 
 TODO is shown in the accent color. DONE and CANCELED are muted, with their headings.
 
@@ -299,6 +304,7 @@ This was tried on the real schema, with about 500 random commands on small outli
 - `src/lib/components/Outline.svelte` and `OutlineEntry.svelte`: a flat keyed list of the visible entries, indented by level, with ARIA's `tree` roles. `aria-level` is the depth in the tree, without skipped levels.
 - `Composer.svelte` gives up its textarea, with its growing, its draft, and the `[[` picker, to a component which the outline shares.
 - `+layout.svelte` ignores a key which something on the page has already handled (`event.defaultPrevented`).
+- The line at the bottom of the window has `role="status"`, so that screen readers read it out.
 
 Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a move took 6–17 ms and a keystroke 2 ms.
 
@@ -315,7 +321,7 @@ Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a mo
 - Reading an order: a note which was moved away; moved away and back; a reply which isn't in the list.
 - The examples above, one by one.
 - `change_outline`: a stale `before`, a stale revision, a reply added under an entry being deleted, a deletion undone after its siblings were reordered in another tab, an id from another thread or owner, a deleted entry given another parent, and that nothing is done when one part fails.
-- In a browser: `t c` marks the entry and doesn't fold it; `t` and then `n` doesn't select another entry; a request whose answer is lost, then TRY AGAIN; a split which is abandoned; Alt+↓ while typing keeps the focus and the caret; Alt+← on a level-1 entry doesn't go Back; a reload shows the same tree and folds; two tabs which both change the outline.
+- In a browser: `t c`, with the `c` held down, makes one revision and doesn't fold the entry; `t` and then `n` doesn't select another entry; a request whose answer is lost, then TRY AGAIN; a split which is abandoned; Alt+↓ while typing keeps the focus and the caret; Alt+← on a level-1 entry doesn't go Back; a reload shows the same tree and folds; two tabs which both change the outline.
 
 ## Later, maybe
 
