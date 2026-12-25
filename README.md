@@ -90,4 +90,4 @@ measured before it's applied.
 - Apply schema/extensions.sql as a superuser, then schema/schema.sql.
 - A database made before 2026-12-25 lacks child_orders, without which
   threads don't load. Add it, in the development database too:
-  `psql -X -v ON_ERROR_STOP=1 -c 'SET search_path TO pkm' -f schema/child_orders.sql`
+  `psql -X -1 -v ON_ERROR_STOP=1 -c 'SET search_path TO pkm' -f schema/child_orders.sql`

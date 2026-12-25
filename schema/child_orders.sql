@@ -10,7 +10,7 @@
 CREATE TABLE child_orders (
 	parent_id       int    PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
 	-- The children in order
-	child_ids       int[]  NOT NULL CHECK (cardinality(child_ids) >= 1),
+	child_ids       int[]  NOT NULL CHECK (cardinality(child_ids) >= 1 AND array_ndims(child_ids) = 1),
 	-- For each of child_ids, in the same order, how many levels are skipped between the
 	-- parent and it: 1 for a level-3 heading directly under a level-1 one. Kept so that
 	-- promoting a heading alone, which leaves its children at their levels, can be taken

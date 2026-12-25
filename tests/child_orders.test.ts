@@ -55,6 +55,10 @@ describe("child_orders", () => {
 		}
 	});
 
+	it("rejects a list of lists", async () => {
+		await expect(sql`INSERT INTO pkm.child_orders VALUES (${parent}, ${[[a, b]]}::int[], ${[0, 0]}::int[])`).rejects.toThrow("child_orders_child_ids_check");
+	});
+
 	it("rejects a child which skips more levels than the one before it, whose child it would be", async () => {
 		await expect(put(parent, [a, b], [0, 1])).rejects.toThrow(`a child of note ${parent} cannot skip more levels than the one before it`);
 	});
