@@ -7,6 +7,7 @@ import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import { PostgresError } from "postgres";
 import type postgres from "postgres";
+import type { ChildOrder } from "../nest.ts";
 import { MAX_PAGE, type Cursor, type DeletedNote, type Format, type Note, type NotesPage, type NoteTime, type Related, type Revision, type ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
@@ -308,6 +309,13 @@ export async function thread_members(sql: Sql, owner_id: number, note_ids: reado
 	return threads;
 }
 
+/** @returns the orders which an outline gave to replies to these notes, each of which must be the owner's */
+export async function child_orders(sql: Sql, note_ids: readonly number[]): Promise<ChildOrder[]> {
+	return await sql<ChildOrder[]>`
+		SELECT parent_id, child_ids, skipped_levels FROM pkm.child_orders WHERE parent_id = ANY (${note_ids}::int[])
+	`;
+}
+
 /**
  * @param members a thread, as thread_members gives it
  * @returns the id of the note which a note added to the thread replies to:
@@ -354,6 +362,7 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		related: await find_related(sql, owner_id, notes, origins, deleted.flatMap((d) => d.parent_id === null ? [] : [d.parent_id])),
 		next:    null,
 		deleted,
+		orders:  await child_orders(sql, shown.map((m) => m.id)),
 		first:   { id: first.id, birth_time: first.birth_time },
 		end:     { id: end.id, birth_time: end.birth_time },
 		root_id: root.id,

@@ -10,17 +10,33 @@ export interface Nested<T> {
 	note:  T;
 	/** How many of the notes above it it's nested under: 0 for one whose parent isn't among them */
 	depth: number;
+	/** Its depth in an outline, where a note can skip levels below its parent: at least `depth` */
+	level: number;
+}
+
+/** The order of a note's replies, and the levels they skip, as an outline left them: a row of pkm.child_orders */
+export interface ChildOrder {
+	/** The note replied to */
+	parent_id:      number;
+	/** Its replies in order; some may reply to another note by now, and newer ones may be missing */
+	child_ids:      number[];
+	/** For each of child_ids, how many levels are between the parent's and its own */
+	skipped_levels: number[];
 }
 
 /**
- * @param notes a thread's notes, or part of one, in the order which replies
- *              to the same note are to keep, e.g. oldest first
+ * @param notes  a thread's notes, or part of one, oldest first
+ * @param orders the thread's rows of pkm.child_orders
  * @returns the same notes, each followed by its replies and theirs, depth
- *          first; a note whose parent isn't among them starts a tree
+ *          first; a note whose parent isn't among them starts a tree. Of the
+ *          replies to a note, the ones which its row lists come first, in its
+ *          order, and then the others, oldest first.
  */
-export function nest<T extends { id: number; parent_id: number | null }>(notes: readonly T[]): Nested<T>[] {
+export function nest<T extends { id: number; parent_id: number | null }>(notes: readonly T[], orders: readonly ChildOrder[] = []): Nested<T>[] {
 	const ids = new Set(notes.map((n) => n.id));
 	A.eq(ids.size, notes.length);
+	/** Where each listed reply comes among its parent's, and how many levels it skips, by the parent's id and then its own */
+	const places = new Map(orders.map((o) => [o.parent_id, new Map(o.child_ids.map((id, i) => [id, { at: i, skipped: o.skipped_levels[i]! }]))]));
 	/** Each note's replies by its id; null's are the notes which start a tree */
 	const replies = new Map<number | null, T[]>();
 	for (const note of notes) {
@@ -32,20 +48,28 @@ export function nest<T extends { id: number; parent_id: number | null }>(notes: 
 			siblings.push(note);
 		}
 	}
+	for (const [parent, siblings] of replies) {
+		const place = parent === null ? undefined : places.get(parent);
+		if (place !== undefined) {
+			// The sort is stable, so those which aren't listed stay oldest first, after the others
+			const at = (note: T): number => place.get(note.id)?.at ?? place.size;
+			siblings.sort((a, b) => at(a) - at(b));
+		}
+	}
 	const rows: Nested<T>[] = [];
 	const shown = new Set<number>();
-	const show = (note: T, depth: number): void => {
+	const show = (note: T, depth: number, level: number): void => {
 		if (shown.has(note.id)) {
 			return;
 		}
 		shown.add(note.id);
-		rows.push({ note, depth });
+		rows.push({ note, depth, level });
 		for (const reply of replies.get(note.id) ?? []) {
-			show(reply, depth + 1);
+			show(reply, depth + 1, level + 1 + (places.get(note.id)?.get(reply.id)?.skipped ?? 0));
 		}
 	};
 	for (const note of replies.get(null) ?? []) {
-		show(note, 0);
+		show(note, 0, 0);
 	}
 	// Notes in a circle of replies, and those below one, as a page's copies of
 	// notes can be after some moved elsewhere, are in no tree yet; the first
@@ -53,7 +77,7 @@ export function nest<T extends { id: number; parent_id: number | null }>(notes: 
 	for (const note of notes) {
 		if (!shown.has(note.id)) {
 			log.warn("note {id} is in or below a circle of replies", { id: note.id });
-			show(note, 0);
+			show(note, 0, 0);
 		}
 	}
 	return rows;

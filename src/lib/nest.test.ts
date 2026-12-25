@@ -36,6 +36,12 @@ describe("nest", () => {
 		expect(shape(rows)).toEqual([[5, 0], [9, 1], [7, 1]]);
 	});
 
+	it("puts replies in the order listed, then the others, oldest first, and says at which level each is", () => {
+		// 2, 3, 4, and 5 reply to 1, and 6 replies to 3. 9, which is listed, replies to something else by now.
+		const rows = nest(notes([null, 1, 1, 1, 1, 3]), [{ parent_id: 1, child_ids: [4, 9, 3], skipped_levels: [2, 1, 0] }]);
+		expect(rows.map((r) => [r.note.id, r.depth, r.level])).toEqual([[1, 0, 0], [4, 1, 3], [3, 1, 1], [6, 2, 2], [2, 1, 1], [5, 1, 1]]);
+	});
+
 	it("leaves no note out, puts each under its parent, and keeps their order among replies to the same note", async () => {
 		// Each note replies to a note not given (-1), nothing (0), or one with
 		// a smaller id; given in any order, as a reply moved under a newer

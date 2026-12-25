@@ -80,6 +80,14 @@ describe("get_thread", () => {
 		expect([page.first.id, page.root_id, page.reply_to]).toEqual([older, root, root]);
 	});
 
+	it("has the orders which an outline gave to its notes' replies", async () => {
+		const root = await insert_note(sql, owner_id, "root");
+		const a    = await insert_note(sql, owner_id, "a", "text", root);
+		const b    = await insert_note(sql, owner_id, "b", "text", root);
+		await sql`INSERT INTO pkm.child_orders (parent_id, child_ids, skipped_levels) VALUES (${root}, ${[b, a]}::int[], ${[1, 0]}::int[])`;
+		expect((await get_thread(sql, owner_id, a, [])).orders).toEqual([{ parent_id: root, child_ids: [b, a], skipped_levels: [1, 0] }]);
+	});
+
 	it("links to pages which show the parts right next to it", async () => {
 		// 100 at a time: the last page shows chain[910..1010)
 		const page = await get_thread(sql, owner_id, chain.at(-1)!, [], 100);

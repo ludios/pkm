@@ -103,6 +103,8 @@ the outline, whose spec is docs/outline.md.
   its delete_time and keeps its row, so its replies still reply to it.
   Only a thread shows a deleted note, where it was, while a note below it
   isn't deleted; everything else treats it as missing.
+- `child_orders`: the order of a note's replies, and the levels they
+  skip, once an outline has set them (docs/outline.md).
 - `agent`: the agent which wrote the revision; NULL for the owner. The
   CLI sets it from `--agent` or PKM_AGENT. Every edit sets it.
 - `tweets`: each imported tweet's archive JSON beside its note.
@@ -183,7 +185,8 @@ the outline, whose spec is docs/outline.md.
   deleted, to the oldest note which isn't, with one draft per thread.
   Below the thread: notes which quote this one. With `?thread=nest`,
   which a link above the thread turns on and off, each reply is indented
-  under the note it replies to instead.
+  under the note it replies to instead, in the order which an outline
+  gave to that note's replies.
 - `/n/<id>/revisions`: the note's revisions, newest first, each with its
   time and agent, and its text marked with the words added and removed
   since the one before; unchanged lines more than two from a change are

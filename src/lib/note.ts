@@ -1,5 +1,7 @@
 // A note as the server sends it to the browser and the CLI prints it.
 
+import type { ChildOrder } from "./nest.ts";
+
 export type Format = "text" | "markdown" | "html";
 
 export const FORMATS: readonly Format[] = ["text", "markdown", "html"];
@@ -88,6 +90,8 @@ export function oldest_first(a: NoteTime, b: NoteTime): number {
 export interface ThreadPage extends NotesPage {
 	/** The deleted notes in the part of the thread listed, which notes listed are below */
 	deleted: DeletedNote[];
+	/** The orders which an outline gave to replies to the notes listed, deleted ones included */
+	orders:  ChildOrder[];
 	/** The thread's oldest note, and its newest which isn't deleted */
 	first:  NoteTime;
 	end:    NoteTime;

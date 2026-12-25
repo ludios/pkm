@@ -26,7 +26,7 @@
 	/** The thread's notes, and the deleted notes which some of them are below, oldest first */
 	const members = $derived<(Note | DeletedNote)[]>([...store.notes, ...data.thread.deleted].toSorted(oldest_first));
 	/** The thread's notes in the order shown */
-	const rows    = $derived<Nested<Note | DeletedNote>[]>(layout === "nest" ? nest(members) : members.map((note) => ({ note, depth: 0 })));
+	const rows    = $derived<Nested<Note | DeletedNote>[]>(layout === "nest" ? nest(members, data.thread.orders) : members.map((note) => ({ note, depth: 0, level: 0 })));
 
 	/** @returns the path of a note's page, showing its thread as this page does */
 	function path_of(id: number): string {
