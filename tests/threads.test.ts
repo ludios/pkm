@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { MAX_PAGE } from "../src/lib/note.ts";
-import { MAX_THREAD, NoteNotFoundError, ThreadCycleError, create_note, delete_note, edit_note, find_related, get_note, get_thread, list_notes, move_note, shown_above, thread_ends, thread_members } from "../src/lib/server/notes.ts";
+import { MAX_THREAD, NoteNotFoundError, ThreadCycleError, create_note, delete_note, edit_note, find_related, get_note, get_thread, list_notes, move_note, shown_above, thread_members } from "../src/lib/server/notes.ts";
+import { similar_notes } from "../src/lib/server/similar.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -40,10 +41,13 @@ describe("thread_members", () => {
 	});
 });
 
-describe("thread_ends", () => {
-	it("gives the newest note of each note's thread", async () => {
-		const loner = await insert_note(sql, owner_id, "alone");
-		expect(await thread_ends(sql, owner_id, [chain[5]!, loner])).toEqual(new Map([[chain[5]!, chain.at(-1)!], [loner, loner]]));
+describe("similar_notes", () => {
+	it("says that a note added to the thread of one replies to that thread's root", async () => {
+		const root  = await insert_note(sql, owner_id, "gardening");
+		const reply = await insert_note(sql, owner_id, "tomatoes need sunlight", "text", root);
+		await insert_note(sql, owner_id, "newest", "text", reply);
+		const similar = await similar_notes(sql, owner_id, "more sunlight for the tomatoes");
+		expect(similar.map((s) => [s.note.id, s.reply_to])).toEqual([[reply, root]]);
 	});
 });
 
@@ -56,6 +60,8 @@ describe("get_thread", () => {
 		expect([page.before, page.after]).toEqual([5, 5]);
 		expect(page.first.id).toBe(chain[0]);
 		expect(page.end.id).toBe(chain.at(-1));
+		// Neither of which the page lists
+		expect([page.root_id, page.reply_to]).toEqual([chain[0], chain[0]]);
 		expect([page.previous_id, page.next_id]).toEqual([chain[0], chain[1009]]);
 	});
 
@@ -64,6 +70,14 @@ describe("get_thread", () => {
 		expect(page.notes.at(-1)!.id).toBe(chain.at(-1));
 		expect([page.before, page.after]).toEqual([10, 0]);
 		expect(page.next_id).toBeNull();
+	});
+
+	it("says that a note added to the thread replies to its root, though an older note is below it", async () => {
+		const older = await insert_note(sql, owner_id, "older");
+		const root  = await insert_note(sql, owner_id, "root");
+		await move_note(sql, owner_id, older, root);
+		const page = await get_thread(sql, owner_id, older, []);
+		expect([page.first.id, page.root_id, page.reply_to]).toEqual([older, root, root]);
 	});
 
 	it("links to pages which show the parts right next to it", async () => {
@@ -163,8 +177,9 @@ describe("delete_note", () => {
 				{ id: a,    birth_time: members[1]!.birth_time, parent_id: root, deleted: true },
 			]);
 			expect([page.first.id, page.end.id]).toEqual([root, e]);
+			// A note can't be added to the deleted root, so it goes to the oldest left
+			expect([page.root_id, page.reply_to]).toEqual([root, b]);
 		}
-		expect(await thread_ends(sql, owner_id, [b])).toEqual(new Map([[b, e]]));
 
 		await expect(get_thread(sql, owner_id, c, [])).rejects.toThrow(NoteNotFoundError);
 		expect(await shown_above(sql, owner_id, d)).toBe(root);

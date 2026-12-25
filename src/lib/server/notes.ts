@@ -255,26 +255,6 @@ export async function list_notes(
 	};
 }
 
-/**
- * @param note_ids notes' ids
- * @returns a WITH clause whose `down (start, id)` has, for each of them which
- *          is the owner's, every note of its thread, deleted or not: the
- *          first, and every reply below it
- */
-function thread_walk(sql: Sql, owner_id: number, note_ids: readonly number[]) {
-	return sql`
-		WITH RECURSIVE up AS (
-			SELECT id AS start, id, parent_id FROM pkm.notes WHERE id = ANY (${note_ids}::int[]) AND owner_id = ${owner_id}
-			UNION ALL
-			SELECT up.start, n.id, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
-		), down AS (
-			SELECT start, id FROM up WHERE parent_id IS NULL
-			UNION ALL
-			SELECT down.start, n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
-		)
-	`;
-}
-
 /** A note of a thread which the thread shows, enough to put it in its place */
 export interface ThreadMember extends NoteTime {
 	parent_id: number | null;
@@ -295,7 +275,16 @@ function count_live(members: readonly ThreadMember[]): number {
  */
 export async function thread_members(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, ThreadMember[]>> {
 	const rows = await sql`
-		${thread_walk(sql, owner_id, note_ids)}, shown AS (
+		WITH RECURSIVE up AS (
+			SELECT id AS start, id, parent_id FROM pkm.notes WHERE id = ANY (${note_ids}::int[]) AND owner_id = ${owner_id}
+			UNION ALL
+			SELECT up.start, n.id, n.parent_id FROM pkm.notes AS n JOIN up ON n.id = up.parent_id
+		), down AS (
+			-- Each thread's root, then every note below it, deleted or not
+			SELECT start, id FROM up WHERE parent_id IS NULL
+			UNION ALL
+			SELECT down.start, n.id FROM pkm.notes AS n JOIN down ON n.parent_id = down.id
+		), shown AS (
 			SELECT down.start, n.id, n.parent_id FROM down JOIN pkm.notes AS n ON n.id = down.id WHERE n.delete_time IS NULL
 			UNION
 			SELECT shown.start, n.id, n.parent_id FROM pkm.notes AS n JOIN shown ON n.id = shown.parent_id
@@ -320,20 +309,15 @@ export async function thread_members(sql: Sql, owner_id: number, note_ids: reado
 }
 
 /**
- * @param note_ids notes' ids
- * @returns for each of them which is the owner's, the newest note of its
- *          thread which isn't deleted, which a note continuing the thread
- *          replies to
+ * @param members a thread, as thread_members gives it
+ * @returns the id of the note which a note added to the thread replies to:
+ *          the root, or if that's deleted, the oldest note which isn't
  */
-export async function thread_ends(sql: Sql, owner_id: number, note_ids: readonly number[]): Promise<Map<number, number>> {
-	const rows = await sql`
-		${thread_walk(sql, owner_id, note_ids)}
-		SELECT DISTINCT ON (down.start) down.start, n.id
-		FROM down JOIN pkm.notes AS n ON n.id = down.id
-		WHERE n.delete_time IS NULL
-		ORDER BY down.start, n.birth_time DESC, n.id DESC
-	`;
-	return new Map(rows.map((row) => [row["start"] as number, row["id"] as number]));
+export function thread_reply_to(members: readonly ThreadMember[]): number {
+	const live = members.filter((m) => !m.deleted);
+	const note = live.find((m) => m.parent_id === null) ?? live[0];
+	A(note !== undefined, "a thread shows only deleted notes");
+	return note.id;
 }
 
 /**
@@ -355,6 +339,8 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 	const first = members[0]!;
 	const end = members.findLast((m) => !m.deleted);
 	A(end !== undefined, `thread of note ${note_id} shows only deleted notes`);
+	const root = members.find((m) => m.parent_id === null);
+	A(root !== undefined, `thread of note ${note_id} has no root`);
 	const half = Math.floor(max / 2);
 	const from = Math.max(0, Math.min(at - half, members.length - max));
 	const shown = members.slice(from, from + max);
@@ -370,6 +356,8 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		deleted,
 		first:   { id: first.id, birth_time: first.birth_time },
 		end:     { id: end.id, birth_time: end.birth_time },
+		root_id: root.id,
+		reply_to: thread_reply_to(members),
 		before:  count_live(members.slice(0, from)),
 		after:   count_live(members.slice(after)),
 		// Notes whose windows end where this one starts, and start where it ends

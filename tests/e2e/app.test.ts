@@ -573,7 +573,7 @@ describe("finding", () => {
 });
 
 describe("threads", () => {
-	it("shows the whole thread and continues it from its newest note", async () => {
+	it("shows the whole thread, and adds a note to it as a reply to its first note", async () => {
 		await page.goto(`${base}/n/${seed.middle}`, { waitUntil: "networkidle0" });
 		expect(await page.$$eval(".thread article.note", (e) => e.map((a) => a.id))).toEqual([seed.root, seed.middle, seed.last].map((id) => `n${id}`));
 		await page.keyboard.press("n");
@@ -583,8 +583,30 @@ describe("threads", () => {
 		await page.reload({ waitUntil: "networkidle0" });
 		const notes = await page.$$eval(".thread article.note", (e) => e.map((a) => a.querySelector(".body")?.textContent?.trim()));
 		expect(notes.at(-1)).toBe("and patience");
-		// It follows the newest note, so it says nothing about what it replies to
+		// In its thread it doesn't say that it replies to the first note, but in the timeline it does
 		expect(await page.$$eval(".thread article.note:last-child .context", (e) => e.length)).toBe(0);
+		const added = await page.$$eval(".thread article.note", (e) => e.at(-1)!.id);
+		await page.goto(base, { waitUntil: "networkidle0" });
+		expect(await page.$eval(`#${added} .context`, (a) => a.getAttribute("href"))).toBe(`/n/${seed.root}`);
+	});
+
+	it("adds a note being written to the thread of a note like it", async () => {
+		// Any page of the app's, to post from
+		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
+		const compost = await post_note("Compost", null);
+		const worms   = await post_note("Earthworms like eggshells", compost);
+		await post_note("And coffee", worms);
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await page.keyboard.press("n");
+		await page.keyboard.type("Crush the eggshells for the earthworms");
+		await page.waitForSelector(".similar .ink-link");
+		await page.click(".similar .ink-link");
+		await page.waitForSelector(".joining");
+		// The button had the focus
+		await page.keyboard.press("n");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "Crush the eggshells for the earthworms");
+		expect(await page.$eval("article.note .context", (a) => a.getAttribute("href"))).toBe(`/n/${compost}`);
 	});
 
 	it("keeps its place on a reload", async () => {
@@ -664,7 +686,8 @@ describe("threads", () => {
 		]));
 
 		await page.goto(`${base}/n/${beans}`, { waitUntil: "networkidle0" });
-		expect(await shown()).toEqual([[beans, 0, false], [sun, 0, false], [shade, 0, true], [pole, 0, true]]);
+		// Only the last replies to neither the first note nor the note before it
+		expect(await shown()).toEqual([[beans, 0, false], [sun, 0, false], [shade, 0, false], [pole, 0, true]]);
 
 		await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.$eval(".layout a", (a) => (a as HTMLElement).click())]);
 		expect(new URL(page.url()).search).toBe("?thread=nest");
@@ -675,21 +698,20 @@ describe("threads", () => {
 		expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/n/${pole}?thread=nest`);
 		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, pole, shade]);
 
-		// Continuing the thread from its newest note, which isn't the last shown, says where the note went
+		// A note added to the thread goes under its first note, below the rest
 		await page.keyboard.press("n");
 		await page.keyboard.type("Beans like it warm");
 		await ctrl_enter();
 		await page.waitForFunction(() => document.querySelectorAll(".thread article.note").length === 5);
-		const [warm, indent] = (await shown())[3]!;
-		expect(indent).toBe(48);
-		expect(await page.$eval(".thread .more a", (a) => a.getAttribute("href"))).toBe(`#n${warm}`);
-		// A reply goes under the note it was written at, so the box needn't say where
+		const [warm, indent] = (await shown())[4]!;
+		expect(indent).toBe(16);
+		// A reply goes under the note it was written at
 		await act(await article(sun), "Reply");
 		await page.keyboard.type("Facing south");
 		await ctrl_enter();
 		await page.waitForFunction(() => document.querySelectorAll(".thread article.note").length === 6);
 		expect(await page.$$(".thread .more")).toHaveLength(0);
-		const [south] = (await shown())[4]!;
+		const [south] = (await shown())[3]!;
 
 		// Switching keeps the page where it was, rather than going to the note it's about
 		await page.setViewport({ width: 1280, height: 300 });
@@ -698,6 +720,28 @@ describe("threads", () => {
 		expect(new URL(page.url()).search).toBe("?thread=flat");
 		expect((await shown()).map(([id]) => id)).toEqual([beans, sun, shade, pole, warm, south]);
 		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	});
+
+	it("adds a note to a thread whose first note is deleted, and says where it went", async () => {
+		// Any page of the app's, to post from
+		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
+		const herbs = await post_note("Herbs for the windowsill", null);
+		const basil = await post_note("Basil", herbs);
+		const thyme = await post_note("Thyme", herbs);
+		await page.goto(`${base}/n/${herbs}?thread=nest`, { waitUntil: "networkidle0" });
+		page.once("dialog", (dialog) => void dialog.accept());
+		await act(await article(herbs), "Delete");
+		await page.waitForSelector(`#n${herbs} .deleted`);
+		await page.waitForNetworkIdle();
+
+		await page.keyboard.press("n");
+		await page.keyboard.type("Not too much water");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelectorAll(".thread article.note").length === 4);
+		const ids = await page.$$eval(".thread article.note", (e) => e.map((a) => Number(a.id.slice(1))));
+		const water = ids[2]!;
+		expect(ids).toEqual([herbs, basil, water, thyme]);
+		expect(await page.$eval(".thread .more a", (a) => a.getAttribute("href"))).toBe(`#n${water}`);
 	});
 
 	it("scrolls a thread nested deep sideways, rather than its notes getting narrow or the page scrolling", async () => {

@@ -167,22 +167,23 @@ the outline, whose spec is docs/outline.md.
   shows a one-line excerpt of what it replies to. Under the composer,
   once typing pauses: up to three notes with the most of the draft's
   longest uncommon words (substrings, at least two of them); ADD TO
-  THREAD makes the new note reply to the newest note of that note's
+  THREAD makes the new note reply to the first note of that note's
   thread. Coming back to the tab after 30 s reloads the timeline, unless
   the owner is typing or has scrolled down.
 - `/n/<id>`: the note's whole thread, flat in time order, with the note
   highlighted and scrolled to, except by Back, Forward, or a reload,
-  which keep the page where it was; a reply whose parent isn't the note
-  above it says which it replies to. A deleted note shows as DELETED in
-  its place, with its replies still under it; the page of a deleted note
-  with nothing below it goes to the nearest note above it which the
-  thread still shows. A thread of more than 1000 notes shows the 1000
-  around the note, with links to the 1000 before and after, and to its
-  first and newest. At the bottom, a composer which continues the thread
-  from its newest note, with one draft per thread. Below the thread:
-  notes which quote this one. With `?thread=nest`, which a link above the
-  thread turns on and off, each reply is indented under the note it
-  replies to instead.
+  which keep the page where it was; a reply to neither the thread's
+  first note nor the note above it says which note it replies to. A
+  deleted note shows as DELETED in its place, with its replies still
+  under it; the page of a deleted note with nothing below it goes to the
+  nearest note above it which the thread still shows. A thread of more
+  than 1000 notes shows the 1000 around the note, with links to the 1000
+  before and after, and to its first and newest. At the bottom, a
+  composer whose notes reply to the thread's first note, or if that's
+  deleted, to the oldest note which isn't, with one draft per thread.
+  Below the thread: notes which quote this one. With `?thread=nest`,
+  which a link above the thread turns on and off, each reply is indented
+  under the note it replies to instead.
 - `/n/<id>/revisions`: the note's revisions, newest first, each with its
   time and agent, and its text marked with the words added and removed
   since the one before; unchanged lines more than two from a change are

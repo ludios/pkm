@@ -165,7 +165,7 @@
 		const list = store;
 		// The next note, typed while this one is on its way, may join a thread of its own
 		const joined = joining;
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joined?.thread_end ?? null });
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joined?.reply_to ?? null });
 		list.add(result.note, result.related);
 		// The page may show another list by now, which may not have it
 		posted_unlisted = list === store && list.notes.some((n) => n.id === result.note.id) ? null : result.note.id;

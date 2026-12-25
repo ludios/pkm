@@ -4,7 +4,7 @@
 
 import type { Note } from "../note.ts";
 import { like_pattern } from "../search_query.ts";
-import { get_notes, thread_ends, type Sql } from "./notes.ts";
+import { get_notes, thread_members, thread_reply_to, type Sql } from "./notes.ts";
 
 // Words too common to tell notes apart, and the parts of URLs
 const COMMON = new Set(`
@@ -31,11 +31,11 @@ export function distinctive_words(text: string, max = 6): string[] {
 		.slice(0, max);
 }
 
-/** A note like a draft, and where its thread continues */
+/** A note like a draft, and how to add to its thread */
 export interface Similar {
-	note:       Note;
-	/** The newest note in its thread, which a note added to the thread replies to */
-	thread_end: number;
+	note:     Note;
+	/** The note which a note added to its thread replies to */
+	reply_to: number;
 }
 
 /**
@@ -64,10 +64,12 @@ export async function similar_notes(sql: Sql, owner_id: number, text: string, li
 	if (ids.length === 0) {
 		return [];
 	}
-	const ends = await thread_ends(sql, owner_id, ids);
+	const threads = await thread_members(sql, owner_id, ids);
 	const notes = new Map((await get_notes(sql, owner_id, ids)).map((n) => [n.id, n]));
 	return ids.flatMap((id) => {
 		const note = notes.get(id);
-		return note === undefined ? [] : [{ note, thread_end: ends.get(id) ?? id }];
+		const members = threads.get(id);
+		// Either may lack a note deleted since the search
+		return note === undefined || members === undefined ? [] : [{ note, reply_to: thread_reply_to(members) }];
 	});
 }

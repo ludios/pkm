@@ -8,22 +8,18 @@
 	import NoteView from "#lib/components/Note.svelte";
 	import NoteFrame from "#lib/components/NoteFrame.svelte";
 	import { nest, type Nested } from "#lib/nest.ts";
-	import { excerpt, note_path, oldest_first, type DeletedNote, type Note, type NoteTime, type Related } from "#lib/note.ts";
+	import { excerpt, note_path, oldest_first, type DeletedNote, type Note, type Related } from "#lib/note.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
 
 	const options = $derived({ origins: data.origins, link_origin: data.link_origin, query: null, query_text: "" });
-	// A reply to any note of the thread is in the thread; a reply to a note
-	// which quotes this one doesn't quote it
-	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest", accepts: (note, s) => s.notes.some((n) => n.id === note.parent_id) }));
+	// A note just written is the thread's newest, so it's listed if the page
+	// shows the thread's end; a reply to a note which quotes this one doesn't
+	// quote it
+	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest", accepts: () => data.thread.next_id === null }));
 	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest", accepts: () => false }));
 	const focused = $derived(store.find(data.id));
-	/**
-	 * The newest note in the thread, which a new note continues: the server's,
-	 * or one posted since, which a long thread's page may not list
-	 */
-	const newest  = $derived([...store.notes, ...(store.last_added ? [store.last_added] : [])].reduce<NoteTime>((a, n) => n.birth_time >= a.birth_time ? n : a, data.thread.end));
 
 	/** How the page shows the thread: "flat", oldest first, or "nest", each reply under its parent */
 	const layout = $derived(page.url.searchParams.get("thread") === "nest" ? "nest" : "flat");
@@ -40,11 +36,11 @@
 	/**
 	 * @param row a note, and how many notes above it it's nested under
 	 * @param i   its index in the rows
-	 * @returns what it replies to, unless it's nested under that or follows it
+	 * @returns what it replies to, unless that's the thread's root, or it's nested under that or follows it
 	 */
 	function context_of(row: Nested<Note | DeletedNote>, i: number): Note | "deleted" | null {
 		const { note, depth } = row;
-		if (note.parent_id === null || depth > 0 || note.parent_id === rows[i - 1]?.note.id) {
+		if (note.parent_id === null || note.parent_id === data.thread.root_id || depth > 0 || note.parent_id === rows[i - 1]?.note.id) {
 			return null;
 		}
 		return store.find(note.parent_id) ?? "deleted";
@@ -87,7 +83,7 @@
 	async function post(body: string): Promise<void> {
 		// The page may show another thread by the time the server answers
 		const thread = store;
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: newest.id });
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: data.thread.reply_to });
 		thread.add(result.note, result.related);
 		posted = result.note.id;
 	}
@@ -158,7 +154,7 @@
 	{#if store.last_added !== null && !store.notes.some((n) => n.id === store.last_added?.id)}
 		<p class="more label">Posted, after the notes shown · <a href={path_of(store.last_added.id)}>see it</a></p>
 	{:else if store.last_added !== null && store.last_added.id === posted && rows.at(-1)?.note.id !== posted}
-		<!-- Nested under a note further up than the last -->
+		<!-- Nested under a note further up than the last, as it can be if the thread's root is deleted -->
 		<p class="more label">Posted, further up · <a href="#n{posted}">see it</a></p>
 	{/if}
 </div>

@@ -88,9 +88,13 @@ export function oldest_first(a: NoteTime, b: NoteTime): number {
 export interface ThreadPage extends NotesPage {
 	/** The deleted notes in the part of the thread listed, which notes listed are below */
 	deleted: DeletedNote[];
-	/** The thread's first note, and its newest, which a note continuing the thread replies to */
+	/** The thread's oldest note, and its newest which isn't deleted */
 	first:  NoteTime;
 	end:    NoteTime;
+	/** The note which every other note of the thread is below, deleted or not; an older note may have been moved under it */
+	root_id:  number;
+	/** The note which a note added to the thread replies to: the root, or if that's deleted, the oldest note which isn't */
+	reply_to: number;
 	/** How many of the thread's notes which aren't deleted come before the first one listed, and after the last */
 	before: number;
 	after:  number;
