@@ -1,9 +1,8 @@
 // Imports a GitHub gist and its comments as a thread: the gist is the first
-// note, and each comment continues the thread, as each did on GitHub. Each is
-// kept beside its note, in pkm.gists and pkm.gist_comments.
+// note, and each comment replies to it. Each is kept beside its note, in
+// pkm.gists and pkm.gist_comments.
 
 import { getLogger } from "@logtape/logtape";
-import { A } from "ayy";
 import type postgres from "postgres";
 
 const log = getLogger(["pkm", "gist"]);
@@ -114,10 +113,10 @@ export interface GistReport {
 }
 
 /**
- * Import a gist as a thread, or continue the thread an earlier import of it
- * made with the comments written since. New comments continue from the
- * newest note below the gist's note, deleted or not, wherever it was moved;
- * if an operator removed that note's row, they start a thread.
+ * Import a gist as a thread, or add the comments written since to the thread
+ * an earlier import of it made. Comments reply to the gist's note, deleted or
+ * not, wherever it was moved; if an operator removed that note's row, the
+ * first new comment starts a thread, and the others reply to it.
  *
  * @param gist     the gist, as fetch_gist gives it, kept beside its note
  * @param comments every comment on it, oldest first, as fetch_gist gives them
@@ -144,21 +143,7 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 		const known = new Set(rows.map((row) => Number(row["id"])));
 
 		/** The note which the next new comment replies to, or null for none */
-		let last_id: number | null = null;
-		if (root_id !== null) {
-			const [newest] = await tx`
-				WITH RECURSIVE below AS (
-					SELECT id FROM pkm.notes WHERE id = ${root_id}
-					UNION ALL
-					SELECT n.id FROM pkm.notes AS n JOIN below ON n.parent_id = below.id
-				)
-				SELECT n.id FROM below JOIN pkm.notes AS n ON n.id = below.id
-				ORDER BY n.birth_time DESC, n.id DESC LIMIT 1
-			`;
-			A(newest !== undefined, "a note is below itself");
-			last_id = newest["id"] as number;
-		}
-
+		let parent_id = root_id;
 		let imported = 0;
 		let already = 0;
 		for (const comment of comments) {
@@ -168,13 +153,14 @@ export async function import_gist(sql: postgres.Sql, owner_id: number, { gist, c
 			}
 			const [row] = await tx`
 				INSERT INTO pkm.notes (owner_id, birth_time, parent_id, format, body)
-				VALUES (${owner_id}, ${comment.created_at}, ${last_id}, 'markdown', ${comment_body(comment, gist.owner?.login ?? null)})
+				VALUES (${owner_id}, ${comment.created_at}, ${parent_id}, 'markdown', ${comment_body(comment, gist.owner?.login ?? null)})
 				RETURNING id
 			`;
-			last_id = row!["id"] as number;
+			const note_id = row!["id"] as number;
+			parent_id ??= note_id;
 			await tx`
 				INSERT INTO pkm.gist_comments (owner_id, gist_id, id, note_id, comment)
-				VALUES (${owner_id}, ${gist.id}, ${comment.id}, ${last_id}, ${tx.json(comment)})
+				VALUES (${owner_id}, ${gist.id}, ${comment.id}, ${note_id}, ${tx.json(comment)})
 			`;
 			// GitHub may list a comment twice, as when one is added between the pages it's fetched in
 			known.add(comment.id);

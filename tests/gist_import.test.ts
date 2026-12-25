@@ -47,8 +47,19 @@ async function bodies(root_id: number): Promise<string[]> {
 	return members.map((m) => body_of.get(m.id)!);
 }
 
+/** @returns the ids of what the notes imported from the gist's comments reply to, in the order of GitHub's ids */
+async function parents(of: Gist): Promise<(number | null)[]> {
+	const rows = await sql`
+		SELECT n.parent_id
+		FROM pkm.gist_comments AS c JOIN pkm.notes AS n ON n.id = c.note_id
+		WHERE c.gist_id = ${of.id}
+		ORDER BY c.id
+	`;
+	return rows.map((row) => row["parent_id"] as number | null);
+}
+
 describe("import_gist", () => {
-	it("makes a thread, and later adds only the comments written since", async () => {
+	it("makes a thread of replies to the gist's note, and later adds only the comments written since", async () => {
 		const g = gist(1);
 		const first = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 2) });
 		expect(first).toMatchObject({ imported: 2, already: 0 });
@@ -56,6 +67,7 @@ describe("import_gist", () => {
 		expect(again).toEqual({ root_id: first.root_id, imported: 1, already: 2 });
 		A(first.root_id !== null);
 		expect((await bodies(first.root_id)).slice(1)).toEqual(["comment 1", "comment 2", "comment 3"]);
+		expect(await parents(g)).toEqual([first.root_id, first.root_id, first.root_id]);
 	});
 
 	it("gives the gist's note and each comment's their URLs on GitHub as where they came from", async () => {
@@ -67,7 +79,7 @@ describe("import_gist", () => {
 		expect(members.map((m) => source_urls.get(m.id))).toEqual([g.html_url, `${g.html_url}?permalink_comment_id=5001#gistcomment-5001`]);
 	});
 
-	it("doesn't bring back a comment whose note was deleted, and goes on below the newest note left under the gist's", async () => {
+	it("doesn't bring back a comment whose note was deleted, and adds new ones to the gist's note even if it's deleted", async () => {
 		const g = gist(2);
 		const { root_id } = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 2) });
 		A(root_id !== null);
@@ -76,11 +88,19 @@ describe("import_gist", () => {
 		expect(await import_gist(sql, owner_id, { gist: g, comments: comments(g, 2) })).toMatchObject({ imported: 0, already: 2 });
 		await delete_note(sql, owner_id, root_id);
 		expect(await import_gist(sql, owner_id, { gist: g, comments: comments(g, 3) })).toEqual({ root_id, imported: 1, already: 2 });
-		const [row] = await sql`SELECT parent_id FROM pkm.notes WHERE id = (SELECT note_id FROM pkm.gist_comments WHERE id = ${comments(g, 3)[2]!.id})`;
-		expect(row!["parent_id"]).toBe(members[2]!.id);
+		expect(await parents(g)).toEqual([root_id, root_id, root_id]);
 	});
 
-	it("continues below the gist's note after it moved into another thread", async () => {
+	it("starts a thread with the first new comment if the row of the gist's note was removed", async () => {
+		const g = gist(4);
+		const { root_id } = await import_gist(sql, owner_id, { gist: g, comments: [] });
+		await sql`DELETE FROM pkm.notes WHERE id = ${root_id}`;
+		expect(await import_gist(sql, owner_id, { gist: g, comments: comments(g, 3) })).toEqual({ root_id: null, imported: 3, already: 0 });
+		const [row] = await sql`SELECT note_id FROM pkm.gist_comments WHERE id = ${comments(g, 1)[0]!.id}`;
+		expect(await parents(g)).toEqual([null, row!["note_id"], row!["note_id"]]);
+	});
+
+	it("adds new comments to the gist's note after it moved into another thread", async () => {
 		const g = gist(3);
 		const { root_id } = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 1) });
 		A(root_id !== null);
@@ -89,9 +109,7 @@ describe("import_gist", () => {
 		await insert_note(sql, owner_id, "newer, in the other thread", "text", elsewhere);
 		const again = await import_gist(sql, owner_id, { gist: g, comments: comments(g, 2) });
 		expect(again).toMatchObject({ root_id, imported: 1, already: 1 });
-		const [row] = await sql`SELECT parent_id FROM pkm.notes WHERE body = 'comment 2' AND birth_time = ${comments(g, 2)[1]!.created_at}::timestamptz`;
-		const members = (await thread_members(sql, owner_id, [root_id])).get(root_id)!;
-		expect(row!["parent_id"]).toBe(members.find((m) => m.birth_time.startsWith("2023-03-01T01"))?.id);
+		expect(await parents(g)).toEqual([root_id, root_id]);
 	});
 
 	it("imports a comment written in the gist's second, and one GitHub listed twice once", async () => {
