@@ -2,10 +2,13 @@
 // tests/test_db.ts, along with this package's own tests/. It must run under
 // the root's vitest, which the tests import; see "test:pkm" in package.json.
 
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+	// For the page's class which tests/outline.test.ts drives, in a .svelte.ts
+	plugins: [svelte()],
 	resolve: {
 		alias: [{ find: /^\.\/test_db\.ts$/, replacement: fileURLToPath(new URL("src/test_db.ts", import.meta.url)) }],
 	},

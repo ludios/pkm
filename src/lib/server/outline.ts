@@ -58,16 +58,19 @@ async function all_in_thread(sql: Sql, root_id: number, note_ids: readonly numbe
  * @throws NoteNotFoundError, also for a deleted note which the thread no
  *         longer shows; OutlineTooLongError
  */
-export async function get_outline(sql: Sql, owner_id: number, note_id: number, origins: readonly string[]): Promise<OutlinePage> {
-	const entries = await load_entries(sql, owner_id, note_id);
-	if (entries.length === 0) {
-		throw new NoteNotFoundError(note_id);
-	}
-	if (entries.length > MAX_OUTLINE) {
-		throw new OutlineTooLongError(entries.length);
-	}
-	const notes = await get_notes(sql, owner_id, entries.flatMap((e) => e.deleted ? [] : [e.id]));
-	return { entries, notes, related: await find_related(sql, owner_id, notes, origins) };
+export async function get_outline(sql: postgres.Sql, owner_id: number, note_id: number, origins: readonly string[]): Promise<OutlinePage> {
+	// All as of one moment, so that no entry is missing its note
+	return await sql.begin("ISOLATION LEVEL REPEATABLE READ READ ONLY", async (tx) => {
+		const entries = await load_entries(tx, owner_id, note_id);
+		if (entries.length === 0) {
+			throw new NoteNotFoundError(note_id);
+		}
+		if (entries.length > MAX_OUTLINE) {
+			throw new OutlineTooLongError(entries.length);
+		}
+		const notes = await get_notes(tx, owner_id, entries.flatMap((e) => e.deleted ? [] : [e.id]));
+		return { entries, notes, related: await find_related(tx, owner_id, notes, origins) };
+	});
 }
 
 /**
@@ -85,7 +88,7 @@ function real_id(id: number, created_id: number | null): number {
 /**
  * Make a change within a transaction.
  * @returns the id of the note made, or null
- * @throws OutlineConflictError, EmptyNoteError, NoteNotFoundError
+ * @throws OutlineConflictError, OutlineTooLongError, EmptyNoteError, NoteNotFoundError
  */
 async function apply_change(tx: Sql, owner_id: number, change: OutlineChange): Promise<number | null> {
 	const { root_id, create, edits, children, restore } = change;
@@ -106,12 +109,15 @@ async function apply_change(tx: Sql, owner_id: number, change: OutlineChange): P
 	if (entries.length === 0) {
 		throw new NoteNotFoundError(root_id);
 	}
+	if (create !== null && entries.length >= MAX_OUTLINE) {
+		throw new OutlineTooLongError(entries.length + 1);
+	}
 	const shown = new Set(entries.map((e) => e.id));
 	const hidden = [...named].filter((id) => !shown.has(id));
 	const places = child_places(entries);
 	const as_expected = entries[0]!.id === root_id
 		&& hidden.every((id) => found.get(id)?.deleted === true) && await all_in_thread(tx, root_id, hidden)
-		&& children.every((c) => same_places(places.get(c.parent_id) ?? [], c.before))
+		&& children.every((c) => c.parent_id === 0 || (same_places(places.get(c.parent_id) ?? [], c.before) && found.get(c.parent_id)?.deleted === c.parent_deleted))
 		&& [...edits, ...change.delete].every((e) => shown.has(e.id) && found.get(e.id)?.deleted === false && found.get(e.id)?.revision === e.expected_revision)
 		&& restore.every((id) => found.get(id)?.deleted === true);
 	if (!as_expected) {
@@ -141,7 +147,8 @@ async function apply_change(tx: Sql, owner_id: number, change: OutlineChange): P
 		if (body.trim() === "") {
 			throw new EmptyNoteError();
 		}
-		await tx`UPDATE pkm.notes SET body = ${body}, agent = NULL WHERE id = ${id}`;
+		// A trigger refuses to change the agent alone
+		await tx`UPDATE pkm.notes SET body = ${body}, agent = NULL WHERE id = ${id} AND body != ${body}`;
 	}
 
 	const lists = children.map((c) => ({
@@ -187,7 +194,7 @@ async function apply_change(tx: Sql, owner_id: number, change: OutlineChange): P
  * Make all of a change to an outline, or none of it.
  * @param origins origins whose /n/<id> URLs are notes
  * @throws OutlineConflictError if the outline isn't as the change expects it,
- *         EmptyNoteError, NoteNotFoundError if the thread is gone
+ *         OutlineTooLongError, EmptyNoteError, NoteNotFoundError if the thread is gone
  */
 export async function change_outline(sql: postgres.Sql, owner_id: number, change: OutlineChange, origins: readonly string[]): Promise<OutlineAnswer> {
 	const run = async () => await sql.begin(async (tx) => {
@@ -197,15 +204,18 @@ export async function change_outline(sql: postgres.Sql, owner_id: number, change
 		const notes  = await get_notes(tx, owner_id, new Set([...(created_id === null ? [] : [created_id]), ...change.edits.map((e) => e.id), ...change.restore, ...moved]));
 		const parents = change.children.map((c) => c.parent_id).filter((id) => id !== 0);
 		return { created_id, notes, related: await find_related(tx, owner_id, notes, origins, parents) };
+	}).catch((error: unknown) => {
+		if (error instanceof PostgresError && error.code === "P0001") {
+			// One of the schema's triggers refused it: it moves an entry which was deleted elsewhere, or its lists contradict each other
+			log.warn("refused a change to the outline of note {root_id}: {error}", { root_id: change.root_id, error });
+			throw new OutlineConflictError();
+		}
+		throw error;
 	});
 	let answer: OutlineAnswer;
 	try {
 		answer = await run();
 	} catch (error) {
-		if (error instanceof PostgresError && error.message.endsWith(" cannot be among its own replies")) {
-			// No outline has a cycle, so the lists contradict each other
-			throw new OutlineConflictError();
-		}
 		if (!(error instanceof PostgresError) || error.code !== "40P01") {
 			throw error;
 		}

@@ -1,6 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import { FORMATS, type Format } from "#lib/note.ts";
-import type { ChildrenChange, OutlineChange, Place } from "#lib/outline.ts";
+import type { OutlineChange, Place } from "#lib/outline.ts";
 import { api_error, db, is_note_number, origins_for, owner_id } from "#lib/server/app.ts";
 import { change_outline, get_outline } from "#lib/server/outline.ts";
 import type { RequestHandler } from "./$types";
@@ -27,8 +27,8 @@ function is_place(value: unknown): value is Place {
 	return Array.isArray(value) && value.length === 2 && is_entry_id(value[0]) && Number.isInteger(value[1]) && value[1] >= 0 && value[1] < 1000;
 }
 
-function is_children_change(value: unknown): value is ChildrenChange {
-	return is_record(value) && is_entry_id(value["parent_id"])
+function is_children_change(value: unknown): value is OutlineChange["children"][number] {
+	return is_record(value) && is_entry_id(value["parent_id"]) && typeof value["parent_deleted"] === "boolean"
 		&& [value["before"], value["after"]].every((places) => Array.isArray(places) && places.every(is_place));
 }
 
@@ -54,8 +54,9 @@ function parse_change(input: unknown): OutlineChange {
 	}
 	const children = array_of(input["children"], "children", is_children_change);
 	const made = children.flatMap((c) => c.after).filter(([id]) => id === 0).length;
-	if (made !== (create === null ? 0 : 1) || children.some((c) => c.before.some(([id]) => id === 0))) {
-		error(400, "the new entry should be in one of the lists, as 0");
+	const as_parent = children.some((c) => c.parent_id === 0);
+	if (made !== (create === null ? 0 : 1) || (create === null && as_parent) || children.some((c) => c.before.some(([id]) => id === 0))) {
+		error(400, "the new entry should be in one of the lists, as 0, and only if there is one");
 	}
 	return {
 		root_id:  input["root_id"],

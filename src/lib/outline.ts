@@ -56,7 +56,8 @@ export interface OutlineChange {
 	/** The entry to make, or null. `children` calls it 0, as a child and as a parent. */
 	create:   { body: string; format: Format } | null;
 	edits:    { id: number; body: string; expected_revision: number }[];
-	children: ChildrenChange[];
+	/** Each with whether the parent was deleted before, or wasn't there yet */
+	children: (ChildrenChange & { parent_deleted: boolean })[];
 	delete:   { id: number; expected_revision: number }[];
 	/** Deleted entries to bring back */
 	restore:  number[];
@@ -118,21 +119,6 @@ export function sibling_of(entries: Entries, at: number, by: -1 | 1): number {
 	return entries[sibling]?.level === level ? sibling : -1;
 }
 
-/** @returns each entry's parent's id, by the entry's id; null for the root's */
-export function parent_ids(entries: Entries): Map<number, number | null> {
-	const parents = new Map<number, number | null>();
-	for (const [parent_id, places] of child_places(entries)) {
-		for (const [id] of places) {
-			parents.set(id, parent_id);
-		}
-	}
-	const root = entries[0];
-	if (root !== undefined) {
-		parents.set(root.id, null);
-	}
-	return parents;
-}
-
 /** @returns the children of each entry which has any, in order, by its id */
 export function child_places(entries: Entries): Map<number, Place[]> {
 	const lists = new Map<number, Place[]>();
@@ -155,6 +141,21 @@ export function child_places(entries: Entries): Map<number, Place[]> {
 		path.push(entry);
 	}
 	return lists;
+}
+
+/** @returns each entry's parent's id, by the entry's id; null for the root's */
+export function parent_ids(entries: Entries): Map<number, number | null> {
+	const parents = new Map<number, number | null>();
+	for (const [parent_id, places] of child_places(entries)) {
+		for (const [id] of places) {
+			parents.set(id, parent_id);
+		}
+	}
+	const root = entries[0];
+	if (root !== undefined) {
+		parents.set(root.id, null);
+	}
+	return parents;
 }
 
 /** @returns whether two lists have the same children, in the same order, at the same levels */
@@ -235,7 +236,7 @@ function checked(before: Entries, after: Entry[]): Entry[] {
 			continue;
 		}
 		if (entry.level - parent.level - 1 > MAX_SKIPPED) {
-			throw new RefusedError("Can't demote it any further");
+			throw new RefusedError("An entry can't be more than 1000 levels below its parent");
 		}
 		if (old_parents.get(id) !== parent_id) {
 			if (entry.deleted) {
@@ -252,9 +253,9 @@ function checked(before: Entries, after: Entry[]): Entry[] {
 /**
  * Promote or demote entries.
  * @param first the index of the first
- * @param last  the index of the last one which was asked for, a sibling of `first`'s, or `first`
+ * @param last  the index of the last one, a sibling of `first`'s, or `first`
  * @param by    -1 to promote, 1 to demote
- * @param whole whether everything below them goes along
+ * @param whole whether everything below goes along, as it always does with several
  * @throws RefusedError
  */
 export function shift_levels(entries: Entries, first: number, last: number, by: -1 | 1, whole: boolean): Entry[] {
@@ -262,7 +263,7 @@ export function shift_levels(entries: Entries, first: number, last: number, by: 
 	if (level === 0) {
 		throw new RefusedError("The outline's first heading can't be promoted or demoted");
 	}
-	const end = whole ? end_of(entries, last) : last + 1;
+	const end = whole || first !== last ? end_of(entries, last) : last + 1;
 	if (entries.slice(first, last + 1).some((e) => e.deleted && e.level === level)) {
 		throw new RefusedError("A deleted entry can't be promoted or demoted");
 	}
@@ -313,8 +314,11 @@ export interface NewPlace {
 /** @returns the place after the subtree of the entry at `at`, at its level; for the root, its last child's */
 export function place_after(entries: Entries, at: number): NewPlace {
 	if (at === 0) {
-		const last_child = entries.findLast((e, i) => i > 0 && parent_of(entries, i) === 0);
-		return { at: entries.length, level: last_child?.level ?? 1 };
+		let level = 1;
+		for (let child = 1; child < entries.length; child = end_of(entries, child)) {
+			({ level } = entries[child]!);
+		}
+		return { at: entries.length, level };
 	}
 	return { at: end_of(entries, at), level: entries[at]!.level };
 }
@@ -339,13 +343,15 @@ export function insert_entry(entries: Entries, id: number, { at, level }: NewPla
 
 /**
  * The levels which Tab gives to a new entry, in turn: under the entry above
- * it, then up a level at a time to the highest, then back where it began.
+ * it, then up a level at a time to the highest, then back where it began, if
+ * that's another one.
  * @param start the level it began at
  * @param above the level of the entry shown above it
  */
 export function tab_levels(start: number, above: number): number[] {
 	const levels = Array.from({ length: above + 1 }, (_, i) => above + 1 - i);
-	return [...(levels[0] === start ? levels.slice(1) : levels), start];
+	const others = levels[0] === start ? levels.slice(1) : levels;
+	return others.at(-1) === start ? others : [...others, start];
 }
 
 /** What one command did to an outline, with enough to do it again and to take it back */
@@ -390,7 +396,7 @@ export function change_of(root_id: number, step: Step, note_ids: ReadonlyMap<num
 		root_id,
 		create:   making === null ? null : { body: making.body, format: making.format },
 		edits:    edits.map((e) => Object.assign(at_revision(e.id), { body: e.after })),
-		children: children_changes(before, after).map((c) => ({ parent_id: id_of(c.parent_id), before: to_places(c.before), after: to_places(c.after) })),
+		children: children_changes(before, after).map((c) => ({ parent_id: id_of(c.parent_id), parent_deleted: !live_before.has(c.parent_id), before: to_places(c.before), after: to_places(c.after) })),
 		delete:   [...live_before].filter((id) => !live_after.has(id)).map(at_revision),
 		restore:  [...live_after].filter((id) => !live_before.has(id) && id !== making?.id).map(id_of),
 	};

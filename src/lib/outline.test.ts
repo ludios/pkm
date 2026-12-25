@@ -217,7 +217,7 @@ describe("shift_levels", () => {
 			entries = shift_levels(entries, 1, 1, 1, false);
 		}
 		expect(child_places(entries).get(0)).toEqual([[1, 999]]);
-		expect(() => shift_levels(entries, 1, 1, 1, false)).toThrow("any further");
+		expect(() => shift_levels(entries, 1, 1, 1, false)).toThrow("more than 1000 levels");
 	});
 
 	it("refuses to take a heading out of the outline, or to change the root or a deleted entry", () => {
@@ -342,5 +342,6 @@ describe("a new entry", () => {
 		expect(tab_levels(2, 2)).toEqual([3, 2, 1, 2]);
 		expect(tab_levels(3, 2)).toEqual([2, 1, 3]);
 		expect(tab_levels(1, 0)).toEqual([1]);
+		expect(tab_levels(1, 1)).toEqual([2, 1]);
 	});
 });

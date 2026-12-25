@@ -1,9 +1,10 @@
-import { A } from "ayy";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
+import type { OutlineCommand } from "../src/lib/client/outline_keys.ts";
+import { Outline } from "../src/lib/client/outline.svelte.ts";
 import {
-	RefusedError, change_of, delete_subtrees, index_of, insert_entry, move_subtrees, place_after, place_below, reversed, shift_levels, sibling_of,
-	type Entries, type Entry, type OutlineChange, type OutlinePage, type Step,
+	change_of, delete_subtrees, index_of, insert_entry, move_subtrees, place_below, reversed, shift_levels,
+	type Entries, type OutlineChange, type OutlinePage, type Step,
 } from "../src/lib/outline.ts";
 import { NoteNotFoundError, create_note, delete_note, edit_note, get_note, move_note } from "../src/lib/server/notes.ts";
 import { OutlineConflictError, change_outline, get_outline } from "../src/lib/server/outline.ts";
@@ -63,11 +64,6 @@ class Client {
 		}
 		this.entries = step.after;
 	}
-
-	/** @returns the entries, with the ids of their notes */
-	saved(): Entry[] {
-		return this.entries.map((e) => ({ ...e, id: this.note_ids.get(e.id) ?? e.id }));
-	}
 }
 
 /** Make a thread of notes with the bodies given, each replying to the one named, or to the first; the first starts it */
@@ -120,8 +116,12 @@ describe("get_outline", () => {
 });
 
 describe("change_outline", () => {
-	it("leads to the outline which the browser shows, through any commands, and through undoing and redoing them all", async () => {
+	it("leads to the outline which the page shows, through any commands, and through undoing and redoing them all", async () => {
 		const pick = random(7);
+		const commands: OutlineCommand[] = [
+			"promote", "demote", "promote_subtree", "demote_subtree", "move_up", "move_down", "remove", "next_todo", "previous_todo",
+			"add_here", "add_after", "next", "next", "previous", "extend_down", "extend_up",
+		];
 		for (let run = 0; run < 12; run++) {
 			const notes: [string, string?][] = [["root"], ["n1"]];
 			for (let i = 2; i < 8; i++) {
@@ -129,66 +129,54 @@ describe("change_outline", () => {
 			}
 			const ids = await thread(...notes);
 			await delete_note(sql, owner_id, ids[`n${1 + pick(3)}`]!);
-			const client = await Client.load(ids["root"]!);
-			const done: Step[] = [];
-			let next_id = -1;
-			for (let i = 0; i < 40; i++) {
-				const { entries } = client;
-				const at = pick(entries.length);
-				const next = sibling_of(entries, at, 1);
-				const last = next !== -1 && pick(2) === 0 ? next : at;
-				let step: Step;
-				try {
-					switch (pick(9)) {
-						case 0:
-							step = client.step(shift_levels(entries, at, at, -1, false));
-							break;
-						case 1:
-							step = client.step(shift_levels(entries, at, at, 1, false));
-							break;
-						case 2:
-							step = client.step(shift_levels(entries, at, last, -1, true));
-							break;
-						case 3:
-							step = client.step(shift_levels(entries, at, last, 1, true));
-							break;
-						case 4:
-							step = client.step(move_subtrees(entries, at, last, -1));
-							break;
-						case 5:
-							step = client.step(move_subtrees(entries, at, last, 1));
-							break;
-						case 6:
-							step = client.step(delete_subtrees(entries, at, last));
-							break;
-						default: {
-							const id = next_id--;
-							const place = pick(2) === 0 ? place_after(entries, at) : place_below(entries, at);
-							const split = entries[at]!;
-							const edits = split.deleted ? [] : [{ id: split.id, before: "?", after: `split ${id}` }];
-							step = client.step(insert_entry(entries, id, place), { made: { id, body: `new ${id}`, format: "markdown" }, edits });
-						}
-					}
-				} catch (e) {
-					A(e instanceof RefusedError);
-					continue;
+			const root = ids["root"]!;
+			const page = new Outline(await get_outline(sql, owner_id, root, []), root, {
+				origins:     [],
+				link_origin: "https://pkm.example",
+				transport:   {
+					load:   (id) => get_outline(sql, owner_id, id, []),
+					change: (change) => change_outline(sql, owner_id, change, []),
+				},
+				confirm:     () => false,
+				onemptied:   () => {},
+			});
+			const same = async (): Promise<void> => {
+				await page.queue.settled();
+				expect(await shape(root)).toEqual(page.entries.map((e) => [page.note_of(e.id)?.body ?? "DELETED", e.level]));
+			};
+			for (let i = 0; i < 60; i++) {
+				const command = commands[pick(commands.length)]!;
+				if (command.startsWith("add") && page.note_of(page.selection.head) !== undefined) {
+					// Splits the selected entry
+					page.run("edit");
+					page.run(command, 1 + pick(3));
+				} else {
+					page.run(command);
 				}
-				if (step.after.every((e) => e.deleted) || step.after.length === 0) {
-					continue;
+				if (page.editing !== null) {
+					page.text += ` new ${i}`;
+					page.typed();
+					page.leave();
 				}
-				await client.send(step);
-				done.push(step);
-				expect((await get_outline(sql, owner_id, client.root_id, [])).entries).toEqual(client.saved());
+				await same();
 			}
-			expect(done.length).toBeGreaterThan(5);
-			for (const step of done.toReversed()) {
-				await client.send(reversed({ ...step, edits: [] }));
-				expect((await get_outline(sql, owner_id, client.root_id, [])).entries).toEqual(client.saved());
-			}
-			for (const step of done) {
-				await client.send({ ...step, edits: [] });
-				expect((await get_outline(sql, owner_id, client.root_id, [])).entries).toEqual(client.saved());
-			}
+			const after = await shape(root);
+			/** @returns how many times it could be done until there was nothing left */
+			const exhaust = async (command: "undo" | "redo"): Promise<number> => {
+				let count = 0;
+				page.run(command);
+				while (page.message === null) {
+					await same();
+					count++;
+					page.run(command);
+				}
+				expect(page.message.text).toBe(`There's nothing to ${command}.`);
+				return count;
+			};
+			const undone = await exhaust("undo");
+			expect(undone).toBeGreaterThan(10);
+			expect(await exhaust("redo")).toBe(undone);
+			expect(await shape(root)).toEqual(after);
 		}
 	}, 60_000);
 
@@ -237,19 +225,44 @@ describe("change_outline", () => {
 		const elsewhere = await insert_note(sql, owner_id, "elsewhere");
 		const theirs    = await insert_note(sql, await insert_user(sql, "someone"), "theirs");
 		for (const id of [elsewhere, theirs]) {
-			await refused({ root_id: root, create: null, edits: [], children: [{ parent_id: a, before: [], after: [[id, 0]] }], delete: [], restore: [] });
+			await refused({ root_id: root, create: null, edits: [], children: [{ parent_id: a, parent_deleted: false, before: [], after: [[id, 0]] }], delete: [], restore: [] });
 			await refused({ root_id: root, create: null, edits: [{ id, body: "x", expected_revision: 1 }], children: [], delete: [], restore: [] });
 			await refused({ root_id: root, create: null, edits: [], children: [], delete: [{ id, expected_revision: 1 }], restore: [] });
 		}
 		await refused({ root_id: a, create: null, edits: [], children: [], delete: [], restore: [] });
 		await delete_note(sql, owner_id, elsewhere);
-		await refused({ root_id: root, create: null, edits: [], children: [{ parent_id: a, before: [], after: [[elsewhere, 0]] }], delete: [], restore: [elsewhere] });
+		await refused({ root_id: root, create: null, edits: [], children: [{ parent_id: a, parent_deleted: false, before: [], after: [[elsewhere, 0]] }], delete: [], restore: [elsewhere] });
 
 		// Lists which would make a circle
 		await refused({
 			root_id: root, create: null, edits: [], delete: [], restore: [],
-			children: [{ parent_id: a, before: [], after: [[b, 0]] }, { parent_id: b, before: [], after: [[a, 0]] }],
+			children: [{ parent_id: a, parent_deleted: false, before: [], after: [[b, 0]] }, { parent_id: b, parent_deleted: false, before: [], after: [[a, 0]] }],
 		});
+	});
+
+	it("refuses to move an entry which was deleted elsewhere, or to put one under it", async () => {
+		const ids = await thread(["root"], ["a"], ["b"], ["b1", "b"]);
+		const { root, b } = ids;
+		const client = await Client.load(root!);
+		const at = client.at(b!);
+		const moved = client.step(shift_levels(client.entries, at, at, 1, true));
+		const under = client.step(insert_entry(client.entries, -1, { at: at + 1, level: 2 }), { made: { id: -1, body: "new", format: "text" } });
+		// It's still shown, as b1 is below it, and in the same place
+		await delete_note(sql, owner_id, b!);
+		const before = await shape(root!);
+		for (const step of [moved, under]) {
+			await expect(client.send(step)).rejects.toThrow(OutlineConflictError);
+		}
+		await delete_note(sql, owner_id, ids["a"]!);
+		await expect(client.send(client.step(insert_entry(client.entries, -1, { at: 2, level: 2 }), { made: { id: -1, body: "new", format: "text" } }))).rejects.toThrow(OutlineConflictError);
+		expect(await shape(root!)).toEqual(before.filter(([body]) => body !== "a"));
+	});
+
+	it("takes an edit which changes nothing, whoever wrote the text", async () => {
+		const { id } = await create_note(sql, owner_id, { body: "theirs", format: "text", parent_id: null, agent: "claude" });
+		const client = await Client.load(id);
+		await client.send(client.step(client.entries, { edits: [{ id, before: "theirs", after: "theirs" }] }));
+		expect(await get_note(sql, owner_id, id)).toMatchObject({ agent: "claude", revision: 1 });
 	});
 
 	it("doesn't bring an entry back if its siblings were ordered otherwise meanwhile", async () => {
