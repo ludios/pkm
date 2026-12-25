@@ -646,8 +646,7 @@ describe("threads", () => {
 		await page.waitForSelector(".similar .ink-link");
 		await page.click(".similar .ink-link");
 		await page.waitForSelector(".joining");
-		// The button had the focus
-		await page.keyboard.press("n");
+		// The text kept the focus
 		await ctrl_enter();
 		await page.waitForFunction(() => document.querySelector("article.note .body")?.textContent?.trim() === "Crush the eggshells for the earthworms");
 		expect(await page.$eval("article.note .context", (a) => a.getAttribute("href"))).toBe(`/n/${compost}`);

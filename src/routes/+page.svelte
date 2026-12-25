@@ -204,7 +204,8 @@
 					<a class="excerpt" href={note_path(s.id)}>{excerpt(s.body, 100)}</a>
 					<span class="actions label">
 						<span class="muted"><Time iso={s.birth_time} /></span>
-						<button type="button" class="label-button ink-link" onclick={() => join(s)}>Add to thread</button>
+						<!-- mousedown would take the focus from the text -->
+						<button type="button" class="label-button ink-link" onmousedown={(e) => e.preventDefault()} onclick={() => join(s)}>Add to thread</button>
 						<button type="button" class="label-button ink-quote" onclick={() => insert_into_composer(store.url_of(s.id))}>Quote</button>
 					</span>
 				</li>
