@@ -29,7 +29,7 @@ export interface QueueListener {
 
 /** @returns whether a request's failure leaves open what became of it, as when the network or a proxy failed */
 function is_lost(error: unknown): boolean {
-	return error instanceof ApiError ? [502, 503, 504].includes(error.status) : error instanceof TypeError || error instanceof DOMException;
+	return error instanceof ApiError ? [502, 503, 504].includes(error.status) : error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError;
 }
 
 /** @returns the entries with the ids of their notes */
@@ -92,9 +92,9 @@ export class StepQueue {
 		return this.#steps.length === 0;
 	}
 
-	/** @returns whether a step which the server hasn't done yet changes the entry's body */
-	edits(id: number): boolean {
-		return this.#steps.some((s) => s.edits.some((e) => e.id === id));
+	/** @returns whether a step which the server hasn't done yet makes the entry, or changes its body */
+	writes(id: number): boolean {
+		return this.#steps.some((s) => s.made?.id === id || s.edits.some((e) => e.id === id));
 	}
 
 	/** @returns the revision of a note which the server is known to have; undefined if the note isn't an entry's */
@@ -114,12 +114,15 @@ export class StepQueue {
 		}
 		this.trouble = null;
 		this.#sending = true;
-		await this.#recover(this.#refusal);
-		this.#sending = false;
+		try {
+			await this.#recover(this.#refusal);
+		} finally {
+			this.#sending = false;
+		}
 		await this.#send();
 	}
 
-	/** @returns once there's nothing left to send, true; or once there's trouble, false */
+	/** @returns once there's nothing left to send, whether the server did all of it; or once there's trouble, false */
 	settled(): Promise<boolean> {
 		return this.#sending ? new Promise((resolve) => this.#waiting.push(resolve)) : Promise.resolve(this.empty);
 	}
@@ -130,23 +133,38 @@ export class StepQueue {
 			return;
 		}
 		this.#sending = true;
-		while (this.#steps.length > 0 && this.trouble === null) {
-			const step = this.#steps[0]!;
-			try {
-				const change = change_of(this.#root_id, step, this.note_ids, this.#revisions);
-				this.#finish(step, await this.#transport.change(change));
-			} catch (error) {
-				if (is_lost(error)) {
-					this.trouble = "The server didn't answer, so what you did last may not be saved.";
-				} else {
-					log.warn("a change to the outline of note {root_id} failed: {error}", { root_id: this.#root_id, error });
-					await this.#recover(error instanceof ApiError ? error.message : String(error));
-				}
+		try {
+			while (this.#steps.length > 0 && this.trouble === null) {
+				await this.#send_first();
 			}
+		} finally {
+			this.#sending = false;
+			this.#settle(this.empty);
 		}
-		this.#sending = false;
+	}
+
+	/** Send the first step, and take in what became of it */
+	async #send_first(): Promise<void> {
+		const step = this.#steps[0]!;
+		let answer: OutlineAnswer;
+		try {
+			answer = await this.#transport.change(change_of(this.#root_id, step, this.note_ids, this.#revisions));
+		} catch (error) {
+			if (is_lost(error)) {
+				this.trouble = "The server didn't answer, so what you did last may not be saved.";
+			} else {
+				log.warn("a change to the outline of note {root_id} failed: {error}", { root_id: this.#root_id, error });
+				await this.#recover(error instanceof ApiError ? error.message : String(error));
+			}
+			return;
+		}
+		this.#finish(step, answer);
+	}
+
+	/** Answer everyone who waits for settled() */
+	#settle(done: boolean): void {
 		for (const resolve of this.#waiting.splice(0)) {
-			resolve(this.empty);
+			resolve(done);
 		}
 	}
 
@@ -174,15 +192,20 @@ export class StepQueue {
 	 * @param refusal why the server refused the step; null if its answer was lost
 	 */
 	async #recover(refusal: string | null): Promise<void> {
+		const step = this.#steps[0]!;
 		let page: OutlinePage;
 		try {
 			page = await this.#transport.load(this.#root_id);
 		} catch (error) {
+			if (step.after.length === 0 && error instanceof ApiError && error.status === 404) {
+				// Nothing is left of the outline, as the step would have it
+				this.#finish(step, { created_id: null, notes: [], related: { notes: {}, tweet_notes: {} } });
+				return;
+			}
 			this.#refusal = refusal;
 			this.trouble = is_lost(error) || !(error instanceof Error) ? "The server didn't answer, so what you did last may not be saved." : error.message;
 			return;
 		}
-		const step = this.#steps[0]!;
 		if (refusal === null) {
 			const answer = answer_from(page, step, this.note_ids);
 			if (answer !== null) {
@@ -194,6 +217,7 @@ export class StepQueue {
 			}
 		}
 		this.reset(page);
+		this.#settle(false);
 		this.#listener.onrefused(refusal ?? "The outline was changed elsewhere", page);
 	}
 }

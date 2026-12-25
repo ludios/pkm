@@ -24,6 +24,8 @@ class FakeServer implements Transport {
 	changes: OutlineChange[] = [];
 	/** What becomes of the next requests; the ones after them are answered */
 	fates: Fate[] = [];
+	/** What it says that the notes refer to */
+	related: OutlinePage["related"] = { notes: {}, tweet_notes: {} };
 	#next_id = 100;
 
 	/** @param lines an outline whose lines are indented by a tab for each level; "x" stands for a deleted entry; the ids are 1, 2, and so on */
@@ -49,7 +51,12 @@ class FakeServer implements Transport {
 	}
 
 	load(): Promise<OutlinePage> {
-		return this.#send(() => ({ entries: [...this.entries], notes: this.entries.flatMap((e) => e.deleted ? [] : [this.notes.get(e.id)!]), related: { notes: {}, tweet_notes: {} } }));
+		return this.#send(() => {
+			if (this.entries.length === 0) {
+				throw new ApiError(404, { error: "no note 1" });
+			}
+			return { entries: [...this.entries], notes: this.entries.flatMap((e) => e.deleted ? [] : [this.notes.get(e.id)!]), related: this.related };
+		});
 	}
 
 	change(change: OutlineChange): Promise<OutlineAnswer> {
@@ -92,7 +99,7 @@ class FakeServer implements Transport {
 		const added = lists.flatMap((c) => c.after.map(([id]) => id)).filter((id) => !known.has(id)).map((id) => ({ id, level: 1, deleted: id !== created_id && !change.restore.includes(id) }));
 		const entries = apply_changes(this.entries, lists, added);
 		A(entries !== null, "the change contradicts itself");
-		this.entries = change.delete.some((d) => d.id === this.entries[0]!.id) ? [] : entries;
+		this.entries = entries.every((e) => e.deleted) ? [] : entries;
 		this.changes.push(change);
 		const changed = [...(created_id === null ? [] : [created_id]), ...change.edits.map((e) => e.id), ...change.restore];
 		return { created_id, notes: changed.map((id) => this.notes.get(id)!), related: { notes: {}, tweet_notes: {} } };
@@ -102,6 +109,8 @@ class FakeServer implements Transport {
 /** Enough of a localStorage for drafts and folds */
 class FakeStorage {
 	items = new Map<string, string>();
+	/** Whether nothing more fits */
+	full = false;
 
 	get length(): number {
 		return this.items.size;
@@ -116,6 +125,9 @@ class FakeStorage {
 	}
 
 	setItem(key: string, value: string): void {
+		if (this.full) {
+			throw new DOMException("It's full", "QuotaExceededError");
+		}
 		this.items.set(key, value);
 	}
 
@@ -135,12 +147,15 @@ let outline: Outline;
 /** What the owner answers when asked, and the questions so far */
 let confirmed: boolean;
 let questions: string[];
+/** How many times nothing was left of the outline */
+let emptied: number;
 
 beforeEach(() => {
 	storage = new FakeStorage();
 	vi.stubGlobal("localStorage", storage);
 	confirmed = true;
 	questions = [];
+	emptied = 0;
 });
 
 afterEach(() => {
@@ -157,7 +172,9 @@ async function open(id = 1): Promise<void> {
 			questions.push(question);
 			return confirmed;
 		},
-		onemptied:   () => {},
+		onemptied:   () => {
+			emptied++;
+		},
 	});
 	outline.restore();
 }
@@ -423,6 +440,31 @@ describe("new entries", () => {
 		expect(server.text()).toEqual(["root", "\ta|more", "\tabove", "\ttext", "\t\ta1", "\tb"]);
 	});
 
+	it("split a note with other line endings where the caret is, and keep the indentation of what follows", async () => {
+		server.edit(2, "first\r\nsecond\r\n\r\n    code");
+		await open(2);
+		run("edit");
+		outline.run("add_here", "first\nsecond".length);
+		expect(outline.text).toBe("    code");
+		run("escape");
+		await outline.queue.settled();
+		expect(server.text()).toContain("\tfirst|second");
+	});
+
+	it("aren't sent when a note with other line endings is only looked at", async () => {
+		server.edit(2, "first\r\nsecond");
+		await open(2);
+		run("edit", "escape");
+		expect(outline.queue.empty).toBe(true);
+	});
+
+	it("go to another level with each Tab, though the first one unfolds the entry above", () => {
+		run("fold", "add_after", "fold");
+		expect(outline.rows.find((r) => r.id === outline.editing!.id)!.level).toBe(2);
+		run("fold");
+		expect(outline.rows.find((r) => r.id === outline.editing!.id)!.level).not.toBe(2);
+	});
+
 	it("go through the levels they can have with Tab while they're empty", () => {
 		run("next", "add_after");
 		const levels = Array.from({ length: 5 }, () => {
@@ -466,6 +508,65 @@ describe("new entries", () => {
 	});
 });
 
+describe("a new entry's draft", () => {
+	beforeEach(async () => {
+		server = new FakeServer("root", "\ta", "\tb");
+		await open(2);
+	});
+
+	it("stays until the server has the entry, even if it's edited and put back as it was", async () => {
+		server.fates = ["unsent"];
+		run("add_after", ">new", "escape");
+		await outline.queue.settled();
+		run("edit", ">!");
+		outline.text = "new";
+		outline.typed();
+		expect(Object.values(storage.drafts()).join()).toContain("new");
+	});
+
+	it("goes away once there's nothing in it but blanks", () => {
+		run("add_after", ">\n");
+		expect(storage.drafts()).toEqual({});
+	});
+
+	it("stays if it can't be saved again when it comes back", async () => {
+		run("add_after", ">new");
+		storage.full = true;
+		await open(2);
+		expect(outline.text).toBe("new");
+		expect(Object.values(storage.drafts()).join()).toContain("new");
+	});
+
+	it("stays if it comes back in the millisecond in which it was begun", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			run("add_after", ">new");
+			await open(2);
+			expect(Object.values(storage.drafts()).join()).toContain("new");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("comes back as the root's last child if the entry which it was under is gone", async () => {
+		run("add_after", "fold", ">new");
+		expect(shown()).toEqual(["root", "\ta", "\t\t*[new]", "\tb"]);
+		server.entries = server.entries.filter((e) => e.id !== 2);
+		await open(1);
+		expect(shown()).toEqual(["root", "\tb", "\t*[new]"]);
+	});
+
+	it("comes back as the root's last child if the entry which it was under was deleted, but still shows", async () => {
+		server = new FakeServer("root", "\ta", "\t\ta1");
+		await open(3);
+		run("add_after", ">under");
+		expect(shown()).toEqual(["root", "\ta", "\t\ta1", "\t\t*[under]"]);
+		server.entries = server.entries.map((e) => ({ ...e, deleted: e.id === 2 }));
+		await open(1);
+		expect(shown()).toEqual(["root", "\tx", "\t\ta1", "\t*[under]"]);
+	});
+});
+
 describe("a lost answer", () => {
 	beforeEach(async () => {
 		server = new FakeServer("root", "\ta", "\tb");
@@ -493,6 +594,95 @@ describe("a lost answer", () => {
 		expect(outline.queue.trouble).not.toBeNull();
 		await outline.queue.retry();
 		expect(server.text()).toEqual(["root", "\tb", "\ta"]);
+	});
+
+	it("to deleting the last entry which was left is found out", async () => {
+		server = new FakeServer("x", "\ta");
+		await open(2);
+		server.fates = ["unheard"];
+		run("remove");
+		await outline.queue.settled();
+		await outline.queue.retry();
+		expect(outline.queue.trouble).toBeNull();
+		expect(emptied).toBe(1);
+	});
+});
+
+describe("a change which the server refuses", () => {
+	beforeEach(async () => {
+		server = new FakeServer("root", "\ta", "\tb");
+		await open(2);
+	});
+
+	it("isn't taken for one which it made", async () => {
+		server.edit(2, "a, changed elsewhere");
+		run("edit", ">!", "escape");
+		expect(await outline.queue.settled()).toBe(false);
+		expect(await outline.queue.settled()).toBe(true);
+	});
+
+	it("ends the wait for a TODO state", async () => {
+		server.edit(2, "a, changed elsewhere");
+		run("edit", ">!", "escape", "next", "todo");
+		await outline.queue.settled();
+		expect(outline.choosing_todo).toBe(false);
+	});
+
+	it("doesn't go on editing an entry which is no longer in the outline, though the outline refers to its note", async () => {
+		run("move_down", "edit", ">!");
+		server.related.notes[2] = copy(server.notes.get(2)!);
+		server.entries = server.entries.filter((e) => e.id !== 2);
+		await outline.queue.settled();
+		expect(outline.editing).toBeNull();
+		expect(shown()).toEqual(["*root", "\tb"]);
+	});
+});
+
+describe("passing through", () => {
+	beforeEach(async () => {
+		server = new FakeServer("root", "\ta", "\tb", "\tc");
+		storage.setItem("pkm-draft:edit:3@1", "b, as it was once going to be");
+		await open(2);
+		run("edit");
+		outline.edit_beside(1);
+	});
+
+	it("an entry with an old draft leaves both as they were", async () => {
+		expect(outline.text).toBe("b, as it was once going to be");
+		outline.edit_beside(1);
+		run("escape");
+		await outline.queue.settled();
+		expect(server.changes).toEqual([]);
+		expect(storage.drafts()).toEqual({ "edit:3@1": "b, as it was once going to be" });
+	});
+
+	it("saves the draft once it was typed in", async () => {
+		run(">!");
+		outline.edit_beside(1);
+		await outline.queue.settled();
+		expect(server.text()).toContain("\tb, as it was once going to be!");
+	});
+});
+
+describe("Ctrl+Z while editing", () => {
+	beforeEach(async () => {
+		server = new FakeServer("root", "\ta", "\tb", "\tc");
+		await open(2);
+	});
+
+	it("undoes a move after more commands than can be undone", () => {
+		for (let i = 0; i < 60; i++) {
+			run("move_down", "move_up");
+		}
+		run("edit", ">!");
+		expect(outline.undoes).toBe(false);
+		run("move_down");
+		expect(outline.undoes).toBe(true);
+	});
+
+	it("redoes a move made after others were undone", () => {
+		run("move_down", "move_down", "move_up", "undo", "undo", "undo", "edit", "move_down", "undo");
+		expect(outline.redoes).toBe(true);
 	});
 });
 

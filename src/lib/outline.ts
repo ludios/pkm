@@ -181,13 +181,14 @@ export function children_changes(before: Entries, after: Entries): ChildrenChang
  * @param entries an outline
  * @param changes changes to its lists of children
  * @param added   the entries which the lists bring in
- * @returns the outline once changed, or null if a list isn't as the change expects it
+ * @returns the outline once changed, or null if a list isn't as the change
+ *          expects it, or is of an entry which isn't there
  */
 export function apply_changes(entries: Entries, changes: readonly ChildrenChange[], added: Entries): Entry[] | null {
 	const lists = child_places(entries);
 	const deleted = new Map([...entries, ...added].map((e) => [e.id, e.deleted]));
 	for (const { parent_id, before, after } of changes) {
-		if (!same_places(lists.get(parent_id) ?? [], before) || after.some(([id]) => !deleted.has(id))) {
+		if (!deleted.has(parent_id) || !same_places(lists.get(parent_id) ?? [], before) || after.some(([id]) => !deleted.has(id))) {
 			return null;
 		}
 		lists.set(parent_id, after);
@@ -339,6 +340,26 @@ export function insert_entry(entries: Entries, id: number, { at, level }: NewPla
 		throw new RefusedError(`An outline can't have more than ${MAX_OUTLINE} entries`);
 	}
 	return checked(entries, [...entries.slice(0, at), { id, level, deleted: false }, ...entries.slice(at)]);
+}
+
+/**
+ * Put in a new entry where an earlier page had it.
+ * @param changes how it changed the lists of children there
+ * @returns null if it can't go there, as when the entry which it was under is gone
+ */
+export function reinsert_entry(entries: Entries, id: number, changes: readonly ChildrenChange[]): Entry[] | null {
+	const result = entries.length >= MAX_OUTLINE ? null : apply_changes(entries, changes, [{ id, level: 1, deleted: false }]);
+	if (result === null || index_of(result, id) === -1) {
+		return null;
+	}
+	try {
+		return checked(entries, result);
+	} catch (error) {
+		if (!(error instanceof RefusedError)) {
+			throw error;
+		}
+		return null;
+	}
 }
 
 /**

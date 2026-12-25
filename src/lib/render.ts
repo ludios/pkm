@@ -283,11 +283,12 @@ export interface FirstLine {
 
 /** @returns the index in `body` where its line number `line` starts, from 0 */
 function line_start(body: string, line: number): number {
-	let at = 0;
+	// What Markdown takes for the end of a line
+	const ends = /\r\n?|\n/g;
 	for (let i = 0; i < line; i++) {
-		at = body.indexOf("\n", at) + 1;
+		ends.exec(body);
 	}
-	return at;
+	return ends.lastIndex;
 }
 
 function split_markdown(body: string, ctx: RenderContext, drop: RegExp): FirstLine | null {
