@@ -160,6 +160,7 @@ If the heading can't be split from the text (see Words), or is only a note's URL
 - The wait for the second key doesn't time out. It ends without a change when the outline loses the focus, when something else is clicked, or when the outline stops taking commands or is loaded again.
 - Any other key ends it too. A key with Ctrl, Alt, or ⌘, or Tab, then does what it usually does, and any other key does nothing else. So Ctrl+C after `t` copies, and doesn't mark the entry CANCELED.
 - The repeats of a key which is held down, whether the first or the second, are ignored.
+- If a deleted entry is among the selected ones, `t` itself is refused, and there's no wait.
 
 Shift+→ goes through: unmarked, TODO, DONE, CANCELED, unmarked. Shift+← goes the other way.
 
@@ -310,6 +311,7 @@ Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a mo
 
 ## Traps
 
+- Space scrolls the page, and presses a button which has the focus; Firefox does that when the key is released. So `t Space` must do neither, and a click on a button in the row under a heading must leave the focus in the outline.
 - Svelte moves a row with `insertBefore`, which takes the focus from a textarea inside it. In the trial, moving the edited row down lost the focus, and moving it up didn't. So focus the textarea again after a move, and don't take that blur for leaving the entry.
 - On an iPhone, Done on the keyboard blurs the textarea while the window keeps the focus, and does count as leaving.
 - Check by hand, in Chrome and Firefox with a window, that the page gets Alt+←, Alt+→, and Ctrl+Enter. Firefox's source doesn't reserve Alt+←; Chrome's wasn't checked. On a desktop where Alt+Shift switches the keyboard layout, use `L` and `R`.
