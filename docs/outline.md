@@ -14,6 +14,7 @@ The owner chose, on 2026-12-23:
 - An entry is saved when it's left.
 - On the iPhone, the selected heading has a row of buttons.
 - TODO, DONE, and CANCELED, and moving several headings at once, are in the MVP. Other features are under "Later, maybe".
+- On 2026-12-25: `t t` marks a heading TODO, `t d` DONE, and `t c` CANCELED.
 
 ## Words
 
@@ -58,8 +59,9 @@ Every key with Alt, Ctrl, or Tab works in both states, except where the table or
 | `M-LEFT`, `M-RIGHT` | Alt+← Alt+→, `l` `r` | promote or demote the heading alone |
 | `M-S-LEFT`, `M-S-RIGHT` | Alt+Shift+← Alt+Shift+→, `L` `R` | promote or demote the subtree |
 | `M-UP`, `M-DOWN` | Alt+↑ Alt+↓, `U` `D` | move the subtree past its previous or next sibling |
-| `C-c C-t`, `S-RIGHT` | `t`, Shift+→ (selected only) | next TODO state |
-| `S-LEFT` | Shift+← (selected only) | previous TODO state |
+| `C-c C-t t`, `C-c C-t d`, `C-c C-t c` | `t t`, `t d`, `t c` (selected only) | mark TODO, DONE, or CANCELED |
+| `C-c C-t SPC` | `t Space` (selected only) | remove the TODO state |
+| `S-RIGHT`, `S-LEFT` | Shift+→ Shift+← (selected only) | next or previous TODO state |
 | `C-c @` | Shift+↑ Shift+↓ (selected only) | select one more sibling, or one fewer |
 | `C-c C-x C-w` | Delete, Backspace (selected only) | delete the subtree |
 | `C-/` | Ctrl+/, Ctrl+Z | undo; Ctrl+Shift+Z redoes |
@@ -118,7 +120,7 @@ A demoted entry always stays visible: if its new parent was folded, that opens.
 
 Shift+↑ and Shift+↓ extend the selection to siblings of the selected entry, each with its subtree. This is what repeating `C-c @` does in Org. The other end stays where the selection began, so the opposite key takes the last one off again. The selection doesn't go past the parent, or on to another level.
 
-Moving swaps the whole run with the sibling before or after it. Promote and demote, with or without Shift, take the subtrees along. A TODO key gives every selected entry the state which the first one gets. Delete deletes all of them. Selecting with a click, or any key which moves without Shift, goes back to one entry.
+Moving swaps the whole run with the sibling before or after it. Promote and demote, with or without Shift, take the subtrees along. `t d` and the like mark every selected entry. Shift+→ and Shift+← give all of them the state which the first one gets. Delete deletes all of them. Selecting with a click, or any key which moves without Shift, goes back to one entry.
 
 ## New headings
 
@@ -152,7 +154,15 @@ The state is the first word of the body, in capitals, as in Org: `TODO`, `DONE`,
 
 If the heading can't be split from the text (see Words), or is only a note's URL, which shows that note, the keys put the word on a line of its own above, with a blank line after it, so that the rest is rendered as before.
 
-The keys go through: unmarked, TODO, DONE, CANCELED, unmarked. They skip unmarked if the word is all there is, as a note can't be empty. While editing, the TODO button changes the word in the textarea. TODO is shown in the accent color. DONE and CANCELED are muted, with their headings.
+`t` and then a second key sets the state, as `C-c C-t` does in Org when the states are given the letters t, d, and c. It's one change, and so one revision, whatever the state was before.
+
+- After `t`, the line at the bottom of the window lists the second keys: `t` TODO, `d` DONE, `c` CANCELED, Space none. The wait for the second key doesn't time out.
+- Any other key, such as Escape, cancels the `t` and does nothing else. So does a click, except that the click still does what it does. Pressing Shift or another modifier by itself doesn't count as a key, and neither do the repeats of a `t` which is held down.
+- Setting the state which an entry already has changes nothing.
+
+Shift+→ and the TODO button go through: unmarked, TODO, DONE, CANCELED, unmarked. Shift+← goes the other way. If the word is all there is, they skip unmarked, and `t Space` is refused, as a note can't be empty. While editing, the TODO button changes the word in the textarea.
+
+TODO is shown in the accent color. DONE and CANCELED are muted, with their headings.
 
 ## Saving
 
@@ -275,7 +285,7 @@ Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a mo
 - With fast-check, on any tree: promoting and demoting keep the document order; Alt+← then Alt+→ changes nothing, and neither do Alt+→ then Alt+← or Alt+Shift+→ then Alt+Shift+←; storing an outline and loading it gives the same levels; down, unless it's refused, then up changes nothing; each command then undo changes nothing; `before` and `after` hold the same ids; every parent follows the rule.
 - The examples above, one by one.
 - `change_outline`: a stale `before`, a stale revision, a reply added under an entry being deleted, a deletion undone after its siblings were reordered, an id from another thread or owner, a deleted entry given another parent, and that nothing is done when one part fails.
-- In a browser: a request whose answer is lost, then TRY AGAIN; a split which is abandoned; Alt+↓ while typing keeps the focus and the caret; Alt+← on a level-1 entry doesn't go Back; a reload shows the same tree and folds; two tabs which both change the outline.
+- In a browser: `t c` marks the entry and doesn't fold it; `t` and then `n` doesn't select another entry; a request whose answer is lost, then TRY AGAIN; a split which is abandoned; Alt+↓ while typing keeps the focus and the caret; Alt+← on a level-1 entry doesn't go Back; a reload shows the same tree and folds; two tabs which both change the outline.
 
 ## Later, maybe
 
