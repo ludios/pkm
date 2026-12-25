@@ -208,7 +208,7 @@
 						<span class="muted"><Time iso={s.birth_time} /></span>
 						<!-- mousedown would take the focus from the text -->
 						<button type="button" class="label-button ink-link" onmousedown={(e) => e.preventDefault()} onclick={() => join(s)}>Add to thread</button>
-						<button type="button" class="label-button ink-quote" onclick={() => insert_text(store.url_of(s.id))}>Quote</button>
+						<button type="button" class="label-button ink-quote" onmousedown={(e) => e.preventDefault()} onclick={() => insert_text(store.url_of(s.id))}>Quote</button>
 					</span>
 				</li>
 			{/each}
