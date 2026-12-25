@@ -106,6 +106,13 @@ export function load_draft(key: string): string | null {
 	return storage()?.getItem(PREFIX + key) ?? null;
 }
 
+/** @returns the keys which start with `prefix` and have drafts now, in alphabetical order, whether or not they're being watched */
+export function draft_keys(prefix: string): string[] {
+	const s = storage();
+	const keys = s === null ? [] : Array.from({ length: s.length }, (_, i) => s.key(i)!);
+	return keys.filter((key) => key.startsWith(PREFIX + prefix)).map((key) => key.slice(PREFIX.length)).toSorted();
+}
+
 /**
  * Save `text` as the draft for `key`; an empty text removes it
  * @returns whether it was saved, which it isn't when storage is unavailable or full
