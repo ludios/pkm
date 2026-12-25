@@ -10,6 +10,7 @@ import type postgres from "postgres";
 import { connect } from "./db.ts";
 import { EmptyNoteError, NoteNotFoundError, RevisionConflictError, ThreadCycleError } from "./notes.ts";
 import { configured_origins } from "./origins.ts";
+import { OutlineConflictError, OutlineTooLongError } from "./outline.ts";
 
 let pool: postgres.Sql | null = null;
 
@@ -88,7 +89,7 @@ export function owner_id(locals: App.Locals): number {
 }
 
 /**
- * @param e an error from notes.ts
+ * @param e an error from notes.ts or outline.ts
  * @returns the response which tells the browser what went wrong, for the
  *          errors it can do something about
  * @throws anything else
@@ -100,7 +101,10 @@ export function api_error(e: unknown): Response {
 	if (e instanceof RevisionConflictError) {
 		return json({ error: e.message, current: e.current }, { status: 409 });
 	}
-	if (e instanceof ThreadCycleError || e instanceof EmptyNoteError) {
+	if (e instanceof OutlineConflictError) {
+		return json({ error: e.message }, { status: 409 });
+	}
+	if (e instanceof ThreadCycleError || e instanceof EmptyNoteError || e instanceof OutlineTooLongError) {
 		return json({ error: e.message }, { status: 422 });
 	}
 	throw e;
