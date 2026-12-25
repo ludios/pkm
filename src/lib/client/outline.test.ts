@@ -513,7 +513,7 @@ const COMMANDS: OutlineCommand[] = [
 ];
 
 /** The commands which no key or button does while an entry is edited */
-const SELECTED_ONLY: OutlineCommand[] = ["next", "previous", "next_sibling", "previous_sibling", "parent", "extend_down", "extend_up", "edit", "next_todo", "previous_todo"];
+const SELECTED_ONLY: ReadonlySet<OutlineCommand> = new Set(["next", "previous", "next_sibling", "previous_sibling", "parent", "extend_down", "extend_up", "edit", "next_todo", "previous_todo"]);
 
 const any_action: fc.Arbitrary<Action> = fc.oneof(
 	{ weight: 12, arbitrary: fc.record({ kind: fc.constant("command" as const), command: fc.constantFrom(...COMMANDS), caret: fc.nat({ max: 6 }) }) },
@@ -539,7 +539,7 @@ async function act(action: Action): Promise<void> {
 		case "command":
 			if (outline.editing === null) {
 				outline.run(action.command);
-			} else if (!SELECTED_ONLY.includes(action.command)) {
+			} else if (!SELECTED_ONLY.has(action.command)) {
 				outline.run(action.command, Math.min(action.caret, outline.text.length));
 			}
 			return;

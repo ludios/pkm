@@ -16,14 +16,16 @@ export class ApiError extends Error {
  * @param method  an HTTP method
  * @param path    e.g. "/api/notes"
  * @param body    sent as JSON, if given
+ * @param signal  gives up on the answer when it's aborted, if given
  * @returns the response's JSON
- * @throws ApiError, or a TypeError when the server can't be reached
+ * @throws ApiError; a TypeError when the server can't be reached; or a DOMException when `signal` aborts
  */
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
 	const response = await fetch(path, {
 		method,
 		headers: body === undefined ? {} : { "content-type": "application/json" },
 		body:    body === undefined ? null : JSON.stringify(body),
+		signal:  signal ?? null,
 	});
 	const json = await response.json().catch(() => ({})) as Record<string, unknown>;
 	if (!response.ok) {

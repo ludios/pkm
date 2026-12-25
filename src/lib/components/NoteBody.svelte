@@ -2,11 +2,13 @@
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { highlight } from "#lib/client/highlight.ts";
 	import type { Note } from "#lib/note.ts";
-	import { render_body } from "#lib/render.ts";
+	import { render_body, type Segment } from "#lib/render.ts";
 	import Embed from "./Embed.svelte";
 
 	interface Props {
 		note:      Note;
+		/** What to show of the note's body, rendered; all of it by default */
+		segments?: Segment[];
 		store:     NoteStore;
 		/** The ids of the notes this one is embedded in, outermost first */
 		ancestors: number[];
@@ -14,13 +16,13 @@
 		terms:     string[];
 	}
 
-	let { note, store, ancestors, terms }: Props = $props();
+	let { note, segments, store, ancestors, terms }: Props = $props();
 
-	const segments = $derived(render_body(note.body, note.format, store.render_ctx));
+	const shown = $derived(segments ?? render_body(note.body, note.format, store.render_ctx));
 	let element = $state<HTMLElement>();
 
 	$effect(() => {
-		void segments;
+		void shown;
 		if (element !== undefined) {
 			highlight(element, terms);
 		}
@@ -28,7 +30,7 @@
 </script>
 
 <div class="body" bind:this={element}>
-	{#each segments as segment, i (i)}
+	{#each shown as segment, i (i)}
 		{#if segment.kind === "html"}
 			{@html segment.html}
 		{:else}

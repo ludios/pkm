@@ -129,6 +129,10 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
+		// Something on the page has used it, such as an outline
+		if (event.defaultPrevented) {
+			return;
+		}
 		// A key for the page, rather than for a text box or for the browser
 		const plain = !is_typing(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey;
 		if (plain && event.key === "?") {
@@ -157,11 +161,12 @@
 			search?.focus();
 			search?.select();
 		} else if (event.key === "n") {
-			const composer = document.querySelector<HTMLTextAreaElement>("[data-main-composer]");
+			// A text box, or an outline, which can be longer than the window and shows its own selection
+			const composer = document.querySelector<HTMLElement>("[data-main-composer]");
 			if (composer) {
 				event.preventDefault();
-				composer.focus();
-				composer.scrollIntoView({ block: "center" });
+				composer.focus({ preventScroll: true });
+				(composer.querySelector("[aria-selected=true]") ?? composer).scrollIntoView({ block: "center" });
 			}
 		} else if (event.key === "j" || event.key === "k") {
 			event.preventDefault();

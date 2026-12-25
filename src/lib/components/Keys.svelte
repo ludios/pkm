@@ -28,6 +28,27 @@
 			[["Escape"],           "leave the box, or cancel a reply or an edit"],
 			[["[["],               "refer to a note, chosen with ↑ ↓ and Enter"],
 		] },
+		{ where: "In an outline", keys: [
+			[["↑", "↓"],                             "select the heading above or below"],
+			[["f", "b"],                             "select the next or previous one beside it"],
+			[["u"],                                  "select the one it's under"],
+			[["Shift+↑", "Shift+↓"],                 "select more of those beside it, or fewer"],
+			[["Tab"],                                "fold or unfold it"],
+			[["Shift+Tab"],                          "fold or unfold the whole outline"],
+			[["Enter", "e"],                         "edit it"],
+			[["Alt+Enter"],                          "add a heading here, or split the text at the caret"],
+			[[`${mod_key}+Enter`, "i"],              "add a heading after everything under it"],
+			[["Alt+←", "Alt+→"],                     "promote or demote it alone"],
+			[["Alt+Shift+←", "Alt+Shift+→"],         "promote or demote it with everything under it"],
+			[["Alt+↑", "Alt+↓"],                     "move it up or down"],
+			[["t t", "t d", "t c"],                  "mark it TODO, DONE, or CANCELED"],
+			[["t Space"],                            "take the mark away"],
+			[["Shift+←", "Shift+→"],                 "give it the previous or next mark"],
+			[["Delete"],                             "delete it with everything under it"],
+			[[`${mod_key}+Z`, `${mod_key}+Shift+Z`], "undo or redo"],
+			[["o"],                                  "open its note"],
+			[["Escape"],                             "stop editing, or leave the outline"],
+		] },
 	];
 
 	let dialog = $state<HTMLDialogElement>();

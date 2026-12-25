@@ -4,6 +4,7 @@
 
 import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
+import { SvelteMap } from "svelte/reactivity";
 import { UNFOLDED, cycle_outline, cycle_subtree, reveal, rows_of, shown_at, type Folds, type OutlineState, type SubtreeState } from "../folding.ts";
 import { TODO_STATES, render_entry, todo_state, with_todo_state, type TodoState } from "../heading.ts";
 import type { Format, Note } from "../note.ts";
@@ -11,7 +12,7 @@ import {
 	RefusedError, apply_changes, children_changes, delete_subtrees, end_of, index_of, insert_entry, move_subtrees, parent_of, place_after,
 	place_below, reversed, shift_levels, sibling_of, tab_levels, type ChildrenChange, type Entries, type NewPlace, type OutlineAnswer, type OutlinePage, type Step,
 } from "../outline.ts";
-import { draft_keys, join_drafts, load_draft, save_draft } from "./drafts.ts";
+import { draft_keys, join_drafts, load_draft, save_draft, saved_drafts } from "./drafts.ts";
 import type { OutlineCommand } from "./outline_keys.ts";
 import { StepQueue, type Transport } from "./outline_queue.svelte.ts";
 import { NoteStore, type StoreOptions } from "./store.svelte.ts";
@@ -163,7 +164,7 @@ export class Outline {
 	#next_id = -1;
 	#new: NewEntry | null = null;
 	/** Text typed here since the page was loaded, by the entry's id */
-	#typed = new Map<number, Typed>();
+	#typed = new SvelteMap<number, Typed>();
 	#undo: Done[] = [];
 	#redo: Done[] = [];
 	/** How many steps could be undone and redone when the text being edited last changed; the later ones moved the entry */
@@ -345,6 +346,12 @@ export class Outline {
 		}
 	}
 
+	/** Find out from the server whether it has the last changes, after it didn't answer */
+	async retry(): Promise<void> {
+		this.message = null;
+		await this.queue.retry();
+	}
+
 	/** @throws RefusedError if the outline can't be changed while it isn't known whether the server has the last changes */
 	#check_trouble(): void {
 		if (this.queue.trouble !== null) {
@@ -514,6 +521,11 @@ export class Outline {
 			return null;
 		}
 		return { key, text, stale: key !== this.#edit_key(id) || this.queue.edits(id) };
+	}
+
+	/** @returns whether an edit to the entry's body was left earlier as a draft */
+	is_drafted(id: number): boolean {
+		return !this.#typed.has(id) && saved_drafts.starting_with(`edit:${this.#note_id(id)}@`).length > 0;
 	}
 
 	// Editing

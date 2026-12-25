@@ -7,7 +7,7 @@ import { A } from "ayy";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { launch, type Browser, type BrowserContext, type Cookie, type ElementHandle, type HTTPRequest, type Page } from "puppeteer-core";
+import { launch, type Browser, type BrowserContext, type Cookie, type ElementHandle, type HTTPRequest, type KeyInput, type Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "../../src/lib/server/db.ts";
 import { create_note } from "../../src/lib/server/notes.ts";
@@ -148,6 +148,79 @@ class HeldRequests {
 		this.#page.off("request", this.#on_request);
 		await this.#page.setRequestInterception(false);
 	}
+}
+
+/** A note's body, and the notes which reply to it */
+type Tree = [body: string, ...replies: Tree[]];
+
+/** Make a thread; returns the ids of its notes by their bodies' first words */
+async function make_thread(tree: Tree): Promise<Record<string, number>> {
+	const db = connect(1);
+	const [owner] = await db`SELECT id::int FROM pkm.users`;
+	const ids: Record<string, number> = {};
+	const add = async ([body, ...replies]: Tree, parent_id: number | null): Promise<void> => {
+		const { id } = await create_note(db, owner!["id"] as number, { body, format: "markdown", parent_id, agent: null });
+		ids[/\w+/.exec(body)![0]] = id;
+		for (const reply of replies) {
+			await add(reply, id);
+		}
+	};
+	await add(tree, null);
+	await db.end();
+	return ids;
+}
+
+/** Open the outline which a note is in */
+async function open_outline(id: number, on = page): Promise<void> {
+	await on.goto(`${base}/n/${id}?thread=outline`, { waitUntil: "networkidle0" });
+}
+
+/** @returns the outline's rows, each indented by its level, "*" before those selected, and the box in brackets */
+async function outline_rows(): Promise<string[]> {
+	return await page.$$eval("[role=treeitem]", (items) => items.map((item) => {
+		const box = item.querySelector("textarea");
+		const text = box === null ? item.querySelector(".heading")!.textContent.replace(/\s+/g, " ").trim() : `[${box.value}]`;
+		return "\t".repeat(Number((item as HTMLElement).style.getPropertyValue("--level"))) + (item.getAttribute("aria-selected") === "true" ? "*" : "") + text;
+	}));
+}
+
+/** @returns the outline as the server has it: each entry's body, indented by its level */
+async function saved_outline(id: number): Promise<string[]> {
+	return await page.evaluate(async (path) => {
+		const { entries, notes } = await (await fetch(path)).json() as { entries: { id: number; level: number }[]; notes: { id: number; body: string }[] };
+		return entries.map((e) => "\t".repeat(e.level) + (notes.find((n) => n.id === e.id)?.body ?? "DELETED"));
+	}, `/api/outline?note=${id}`);
+}
+
+/** Press a key with others held, such as "Alt+Shift+ArrowLeft" */
+async function press_keys(...chords: string[]): Promise<void> {
+	for (const chord of chords) {
+		const keys = chord.split("+");
+		const last = keys.pop()!;
+		for (const key of keys) {
+			await page.keyboard.down(key as KeyInput);
+		}
+		await page.keyboard.press(last as KeyInput);
+		for (const key of keys.toReversed()) {
+			await page.keyboard.up(key as KeyInput);
+		}
+	}
+}
+
+/** @returns what the line at the bottom of the window says */
+async function outline_line(): Promise<string> {
+	return await page.$eval("[role=status]", (e) => e.textContent.trim());
+}
+
+/** Press the button with this text in the line at the bottom, or under the selected entry */
+async function push_button(text: string): Promise<void> {
+	const button = await page.evaluateHandle((t) => [...document.querySelectorAll("[role=status] button, .buttons button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === t), text);
+	await (button as ElementHandle).click();
+}
+
+/** @returns whether a request changes an outline */
+function changes_outline(request: HTTPRequest): boolean {
+	return request.method() === "POST" && request.url().endsWith("/api/outline");
 }
 
 beforeAll(async () => {
@@ -803,6 +876,236 @@ describe("threads", () => {
 		const { left, right } = await page.$eval(`#n${chain.at(-1)}`, (a) => a.getBoundingClientRect().toJSON() as DOMRect);
 		expect(left).toBeGreaterThanOrEqual(0);
 		expect(right).toBeLessThanOrEqual(375);
+	});
+});
+
+describe("outline", () => {
+	it("grows from one note, and shows the same tree and folds after a reload", async () => {
+		const ids = await make_thread(["Trip"]);
+		const id = ids["Trip"]!;
+		await page.goto(`${base}/n/${id}`, { waitUntil: "networkidle0" });
+		await page.click(".layout a[href='?thread=outline']");
+		await page.waitForSelector("[role=tree]:focus");
+		await press_keys("Control+Enter");
+		await page.keyboard.type("Pack");
+		await press_keys("Control+Enter");
+		await page.keyboard.type("tent");
+		await press_keys("Alt+ArrowRight", "Alt+Enter");
+		await page.keyboard.type("stove\n\nand gas");
+		// Under the entry above it, then beside that one, then up a level
+		await press_keys("Control+Enter", "Tab", "Tab", "Tab");
+		await page.keyboard.type("Book");
+		await press_keys("Escape");
+		expect(await outline_rows()).toEqual(["Trip", "\tPack", "\t\ttent", "\t\tstove", "\t*Book"]);
+		await expect.poll(() => saved_outline(id)).toEqual(["Trip", "\tPack", "\t\ttent", "\t\tstove\n\nand gas", "\tBook"]);
+		await press_keys("k", "u", "Tab");
+		await page.reload({ waitUntil: "networkidle0" });
+		// The page's own note is the root, which is selected again
+		expect(await outline_rows()).toEqual(["*Trip", "\tPack …", "\tBook"]);
+		await press_keys("n", "Tab");
+		expect(await outline_rows()).toEqual(["Trip", "\t*Pack", "\t\ttent", "\t\tstove …", "\tBook"]);
+	});
+
+	it("keeps the focus and the caret when the entry being edited moves, and goes on to the next one with the arrows", async () => {
+		const ids = await make_thread(["Colors", ["red"], ["green"], ["blue"]]);
+		await open_outline(ids["green"]!);
+		await press_keys("Enter", "Home");
+		await page.keyboard.type("light ");
+		for (const chord of ["Alt+ArrowDown", "Alt+ArrowUp", "Alt+ArrowUp"]) {
+			await press_keys(chord);
+			expect(await page.$eval("textarea", (t) => [document.activeElement === t, t.selectionStart])).toEqual([true, 6]);
+		}
+		// To the end of the last line, and then, as it can't go further, to the next entry
+		await press_keys("ArrowDown");
+		await page.waitForFunction(() => document.querySelector("textarea")?.selectionStart === "light green".length);
+		await press_keys("ArrowDown");
+		await page.waitForFunction(() => document.querySelector("textarea")?.value === "red");
+		await page.keyboard.type("dark ");
+		await press_keys("Escape");
+		expect(await outline_rows()).toEqual(["Colors", "\tlight green", "\t*dark red", "\tblue"]);
+		await expect.poll(() => saved_outline(ids["Colors"]!)).toEqual(["Colors", "\tlight green", "\tdark red", "\tblue"]);
+	});
+
+	it("sets a TODO state with t and a second key, once, however long they're held", async () => {
+		const ids = await make_thread(["Chores", ["Sweep\n\nthe porch", ["corners"]], ["Dust"]]);
+		await open_outline(ids["Sweep"]!);
+		await page.keyboard.down("t");
+		await page.keyboard.down("t");
+		expect(await outline_line()).toBe("t Todod Donec CanceledSpace None");
+		await page.keyboard.up("t");
+		await page.keyboard.down("c");
+		await page.keyboard.down("c");
+		await page.keyboard.down("c");
+		await page.keyboard.up("c");
+		expect(await outline_rows()).toEqual(["Chores", "\t*CANCELED Sweep", "\t\tcorners", "\tDust"]);
+		// Any other key ends the wait, and does nothing else
+		await press_keys("t", "n");
+		expect(await outline_line()).toBe("");
+		expect(await outline_rows()).toEqual(["Chores", "\t*CANCELED Sweep", "\t\tcorners", "\tDust"]);
+		await press_keys("t", "t", "Shift+ArrowRight", "t", "Space");
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+		await expect.poll(() => saved_outline(ids["Chores"]!)).toEqual(["Chores", "\tSweep\n\nthe porch", "\t\tcorners", "\tDust"]);
+		const db = connect(1);
+		expect((await db`SELECT revision FROM pkm.notes WHERE id = ${ids["Sweep"]!}`)[0]!["revision"]).toBe(5);
+		await db.end();
+	});
+
+	it("doesn't go Back on Alt+← when the entry can't be promoted, and says why", async () => {
+		const ids = await make_thread(["Plan", ["step"]]);
+		await page.goto(base, { waitUntil: "networkidle0" });
+		await open_outline(ids["step"]!);
+		await press_keys("Alt+ArrowLeft");
+		expect(await outline_line()).toBe("Already at the highest level.");
+		expect(new URL(page.url()).pathname).toBe(`/n/${ids["step"]}`);
+	});
+
+	it("takes back a split which is left empty, and one which is erased", async () => {
+		const ids = await make_thread(["Lists", ["milk and eggs"]]);
+		await open_outline(ids["milk"]!);
+		await press_keys("Enter", "Home");
+		for (let i = 0; i < 4; i++) {
+			await press_keys("ArrowRight");
+		}
+		await press_keys("Alt+Enter");
+		expect(await outline_rows()).toEqual(["Lists", "\tmilk", "\t*[and eggs]"]);
+		await press_keys("Control+a", "Backspace", "Backspace");
+		expect(await outline_rows()).toEqual(["Lists", "\t*[milk and eggs]"]);
+		await press_keys("Alt+Enter");
+		await page.keyboard.type("more");
+		await press_keys("Control+a", "Backspace", "Escape");
+		expect(await outline_rows()).toEqual(["Lists", "\t*milk and eggs"]);
+		await page.waitForNetworkIdle();
+		expect(await saved_outline(ids["Lists"]!)).toEqual(["Lists", "\tmilk and eggs"]);
+	});
+
+	it("finds out what became of a change whose answer was lost", async () => {
+		const ids = await make_thread(["Shelf", ["a"], ["b"], ["c"]]);
+		await open_outline(ids["a"]!);
+		const changes = await HeldRequests.start(changes_outline);
+		try {
+			await press_keys("Alt+ArrowDown", "Alt+ArrowDown");
+			await changes.until(1);
+			// The first is never sent
+			await changes.take().abort();
+			await page.waitForFunction(() => document.querySelector("[role=status]")?.textContent?.includes("didn't answer"));
+			await press_keys("Alt+ArrowUp");
+			expect(await outline_rows()).toEqual(["Shelf", "\tb", "\tc", "\t*a"]);
+			await changes.release();
+			await push_button("Try again");
+			await expect.poll(() => saved_outline(ids["Shelf"]!)).toEqual(["Shelf", "\tb", "\tc", "\ta"]);
+			expect(await outline_line()).toBe("");
+		} finally {
+			await changes.stop();
+		}
+	});
+
+	it("loads the outline again if another tab changed it, with what was typed as a draft", async () => {
+		const ids = await make_thread(["Shared", ["mine"], ["theirs"]]);
+		await open_outline(ids["mine"]!);
+		const other = await context!.newPage();
+		await open_outline(ids["mine"]!, other);
+		await other.keyboard.press("Enter");
+		await other.keyboard.type(", from the other tab");
+		await other.keyboard.press("Escape");
+		await other.waitForNetworkIdle();
+		await page.bringToFront();
+		await press_keys("Enter");
+		await page.keyboard.type(", changed here");
+		await press_keys("Escape");
+		await page.waitForFunction(() => document.querySelector("[role=status]")?.textContent?.includes("loaded again"));
+		expect(await outline_rows()).toEqual(["Shared", "\t*mine, from the other tab draft", "\ttheirs"]);
+		await press_keys("Enter");
+		expect(await outline_rows()).toEqual(["Shared", "\t*[mine, changed here]", "\ttheirs"]);
+		await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Replace")!.click());
+		await press_keys("Escape");
+		await expect.poll(() => saved_outline(ids["Shared"]!)).toEqual(["Shared", "\tmine, changed here", "\ttheirs"]);
+	});
+
+	it("saves an entry when something else on the page is clicked, before a link is followed", async () => {
+		const ids = await make_thread(["Notes", ["draft"]]);
+		await open_outline(ids["draft"]!);
+		const changes = await HeldRequests.start(changes_outline);
+		try {
+			await press_keys("Enter");
+			await page.keyboard.type(", done");
+			await page.click(".layout a[href='?thread=flat']");
+			await changes.until(1);
+			expect(await page.$("[role=tree]")).not.toBeNull();
+			await changes.release();
+			await page.waitForSelector(".thread");
+		} finally {
+			await changes.stop();
+		}
+		expect(await page.$$eval(".thread article.note .body", (e) => e.map((b) => b.textContent.trim()))).toEqual(["Notes", "draft, done"]);
+	});
+
+	it("brings back a new entry which was being typed when the page was reloaded", async () => {
+		const ids = await make_thread(["Story", ["one"], ["two"]]);
+		await open_outline(ids["one"]!);
+		await press_keys("i");
+		await page.keyboard.type("half");
+		await page.reload({ waitUntil: "networkidle0" });
+		expect(await outline_rows()).toEqual(["Story", "\tone", "\t*[half]", "\ttwo"]);
+		await page.keyboard.type(" done");
+		await press_keys("Escape");
+		await expect.poll(() => saved_outline(ids["Story"]!)).toEqual(["Story", "\tone", "\thalf done", "\ttwo"]);
+	});
+
+	it("selects with a click, edits with another, and has buttons for what a phone has no keys for", async () => {
+		const ids = await make_thread(["Menu", ["soup"], ["salad"]]);
+		await open_outline(ids["Menu"]!);
+		const heading = (id: number) => page.click(`#entry${id} .heading`);
+		await heading(ids["salad"]!);
+		await push_button("Demote");
+		await push_button("Undo");
+		await push_button("Move up");
+		expect(await outline_rows()).toEqual(["Menu", "\t*salad", "\tsoup"]);
+		await heading(ids["salad"]!);
+		await page.keyboard.type(" with");
+		await push_button("Todo");
+		await push_button("d Done");
+		await page.keyboard.type(" bread");
+		await push_button("New");
+		await page.keyboard.type("cake");
+		await push_button("Move down");
+		await heading(ids["soup"]!);
+		expect(await outline_rows()).toEqual(["Menu", "\tDONE salad with bread", "\t*soup", "\tcake"]);
+		await push_button("Delete");
+		expect(await outline_line()).toBe("Deleted 1 entry. Undo");
+		expect(await outline_rows()).toEqual(["Menu", "\tDONE salad with bread", "\t*cake"]);
+		await expect.poll(() => saved_outline(ids["Menu"]!)).toEqual(["Menu", "\tDONE salad with bread", "\tcake"]);
+	});
+
+	it("goes on at the root's page when the page's own note is deleted", async () => {
+		const ids = await make_thread(["Keep", ["drop"]]);
+		await open_outline(ids["drop"]!);
+		await press_keys("Delete");
+		await page.waitForFunction((path) => location.pathname === path, {}, `/n/${ids["Keep"]}`);
+		await page.waitForNetworkIdle();
+		await page.reload({ waitUntil: "networkidle0" });
+		expect(await outline_rows()).toEqual(["*Keep"]);
+	});
+
+	it("puts a quoted note into the entry being edited, or into a new one at the end", async () => {
+		const ids = await make_thread(["Sources", ["first"], ["second"]]);
+		const quoting = await make_thread([`Quotes ${base}/n/${ids["first"]}`]);
+		const url = `${base}/n/${quoting["Quotes"]}`;
+		await open_outline(ids["first"]!);
+		await act(await article(quoting["Quotes"]!), "Quote");
+		expect(await outline_rows()).toEqual(["Sources", "\tfirst", "\tsecond", `\t*[${url}]`]);
+		await press_keys("Escape", "f", "k", "Enter");
+		await act(await article(quoting["Quotes"]!), "Quote");
+		expect(await outline_rows()).toEqual(["Sources", "\tfirst", `\t*[second\n${url}\n]`, `\t${url}`]);
+	});
+
+	it("shows a thread which is too long for it as before, and says so", async () => {
+		const db = connect(1);
+		const [log] = await db`INSERT INTO pkm.notes (owner_id, format, body) SELECT id, 'text', 'A longer log' FROM pkm.users RETURNING id, owner_id`;
+		await db`INSERT INTO pkm.notes (owner_id, parent_id, format, body) SELECT ${log!["owner_id"]}, ${log!["id"]}, 'text', 'Entry ' || i FROM generate_series(1, 5000) AS i`;
+		await db.end();
+		await open_outline(log!["id"] as number);
+		expect(await page.$eval("main > .error", (e) => e.textContent)).toContain("This thread has 5001 notes");
+		expect(await page.$$eval(".thread article.note", (e) => e.length)).toBe(1000);
 	});
 });
 
