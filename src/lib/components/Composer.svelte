@@ -1,28 +1,13 @@
 <script lang="ts" module>
-	interface Insertable {
-		insert(text: string): void;
-	}
-
-	/** The composer focused last, which QUOTE inserts into */
-	let last_focused: Insertable | null = null;
-	/** The page's main composer, which QUOTE inserts into when none was focused */
-	let main_composer: Insertable | null = null;
 	/** The drafts from which a main composer on this page is posting a note */
 	const posting = new Set<string>();
-
-	/** Put `text` on a line of its own in the composer used last, or the main one */
-	export function insert_into_composer(text: string): void {
-		(last_focused ?? main_composer)?.insert(text);
-	}
 </script>
 
 <script lang="ts">
-	import { onDestroy, tick, untrack, type Snippet } from "svelte";
-	import { api } from "#lib/client/api.ts";
+	import { onDestroy, untrack, type Snippet } from "svelte";
 	import { join_drafts, load_draft, save_draft } from "#lib/client/drafts.ts";
-	import { is_composing, mod_key } from "#lib/client/keys.ts";
-	import { excerpt, type Note, type NotesPage } from "#lib/note.ts";
-	import { caret_in_query, insert_picked, picker_query, type PickerQuery } from "#lib/picker.ts";
+	import { mod_key } from "#lib/client/keys.ts";
+	import TextBox from "./TextBox.svelte";
 
 	interface Props {
 		/** Where the draft is saved, e.g. "new", "reply:12", "edit:12@3" */
@@ -52,7 +37,7 @@
 	let text = $state(initial);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	let textarea = $state<HTMLTextAreaElement>();
+	let box = $state<TextBox>();
 
 	let destroyed = false;
 	onDestroy(() => {
@@ -72,26 +57,6 @@
 		save_draft(draft_key, text === initial ? "" : text);
 		ontext?.(text);
 	}
-
-	const self: Insertable = {
-		insert(inserted: string) {
-			const el = textarea;
-			if (el === undefined) {
-				return;
-			}
-			const at = el.selectionStart ?? text.length;
-			const before = text.slice(0, at);
-			const after = text.slice(at);
-			const lead = before === "" || before.endsWith("\n") ? "" : "\n";
-			const trail = after.startsWith("\n") ? "" : "\n";
-			text = before + lead + inserted + trail + after;
-			changed();
-			const caret = (before + lead + inserted + trail).length;
-			el.focus();
-			// Once the textarea has the new text, but before the next keystroke can arrive
-			void tick().then(() => el.setSelectionRange(caret, caret));
-		},
-	};
 
 	/** Whether the draft has been restored once, which happens just after hydration */
 	let restored = false;
@@ -120,7 +85,7 @@
 				if (draft !== null) {
 					const caret = text.length;
 					text = join_drafts(text, draft);
-					void tick().then(() => textarea?.setSelectionRange(caret, caret));
+					void box?.set_caret(caret);
 				}
 				save_draft(key, text);
 			}
@@ -131,129 +96,10 @@
 	});
 
 	$effect(() => {
-		if (main) {
-			main_composer = self;
-		}
 		if (autofocus) {
-			textarea?.focus();
-		}
-		return () => {
-			if (main_composer === self) {
-				main_composer = null;
-			}
-			if (last_focused === self) {
-				last_focused = null;
-			}
-		};
-	});
-
-	// Grow with the text, up to most of the screen
-	$effect(() => {
-		void text;
-		const el = textarea;
-		if (el !== undefined) {
-			el.style.height = "auto";
-			el.style.height = `${el.scrollHeight + 2}px`;
+			box?.focus();
 		}
 	});
-
-	// "[[" and some words look for a note, whose URL replaces them when picked
-	let picking = $state<PickerQuery | null>(null);
-	let choices = $state<Note[]>([]);
-	let choice  = $state(0);
-	let picker_timer: ReturnType<typeof setTimeout> | undefined;
-	let picker_asked = 0;
-
-	function close_picker(): void {
-		clearTimeout(picker_timer);
-		picker_asked++;
-		picking = null;
-		choices = [];
-	}
-
-	function update_picker(): void {
-		const caret = textarea?.selectionStart;
-		const query = url_of === undefined || caret === undefined ? null : picker_query(text, caret);
-		if (query?.query === picking?.query && query?.start === picking?.start) {
-			return;
-		}
-		// The choices were for what was typed before
-		close_picker();
-		picking = query;
-		if (query === null || query.query.trim().length < 2) {
-			return;
-		}
-		picker_timer = setTimeout(async () => {
-			const asked = ++picker_asked;
-			try {
-				const page = await api<NotesPage>("GET", `/api/notes?limit=6&q=${encodeURIComponent(query.query)}`);
-				// A slower answer to what was typed before mustn't replace a newer one
-				if (asked === picker_asked) {
-					choices = page.notes;
-					choice = 0;
-				}
-			} catch {
-				// Nothing to pick from, then; the text is still there
-			}
-		}, 150);
-	}
-
-	/**
-	 * After a click or a key which may have moved the caret without typing:
-	 * within the query, the choices stay those for the whole query; elsewhere,
-	 * the picker follows the caret.
-	 */
-	function caret_moved(): void {
-		const caret = textarea?.selectionStart;
-		if (picking !== null && caret !== undefined && caret_in_query(caret, picking) && text.startsWith("[[" + picking.query, picking.start)) {
-			return;
-		}
-		update_picker();
-	}
-
-	async function pick(note: Note): Promise<void> {
-		const el = textarea;
-		if (picking === null || url_of === undefined || el === undefined) {
-			return;
-		}
-		const result = insert_picked(text, picking, url_of(note.id));
-		if (result === null) {
-			close_picker();
-			return;
-		}
-		text = result.text;
-		changed();
-		close_picker();
-		el.focus();
-		await tick();
-		el.setSelectionRange(result.caret, result.caret);
-	}
-
-	/**
-	 * Move through the picker's choices, pick one, or close it.
-	 * @returns whether the key was the picker's, so that nothing else should act on it
-	 */
-	function handle_picker_key(event: KeyboardEvent): boolean {
-		if (picking === null || choices.length === 0) {
-			return false;
-		}
-		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-			choice = (choice + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length;
-		} else if ((event.key === "Enter" && !event.ctrlKey && !event.metaKey) || event.key === "Tab") {
-			void pick(choices[choice]!);
-		} else if (event.key === "Escape") {
-			close_picker();
-		} else {
-			return false;
-		}
-		event.preventDefault();
-		return true;
-	}
-
-	function oninput(): void {
-		changed();
-		update_picker();
-	}
 
 	async function submit(): Promise<void> {
 		if (busy || text.trim() === "") {
@@ -270,7 +116,7 @@
 			save_draft(posting_key(key), sent);
 			text = "";
 			changed();
-			close_picker();
+			box?.close_picker();
 		}
 		try {
 			await onsubmit(sent);
@@ -281,7 +127,7 @@
 				if (draft_key === key) {
 					text = "";
 					ontext?.(text);
-					close_picker();
+					box?.close_picker();
 				}
 			}
 		} catch (e) {
@@ -290,7 +136,7 @@
 			if (main && draft_key === key && !destroyed) {
 				text = join_drafts(sent, text);
 				changed();
-				close_picker();
+				box?.close_picker();
 				save_draft(posting_key(key), "");
 			}
 			error = e instanceof Error ? e.message : String(e);
@@ -309,19 +155,12 @@
 		// it once disabled, and a click brings the focus here from wherever it
 		// was. A tap doesn't, as that would raise a keyboard which was put away.
 		if (event.submitter === document.activeElement || pressed_with === "mouse") {
-			textarea?.focus();
+			box?.focus();
 		}
 		void submit();
 	}
 
-	function onfocus(): void {
-		last_focused = self;
-	}
-
 	function onkeydown(event: KeyboardEvent): void {
-		if (is_composing(event) || handle_picker_key(event)) {
-			return;
-		}
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
 			event.preventDefault();
 			void submit();
@@ -330,7 +169,7 @@
 			if (oncancel) {
 				oncancel();
 			} else {
-				textarea?.blur();
+				box?.blur();
 			}
 		}
 	}
@@ -338,31 +177,7 @@
 
 <form class="composer" onsubmit={submit_form}>
 	{@render header?.()}
-	<textarea
-		bind:this={textarea}
-		bind:value={text}
-		{placeholder}
-		rows={main ? 3 : 2}
-		readonly={busy && !main}
-		autocomplete="off"
-		data-main-composer={main ? "" : undefined}
-		{oninput}
-		onclick={caret_moved}
-		onkeyup={caret_moved}
-		onblur={close_picker}
-		{onfocus}
-		{onkeydown}
-	></textarea>
-	{#if picking !== null && choices.length > 0}
-		<ul class="picker" role="listbox" aria-label="Notes to refer to">
-			{#each choices as note, i (note.id)}
-				<li role="option" aria-selected={i === choice}>
-					<!-- mousedown would take the focus from the text, and close the list -->
-					<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => pick(note)}>{excerpt(note.body, 100)}</button>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<TextBox bind:this={box} bind:text {placeholder} rows={main ? 3 : 2} readonly={busy && !main} {main} {url_of} onchange={changed} {onkeydown} />
 	<div class="row">
 		{#if error}
 			<span class="error">{error}</span>
@@ -381,38 +196,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-	}
-
-	textarea {
-		width: 100%;
-		max-height: 70dvh;
-		resize: none;
-		line-height: 1.45;
-		overflow-wrap: anywhere;
-	}
-
-	.picker {
-		list-style: none;
-		margin: -6px 0 0;
-		padding: 4px 0;
-		border: 1px solid var(--rule-strong);
-		border-top: none;
-	}
-
-	.picker button {
-		display: block;
-		width: 100%;
-		text-align: left;
-		border: none;
-		padding: 6px 10px;
-		font-size: 14px;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.picker [aria-selected="true"] button {
-		background-color: var(--tint);
 	}
 
 	.row {

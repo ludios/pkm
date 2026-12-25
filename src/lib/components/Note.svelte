@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { ApiError, api } from "#lib/client/api.ts";
 	import { load_draft, saved_drafts } from "#lib/client/drafts.ts";
+	import { insert_text } from "#lib/client/insert.ts";
 	import type { NoteStore } from "#lib/client/store.svelte.ts";
 	import { note_path, revisions_path, type Note, type Related } from "#lib/note.ts";
 	import { parse_typed_note } from "#lib/refs.ts";
-	import Composer, { insert_into_composer } from "./Composer.svelte";
+	import Composer from "./Composer.svelte";
 	import NoteBody from "./NoteBody.svelte";
 	import NoteFrame from "./NoteFrame.svelte";
 	import Time from "./Time.svelte";
@@ -190,7 +191,7 @@
 			{/if}
 			<span class="actions">
 				<button type="button" class="label-button ink-link" data-key="r" onclick={toggle_replying}>Reply{reply_drafted && !replying ? " · draft" : ""}</button>
-				<button type="button" class="label-button ink-quote" data-key="q" onclick={() => insert_into_composer(store.url_of(note.id))}>Quote</button>
+				<button type="button" class="label-button ink-quote" data-key="q" onclick={() => insert_text(store.url_of(note.id))}>Quote</button>
 				<button type="button" class="label-button ink-edit" data-key="e" onclick={start_editing}>Edit{edit_drafted === null ? "" : " · draft"}</button>
 				<!-- Not while a reply to the note is being written or sent -->
 				<button type="button" class="label-button ink-danger" disabled={replying} onclick={remove}>Delete</button>

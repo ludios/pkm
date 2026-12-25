@@ -3,8 +3,9 @@
 	import { refreshAll, snapshot } from "$app/navigation";
 	import { page } from "$app/state";
 	import { api } from "#lib/client/api.ts";
+	import { insert_text } from "#lib/client/insert.ts";
 	import { at_or_after, NoteStore } from "#lib/client/store.svelte.ts";
-	import Composer, { insert_into_composer } from "#lib/components/Composer.svelte";
+	import Composer from "#lib/components/Composer.svelte";
 	import NoteList from "#lib/components/NoteList.svelte";
 	import Time from "#lib/components/Time.svelte";
 	import { excerpt, note_path, type Note, type NoteTime, type Related } from "#lib/note.ts";
@@ -206,7 +207,7 @@
 						<span class="muted"><Time iso={s.birth_time} /></span>
 						<!-- mousedown would take the focus from the text -->
 						<button type="button" class="label-button ink-link" onmousedown={(e) => e.preventDefault()} onclick={() => join(s)}>Add to thread</button>
-						<button type="button" class="label-button ink-quote" onclick={() => insert_into_composer(store.url_of(s.id))}>Quote</button>
+						<button type="button" class="label-button ink-quote" onclick={() => insert_text(store.url_of(s.id))}>Quote</button>
 					</span>
 				</li>
 			{/each}
