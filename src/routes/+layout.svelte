@@ -204,7 +204,7 @@
 			</form>
 		</div>
 	</header>
-	<Keys bind:this={keys} />
+	<Keys bind:this={keys} outline={page.url.searchParams.get("thread") === "outline"} />
 {/if}
 
 <main>

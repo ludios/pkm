@@ -2,13 +2,20 @@
 	import { A } from "ayy";
 	import { mod_key } from "#lib/client/keys.ts";
 
+	interface Props {
+		/** Whether the page shows an outline, whose keys then come first */
+		outline: boolean;
+	}
+
+	let { outline }: Props = $props();
+
 	/** Where some keys work, and each one's names, any of which does what it says */
 	interface Group {
 		where: string;
 		keys: [names: string[], does: string][];
 	}
 
-	const groups: Group[] = [
+	const GROUPS: Group[] = [
 		{ where: "On the page", keys: [
 			[["/", `${mod_key}+K`], "search"],
 			[["n"],                 "write a note"],
@@ -28,28 +35,33 @@
 			[["Escape"],           "leave the box, or cancel a reply or an edit"],
 			[["[["],               "refer to a note, chosen with ↑ ↓ and Enter"],
 		] },
-		{ where: "In an outline", keys: [
-			[["↑", "↓"],                             "select the heading above or below"],
-			[["f", "b"],                             "select the next or previous one beside it"],
-			[["u"],                                  "select the one it's under"],
-			[["Shift+↑", "Shift+↓"],                 "select more of those beside it, or fewer"],
-			[["Tab"],                                "fold or unfold it"],
-			[["Shift+Tab"],                          "fold or unfold the whole outline"],
-			[["Enter", "e"],                         "edit it"],
-			[["Alt+Enter"],                          "add a heading here, or split the text at the caret"],
-			[[`${mod_key}+Enter`, "i"],              "add a heading after everything under it"],
-			[["Alt+←", "Alt+→"],                     "promote or demote it alone"],
-			[["Alt+Shift+←", "Alt+Shift+→"],         "promote or demote it with everything under it"],
-			[["Alt+↑", "Alt+↓"],                     "move it up or down"],
-			[["t t", "t d", "t c"],                  "mark it TODO, DONE, or CANCELED"],
-			[["t Space"],                            "take the mark away"],
-			[["Shift+←", "Shift+→"],                 "give it the previous or next mark"],
-			[["Delete"],                             "delete it with everything under it"],
-			[[`${mod_key}+Z`, `${mod_key}+Shift+Z`], "undo or redo"],
-			[["o"],                                  "open its note"],
-			[["Escape"],                             "stop editing, or leave the outline"],
-		] },
 	];
+
+	const OUTLINE: Group = { where: "In an outline", keys: [
+		[["↑", "↓"],                "select the heading above or below"],
+		[["f", "b"],                "select the next or previous one beside it"],
+		[["u"],                     "select the one it's under"],
+		[["Shift+↑", "Shift+↓"],    "select more of those beside it, or fewer"],
+		[["Tab"],                   "fold or unfold it"],
+		[["Shift+Tab"],             "fold or unfold the whole outline"],
+		[["Enter", "e"],            "edit it"],
+		[["Alt+Enter"],             "add a heading here, or split the text at the caret"],
+		[[`${mod_key}+Enter`, "i"], "add a heading after everything under it"],
+		[["Alt+←", "Alt+→"],        "promote or demote it alone"],
+		[["Alt+Shift+←"],           "promote it with everything under it"],
+		[["Alt+Shift+→"],           "demote it with everything under it"],
+		[["Alt+↑", "Alt+↓"],        "move it up or down"],
+		[["t t", "t d", "t c"],     "mark it TODO, DONE, or CANCELED"],
+		[["t Space"],               "take the mark away"],
+		[["Shift+←", "Shift+→"],    "give it the previous or next mark"],
+		[["Delete"],                "delete it with everything under it"],
+		[[`${mod_key}+Z`],          "undo"],
+		[[`${mod_key}+Shift+Z`],    "redo"],
+		[["o"],                     "open its note"],
+		[["Escape"],                "stop editing, or leave the outline"],
+	] };
+
+	const groups = $derived(outline ? [OUTLINE, ...GROUPS] : [...GROUPS, OUTLINE]);
 
 	let dialog = $state<HTMLDialogElement>();
 
@@ -73,7 +85,7 @@
 
 <dialog bind:this={dialog} aria-label="Keys" {onclick}>
 	<table>
-		{#each groups as { where, keys }}
+		{#each groups as { where, keys } (where)}
 			<tbody>
 				<tr>
 					<th colspan="2" class="label">{where}</th>
