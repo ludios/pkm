@@ -1095,6 +1095,11 @@ describe("outline", () => {
 		await page.goBack();
 		await page.waitForSelector("[role=tree]:focus");
 		expect(await outline_rows()).toEqual(["Atlas", "\tEurope", "\t\t*Alps", "\tAsia"]);
+		// A note which the page is about can be folded away, and stays so
+		await open_outline(ids["Alps"]!);
+		await press_keys("u", "Tab", "n");
+		await page.reload({ waitUntil: "networkidle0" });
+		expect(await outline_rows()).toEqual(["Atlas", "\tEurope …", "\t*Asia"]);
 	});
 
 	it("puts a quoted note into the entry being edited, or into a new one at the end", async () => {

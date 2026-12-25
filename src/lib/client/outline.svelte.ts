@@ -276,12 +276,16 @@ export class Outline {
 		this.#restore_new();
 	}
 
-	/** Select the entry of a note as when the page was left, if it's still there, and no new entry was brought back */
+	/**
+	 * Select the entry of a note, and fold everything else, as when the page
+	 * was left, if it's still there, and no new entry was brought back
+	 */
 	come_back_to(note_id: number): void {
 		const at = index_of(this.entries, note_id);
 		if (at !== -1 && this.editing === null) {
 			this.selection = only(note_id);
-			this.folds = reveal(this.entries, this.folds, at);
+			// The page's own note needn't stay visible, as it does when the page is first opened
+			this.folds = reveal(this.entries, this.#saved_folds(), at);
 		}
 	}
 
