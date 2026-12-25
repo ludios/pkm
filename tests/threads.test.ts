@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { MAX_PAGE } from "../src/lib/note.ts";
 import { MAX_THREAD, NoteNotFoundError, ThreadCycleError, create_note, delete_note, edit_note, find_related, get_note, get_thread, list_notes, move_note, shown_above, thread_members, thread_reply_to } from "../src/lib/server/notes.ts";
+import { similar_notes } from "../src/lib/server/similar.ts";
 import { fresh_database, insert_note, insert_user } from "./test_db.ts";
 
 let sql: postgres.Sql;
@@ -37,6 +38,17 @@ describe("thread_members", () => {
 		const threads = await thread_members(sql, owner_id, [chain[5]!, other]);
 		expect(threads.get(chain[5]!)?.map((m) => m.id)).toEqual(chain);
 		expect(threads.has(other)).toBe(false);
+	});
+});
+
+describe("similar_notes", () => {
+	it("finds the notes which have at least two of the draft's words, the likest first", async () => {
+		const [both] = await Promise.all(["tomatoes need sunlight", "sunlight fades paint"].map((body) => insert_note(sql, owner_id, body)));
+		const all  = await insert_note(sql, owner_id, "tomatoes need more sunlight in greenhouses");
+		const gone = await insert_note(sql, owner_id, "tomatoes, sunlight, greenhouses");
+		await delete_note(sql, owner_id, gone);
+		const similar = await similar_notes(sql, owner_id, "greenhouses give tomatoes sunlight");
+		expect(similar.map((n) => n.id)).toEqual([all, both]);
 	});
 });
 

@@ -189,7 +189,8 @@
 				<div class="joining">
 					<span class="label">Adding to the thread of</span>
 					<a href={note_path(joining.id)}>{excerpt(joining.body, 80)}</a>
-					<button type="button" class="label-button ink-muted" onclick={stop_joining}>Don't</button>
+					<!-- mousedown would take the focus from the text -->
+					<button type="button" class="label-button ink-muted" onmousedown={(e) => e.preventDefault()} onclick={stop_joining}>Don't</button>
 				</div>
 			{/if}
 		{/snippet}

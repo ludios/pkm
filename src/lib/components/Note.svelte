@@ -191,7 +191,8 @@
 			{/if}
 			<span class="actions">
 				<button type="button" class="label-button ink-link" data-key="r" onclick={toggle_replying}>Reply{reply_drafted && !replying ? " · draft" : ""}</button>
-				<button type="button" class="label-button ink-quote" data-key="q" onclick={() => insert_text(store.url_of(note.id))}>Quote</button>
+				<!-- mousedown would take the focus from the text which the URL goes into -->
+				<button type="button" class="label-button ink-quote" data-key="q" onmousedown={(e) => e.preventDefault()} onclick={() => insert_text(store.url_of(note.id))}>Quote</button>
 				<button type="button" class="label-button ink-edit" data-key="e" onclick={start_editing}>Edit{edit_drafted === null ? "" : " · draft"}</button>
 				<!-- Not while a reply to the note is being written or sent -->
 				<button type="button" class="label-button ink-danger" disabled={replying} onclick={remove}>Delete</button>
@@ -215,9 +216,9 @@
 				oncancel={stop_replying}
 			/>
 		</div>
-	{:else if replied !== null && (store.options.order === "newest" || !store.notes.some((n) => n.id === replied))}
-		<!-- The page doesn't show it nearby, or at all -->
-		<p class="replied label">Replied · <a href={note_path(replied)}>see it in the thread</a></p>
+	{:else if replied !== null && store.find(replied) !== undefined && (store.options.order === "newest" || !store.notes.some((n) => n.id === replied))}
+		<!-- The page doesn't show it nearby, or at all; or it did, and it was deleted since -->
+		<p class="replied label">Replied · <a href={path_of(replied)}>see it in the thread</a></p>
 	{/if}
 </NoteFrame>
 
