@@ -276,6 +276,15 @@ export class Outline {
 		this.#restore_new();
 	}
 
+	/** Select the entry of a note as when the page was left, if it's still there, and no new entry was brought back */
+	come_back_to(note_id: number): void {
+		const at = index_of(this.entries, note_id);
+		if (at !== -1 && this.editing === null) {
+			this.selection = only(note_id);
+			this.folds = reveal(this.entries, this.folds, at);
+		}
+	}
+
 	/** Take in what the server answered to a step */
 	#take_answer(step: Step, answer: OutlineAnswer): void {
 		const { notes, tweet_notes } = this.store.related;

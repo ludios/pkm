@@ -901,9 +901,8 @@ describe("outline", () => {
 		await expect.poll(() => saved_outline(id)).toEqual(["Trip", "\tPack", "\t\ttent", "\t\tstove\n\nand gas", "\tBook"]);
 		await press_keys("k", "u", "Tab");
 		await page.reload({ waitUntil: "networkidle0" });
-		// The page's own note is the root, which is selected again
-		expect(await outline_rows()).toEqual(["*Trip", "\tPack …", "\tBook"]);
-		await press_keys("n", "Tab");
+		expect(await outline_rows()).toEqual(["Trip", "\t*Pack …", "\tBook"]);
+		await press_keys("Tab");
 		expect(await outline_rows()).toEqual(["Trip", "\t*Pack", "\t\ttent", "\t\tstove …", "\tBook"]);
 	});
 
@@ -1085,6 +1084,17 @@ describe("outline", () => {
 		await page.waitForNetworkIdle();
 		await page.reload({ waitUntil: "networkidle0" });
 		expect(await outline_rows()).toEqual(["*Keep"]);
+	});
+
+	it("comes back to the entry whose page was opened", async () => {
+		const ids = await make_thread(["Atlas", ["Europe", ["Alps"]], ["Asia"]]);
+		await open_outline(ids["Atlas"]!);
+		await press_keys("n", "n", "o");
+		await page.waitForFunction((path) => location.pathname === path, {}, `/n/${ids["Alps"]}`);
+		await page.waitForSelector(".thread");
+		await page.goBack();
+		await page.waitForSelector("[role=tree]:focus");
+		expect(await outline_rows()).toEqual(["Atlas", "\tEurope", "\t\t*Alps", "\tAsia"]);
 	});
 
 	it("puts a quoted note into the entry being edited, or into a new one at the end", async () => {

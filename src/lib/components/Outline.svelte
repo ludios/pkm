@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, flushSync, tick } from "svelte";
-	import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
+	import { afterNavigate, beforeNavigate, goto, snapshot } from "$app/navigation";
 	import { api } from "#lib/client/api.ts";
 	import { forget, set_main, type Insertable } from "#lib/client/insert.ts";
 	import { is_composing, mod_key } from "#lib/client/keys.ts";
@@ -88,6 +88,16 @@
 		pointing = matchMedia("(hover: none)").matches;
 		set_main(last_child);
 		return () => forget(last_child);
+	});
+
+	// Back, Forward, and a reload select what was selected
+	snapshot<number | null>({
+		capture: () => outline.saved_id(outline.selection.head),
+		restore: (id) => {
+			if (id !== null) {
+				outline.come_back_to(id);
+			}
+		},
 	});
 
 	// When an entry is no longer edited, the focus which its box had is the outline's
