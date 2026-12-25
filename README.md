@@ -88,3 +88,6 @@ measured before it's applied.
   comma-separated; the first is the one QUOTE writes. Note URLs are kept
   in note bodies, so keep old origins in the list after moving.
 - Apply schema/extensions.sql as a superuser, then schema/schema.sql.
+- A database made before 2026-12-25 lacks child_orders, without which
+  threads don't load. Add it, in the development database too:
+  `psql -X -v ON_ERROR_STOP=1 -c 'SET search_path TO pkm' -f schema/child_orders.sql`
