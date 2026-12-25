@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from "svelte";
+	import { onDestroy, tick } from "svelte";
 	import { api } from "#lib/client/api.ts";
 	import { forget, set_last_focused, set_main, type Insertable } from "#lib/client/insert.ts";
 	import { is_composing } from "#lib/client/keys.ts";
@@ -69,11 +69,6 @@
 		return textarea !== undefined && document.activeElement === textarea;
 	}
 
-	/** @returns where the selection starts and ends; the same place if it's only a caret */
-	export function selection(): [start: number, end: number] {
-		return [textarea?.selectionStart ?? text.length, textarea?.selectionEnd ?? text.length];
-	}
-
 	/** Put the caret at `at` once the textarea has the text as it is now, but before the next keystroke can arrive */
 	export async function set_caret(at: number): Promise<void> {
 		await tick();
@@ -105,6 +100,8 @@
 		choices = [];
 	}
 
+	onDestroy(close_picker);
+
 	function update_picker(): void {
 		const caret = textarea?.selectionStart;
 		const query = url_of === undefined || caret === undefined ? null : picker_query(text, caret);
@@ -135,9 +132,12 @@
 	/**
 	 * After a click or a key which may have moved the caret without typing:
 	 * within the query, the choices stay those for the whole query; elsewhere,
-	 * the picker follows the caret.
+	 * the picker follows the caret. Escape closed it, and doesn't move the caret.
 	 */
-	function caret_moved(): void {
+	function caret_moved(event: Event): void {
+		if (event instanceof KeyboardEvent && event.key === "Escape") {
+			return;
+		}
 		const caret = textarea?.selectionStart;
 		if (picking !== null && caret !== undefined && caret_in_query(caret, picking) && text.startsWith("[[" + picking.query, picking.start)) {
 			return;
@@ -165,7 +165,7 @@
 	 * @returns whether the key was the picker's, so that nothing else should act on it
 	 */
 	function handle_picker_key(event: KeyboardEvent): boolean {
-		if (picking === null || choices.length === 0 || event.altKey) {
+		if (picking === null || choices.length === 0 || event.altKey || event.shiftKey) {
 			return false;
 		}
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
