@@ -7,9 +7,9 @@ It's written from the Org manual's sections on [visibility cycling](https://orgm
 The owner chose, on 2026-12-23:
 
 - Each heading is a note, and `notes.parent_id` is the tree.
-- Alt+←/→ changes the level of the heading alone, as in Org, and reparents whatever that calls for. Alt+← and then Alt+→ gives back the same outline, as in Org.
+- Alt+←/→ changes the level of the heading alone, as in Org, and reparents whatever that calls for. Alt+← and then Alt+→ gives back the same outline, as in Org, which is why skipped levels are stored.
 - A heading is either selected, when single letters are commands, or being edited.
-- The order of siblings is kept in a table of its own. On 2026-12-25: as an array for each parent, not a position for each note.
+- The order of a note's children is kept in a table of its own. On 2026-12-25: as one ordered list for each parent, in arrays, not as a position for each note.
 - The timeline lists every heading, as it lists replies now.
 - An entry is saved when it's left.
 - On the iPhone, the selected heading has a row of buttons.
@@ -30,7 +30,7 @@ The owner chose, on 2026-12-23:
 
 The outline replaces the box which continues the thread. "Quoted by" stays, and QUOTE there puts the URL into the entry being edited, or else into a new one, the root's last child.
 
-Elsewhere, the box which continues a thread and ADD TO THREAD reply to the thread's newest note. In an outline, that would put a passing thought under whichever heading was written last. So in a thread where any note has a row in `child_orders`, they reply to the root.
+Elsewhere, the box which continues a thread and ADD TO THREAD reply to the thread's newest note. In an outline, that would put a passing thought under whichever heading was written last. So once an outline has changed the order or the levels of any note's children, they reply to the root; or, if the root is deleted, to the newest note, as they do in other threads.
 
 A thread of more than 5000 notes isn't shown as an outline, and the page says so. At that size an outline refuses to make another heading. Measure before settling on the number.
 
@@ -82,7 +82,7 @@ Promoting and demoting never change the document order, only levels. One rule th
 
 > An entry's parent is the nearest entry above it which has a lower level.
 
-As in Org, an entry can be more than one level below its parent, such as a level-3 heading directly under a level-1 one. It's shown at its own level, and the levels which are skipped are stored with it. So an outline behaves as the same headings would in an org file. In particular, Alt+← and then Alt+→, or the other way around, gives back the same outline. (Checked with every command on every outline of up to 6 entries and 5 levels.)
+As in Org, an entry can be more than one level below its parent, such as a level-3 heading directly under a level-1 one. It's shown at its own level, and the levels which are skipped are stored with it. So an outline behaves as the same headings would in an org file. In particular, Alt+← and then Alt+→, or the other way around, gives back the same outline, unless the first of them is refused. (Checked with every command on every outline of up to 6 entries and 5 levels.)
 
 **Demoting** X, which follows its sibling S and has a child C:
 
@@ -92,7 +92,7 @@ As in Org, an entry can be more than one level below its parent, such as a level
 	  C             C                 C
 	Y             Y               Y
 
-**Promoting** X, which has a child C. Y comes after X at what is now a lower level, so it becomes X's child, as in Org:
+**Promoting** X, which has a child C. Y comes after X and is now deeper than X, so it becomes X's child, as in Org:
 
 	before        Alt+← on X      Alt+Shift+← on X
 	P             P               P
@@ -103,16 +103,16 @@ As in Org, an entry can be more than one level below its parent, such as a level
 
 - After Alt+←, C and Y are both children of X, but C is two levels below it. Alt+→ on X then makes C its only child again, and Y is P's.
 - After Alt+Shift+←, Alt+Shift+→ takes Y along under X, as in Org. Undo gives Y back to P.
-- An entry can be demoted even if there's nothing above it to go under, as in Org. Its parent stays the same, and it skips a level.
-- Alt+← and Alt+→ on an entry whose children are folded away are refused, as in Org: "Hidden subtree: open it with Tab, or use Alt+Shift+← or →".
-- If X was folded, it opens to CHILDREN when Alt+Shift+← gives it Y, so that Y doesn't disappear.
+- An entry can be demoted even if there's nothing above it to go under, as in Org. Its parent stays the same, and it skips one more level. A command which would make any entry skip more than 999 levels is refused.
+- Alt+← and Alt+→ on an entry whose children are folded away are refused, as in Org: "Hidden subtree: open it with Tab, or use Alt+Shift+← or Alt+Shift+→".
+- If X was folded, it opens to CHILDREN when it takes in Y, so that Y doesn't disappear. That can happen with Alt+← too, when only X's text was folded away.
 - An entry at level 1 can't be promoted, as it would leave the outline.
 
-**Moving** up or down swaps the subtree with its previous or next sibling's subtree. If it doesn't have one there at its own level, that's refused, as in Org: "Can't move past the parent or the end".
+**Moving** up or down swaps the subtree with its previous or next sibling's subtree. If it doesn't have one there at its own level, that's refused, as in Org: "Can't move past a higher heading or the end".
 
 The root can be edited, folded, and given a TODO state, but it can't be moved, promoted, demoted, or deleted here. An edit or a TODO key on a deleted root is refused, as on any deleted note.
 
-A refused command changes nothing and says why, in a line at the bottom of the window. A deleted note can still be in the outline, shown as DELETED with its replies below it. The database doesn't let a deleted note change, so a command which would give it another parent or other text is refused. So is putting an entry under it, as REPLY and MOVE refuse that too; only undo does it.
+A refused command changes nothing and says why, in a line at the bottom of the window. A deleted note can still be in the outline, shown as DELETED with its replies below it. The database doesn't let a deleted note change, so a command which would give it another parent is refused, and so is editing, marking, promoting, or demoting it. So is putting an entry under it, as REPLY and MOVE refuse that too; only undo does it. Once nothing below it is left which isn't deleted, it's no longer shown.
 
 A demoted entry always stays visible: if its new parent was folded, that opens.
 
@@ -124,10 +124,10 @@ Moving swaps the whole run with the sibling before or after it. Promote and demo
 
 ## New headings
 
-- **Ctrl+Enter, `i`**: after the subtree, at the same level. On the root: as its last child.
+- **Ctrl+Enter, `i`**: after the subtree, at the same level. On the root: as its last child, at the level of the one before it, or at level 1 if there isn't one.
 - **Alt+Enter**: right after the entry in document order, at the same level. While editing, what follows the caret goes into the new entry. With the caret at the very start, the new entry goes above instead, except on the root, where that's refused.
 	- By the rule for parents, the entry's visible children then belong to the new entry, as in Org. If they're folded away, the new entry goes after the subtree instead, also as in Org.
-	- On the root: as its first child.
+	- On the root: as its first child, at the level of the one which was first, or at level 1 if there wasn't one.
 	- When the entry is selected and not being edited, it's as if the caret were at its end.
 - An entry split from another has its format, as an imported tweet is `text`. Other new entries are `markdown`.
 - A new entry is being edited at once. Until it's left, it's only in the browser, along with any change which it made to its neighbors' parents, and, after a split, to the text of the entry which was split. Leaving it sends all of that in one request, so an entry is never saved with half of its text missing.
@@ -192,30 +192,48 @@ Under the selected heading is a row of buttons: ← → ↑ ↓ TODO NEW DELETE 
 ## Storage
 
 ```sql
--- The order which an outline gave to a note's children, the notes which reply to
--- it. notes.parent_id says which notes those are: an id here which isn't a child's,
--- as after the note moved elsewhere, is ignored, and a child which isn't here comes
--- after the ones which are, by birth_time. So a thread which was never an outline
--- doesn't have rows, and a new reply comes last.
+-- The order and the levels which an outline gave to a note's children, the notes
+-- which reply to it. notes.parent_id says which notes those are: an id here whose
+-- note has since moved elsewhere is ignored, and a child which isn't here comes after
+-- the ones which are, by birth_time and id. The row is deleted when an outline
+-- leaves the note without children.
 -- Deliberately apart from notes: a reordering would otherwise put a copy of the
 -- parent's body in notes_history. This table doesn't have a history, so
--- notes__as_of(t) shows what replied to what at t, but not in which order.
+-- notes__as_of(t) shows what replied to what at t, but not in which order or at
+-- which levels.
 CREATE TABLE child_orders (
 	parent_id       int    PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
-	-- Deleted children too, so that undeleting one puts it back in its place
-	child_ids       int[]  NOT NULL CHECK (array_position(child_ids, NULL) IS NULL),
-	-- For each of child_ids, how many levels are skipped between the parent and it: 1
-	-- for a level-3 heading directly under a level-1 one. Kept so that promoting a
-	-- heading alone, which leaves its children two levels below it, can be taken back
-	-- by demoting it.
-	skipped_levels  int[]  NOT NULL CHECK (
-		array_position(skipped_levels, NULL) IS NULL AND
-		0    <= ALL (skipped_levels)                 AND
-		1000 >  ALL (skipped_levels)
-	),
+	-- The children in order
+	child_ids       int[]  NOT NULL CHECK (cardinality(child_ids) >= 1),
+	-- For each of child_ids, in the same order, how many levels are skipped between the
+	-- parent and it: 1 for a level-3 heading directly under a level-1 one. Kept so that
+	-- promoting a heading alone, which leaves its children at their levels, can be taken
+	-- back by demoting it.
+	skipped_levels  int[]  NOT NULL CHECK (0 <= ALL (skipped_levels) AND 1000 > ALL (skipped_levels)),
 
 	CHECK (cardinality(skipped_levels) = cardinality(child_ids))
 );
+
+-- Checks a list when it's written. A note which moves elsewhere later doesn't change
+-- its old parent's row. A child deeper than the one before it would be that one's child.
+CREATE OR REPLACE FUNCTION check_child_order() RETURNS trigger AS $$
+BEGIN
+	IF cardinality(NEW.child_ids) != (
+		SELECT count(*) FROM pkm.notes WHERE id = ANY (NEW.child_ids) AND parent_id = NEW.parent_id
+	) THEN
+		RAISE EXCEPTION 'child_ids of note % must be ids of its children, each once', NEW.parent_id;
+	END IF;
+	IF NEW.skipped_levels IS DISTINCT FROM ARRAY(SELECT s FROM unnest(NEW.skipped_levels) AS s ORDER BY s DESC) THEN
+		RAISE EXCEPTION 'a child of note % cannot skip more levels than the one before it', NEW.parent_id;
+	END IF;
+	RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER child_orders_check_children
+	BEFORE INSERT OR UPDATE ON child_orders
+	FOR EACH ROW
+	EXECUTE FUNCTION check_child_order();
 
 CREATE TRIGGER child_orders_check_update
 	BEFORE UPDATE ON child_orders
@@ -231,13 +249,13 @@ CREATE TRIGGER child_orders_forbid_truncate
 ALTER TABLE child_orders CLUSTER ON child_orders_pkey;
 ```
 
-To read the arrays as rows, use `unnest(child_ids, skipped_levels) WITH ORDINALITY`, and join those to `notes` by both the parent and the id. Siblings are ordered by their place in the array `NULLS LAST`, then `birth_time, id`. The nested layout uses that order too, so that it agrees with the outline; the flat one stays in time order. The nested layout doesn't show skipped levels.
+One function puts a thread's notes in order, given the notes and the thread's rows of `child_orders`. The server uses it to load and to check an outline, and the nested layout uses it too, so that they agree. In a thread of more than 1000 notes, of which the nested layout shows a part, it orders only that part. The nested layout doesn't show skipped levels, and the flat one stays in time order.
 
-A child which isn't in its parent's array doesn't skip levels. An entry's level is its parent's, plus 1, plus the levels it skips. Among one parent's children, a later one never skips more levels than an earlier one, as it would otherwise be under that one by the rule for parents. If the database ever says so anyway, the outline shows such an entry at the level of the one before it, and logs a warning.
+An entry's level is its parent's, plus 1, plus the levels it skips, which are none for a child which isn't in the list.
 
-An array for each parent, rather than a position for each note, because the order belongs to the list: a note's position would mean nothing once the note is under another parent, so everything which moves a note would have to reset it. `move_note`, which MOVE and the CLI use, doesn't need to know of `child_orders`. A note which it moves comes last under its new parent, unless it was there before: then it goes back to its old place, if the order wasn't changed in between.
+An ordered list for each parent, rather than a position for each note, because the order belongs to the list: a note's position would mean nothing once the note is under another parent, so everything which moves a note would have to reset it. `move_note`, which MOVE and the CLI use, doesn't need to know of `child_orders`. A note which it moves comes after the children which are in its new parent's list, and by `birth_time` among the rest. If it was in that list before, and the list hasn't been written since, it goes back to its old place and level.
 
-PostgreSQL can't check that an id in the array is a child's, or that it's there only once, so `change_outline` does. pg-ddl advises arrays "only when short and rarely queried"; these are read whole, and mostly short. Tried on the real schema: reordering 1000 siblings took 0.3 ms and added nothing to `notes_history`, and loading the order of 5001 notes took 3 ms.
+pg-ddl advises arrays "only when short and rarely queried"; these are read whole, and mostly short.
 
 ## Server
 
@@ -253,7 +271,7 @@ interface OutlineChange {
 	/** The entry to make, or null. `children` calls it 0, as a child and as a parent. */
 	create:   { body: string; format: Format } | null;
 	edits:    { id: number; body: string; expected_revision: number }[];
-	/** For each note whose children change, or which is to be deleted: all of its children in order, with the deleted ones which the outline doesn't show */
+	/** For each note whose list of children changes: the children which the outline shows, in order */
 	children: { parent_id: number; before: Place[]; after: Place[] }[];
 	delete:   { id: number; expected_revision: number }[];
 	/** Deleted entries to bring back */
@@ -261,22 +279,24 @@ interface OutlineChange {
 }
 ```
 
-- It answers with every note which it changed, and what they refer to, as `/api/notes` does.
-- What `after` says becomes the parent's row in `child_orders`. A list which doesn't change isn't written.
-- Every id must be in the root's thread. Together, the `before` lists hold the same ids as the `after` lists, each once, except that `after` has 0 for the entry being made. A parent is named once.
-- It locks the rows of all the notes which are named, lowest id first, and then reads their children and revisions. If a `before` list or a revision isn't what it reads, it answers 409 and changes nothing. Tried on the real schema: while a parent and its children are locked `FOR UPDATE`, other writers can't add, move, edit, or delete a child. So `move_note` and the others don't need to know about this. If PostgreSQL ends one of two writers because of a deadlock, the server tries that change once more.
-- A deleted entry's own children are in `children`, so a reply which the browser hasn't heard of makes the deletion a 409, rather than being left behind.
+- It first locks the rows of all the notes which are named, lowest id first. Then it loads the outline, and answers 409 if a `before` list or a revision isn't what it finds, or a note isn't in the outline.
+- It then makes the changes, loads the outline again, and if an `after` list isn't what it finds, rolls back and answers 409. So a deletion is refused if someone has added a reply below it which the browser hasn't heard of, because the deleted entry would still be shown.
 - It does the parts in this order: restore, create, edits, children, delete, because a deleted note can't be given another parent.
-- To undo a change of children, swap `before` and `after`. To undo a creation, move the children back in the same way, but leave the new entry in its parent's lists and name it in `delete`. A deletion is undone by `restore` alone, as a deleted note keeps its place among its siblings.
-- All of the new parents are set by one UPDATE, as `notes_check_ancestors_update` runs after the statement and could take a half-made change for a cycle.
+- For `children`, it first sets the parents, by one UPDATE of only the notes whose parent changes. `notes_check_ancestors_update` runs after the statement and could take a half-made change for a cycle, and a deleted note can't be updated at all. Then each `after` list replaces its parent's row in `child_orders`, or deletes it if the list is empty. The new entry's id takes the place of 0.
+- To undo or redo a command, swap `before` with `after` and `delete` with `restore`, and put the old text back. To undo a creation, delete the new entry.
+- It answers with every note which it changed, and what they refer to, as `/api/notes` does.
+- Other writers can't add, move, edit, or delete a child while its parent and it are locked, so `move_note` and the others don't need to know about this. A reply which waited for the lock can end up under a note which was just deleted, as can happen today; it's then shown under DELETED. If PostgreSQL ends one of two writers because of a deadlock, the server tries that change once more.
+
+This was tried on the real schema, with about 500 random commands on small outlines with deleted entries in them: each one led to the same outline in the database as in the browser, and so did undoing and redoing all of them. Loading an outline of 5001 entries took 19 ms. Moving one of 5000 siblings took 135 ms, most of it for locking and loading them all.
 
 ## Code
 
 - `schema/child_orders.sql`, loaded by `schema/schema.sql` after `notes.sql`, and its tests.
-- `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, skipped ones included, to the new list and an `OutlineChange`, without DOM or Svelte. `nest()` makes the first list, given the notes in their order, except that it doesn't know of skipped levels.
-- `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the whole thread, the root's id (`ThreadPage.first` is the oldest note instead), and the ids and parents of the deleted notes which aren't shown.
+- `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, skipped ones included, to the new list and an `OutlineChange`, without DOM or Svelte; and the function which puts a thread's notes in order (see Storage), with each one's level.
+- `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the notes which the thread shows, their rows of `child_orders`, and the root's id (`ThreadPage.first` is the oldest note instead).
+- `get_thread` and `thread_ends` say which note a new one replies to, so that the root rule above is in one place. The thread's page now works out the newest note by itself.
 - `src/lib/client/outline.svelte.ts`: a class with the selection, the entry being edited, what is folded, the undo steps, and the queue of requests.
-- `src/lib/components/Outline.svelte` and `OutlineEntry.svelte`: a flat keyed list of the visible entries, indented by level, with ARIA's `tree` roles.
+- `src/lib/components/Outline.svelte` and `OutlineEntry.svelte`: a flat keyed list of the visible entries, indented by level, with ARIA's `tree` roles. `aria-level` is the depth in the tree, without skipped levels.
 - `Composer.svelte` gives up its textarea, with its growing, its draft, and the `[[` picker, to a component which the outline shares.
 - `+layout.svelte` ignores a key which something on the page has already handled (`event.defaultPrevented`).
 
@@ -290,9 +310,11 @@ Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a mo
 
 ## Tests
 
-- With fast-check, on any tree: promoting and demoting keep the document order; Alt+← then Alt+→ changes nothing, and neither do Alt+→ then Alt+← or Alt+Shift+→ then Alt+Shift+←; storing an outline and loading it gives the same levels; down, unless it's refused, then up changes nothing; each command then undo changes nothing; `before` and `after` hold the same ids; every parent follows the rule.
+- With fast-check, on any outline with skipped levels and deleted entries: promoting and demoting keep the document order; every parent follows the rule; undoing any command gives back the same outline. Without deleted entries, and unless the first is refused: Alt+← then Alt+→ changes nothing, and neither do Alt+→ then Alt+←, Alt+Shift+→ then Alt+Shift+←, or down then up.
+- `child_orders`: a repeated id, an id which isn't a child's, levels which go up, arrays of different lengths.
+- Reading an order: a note which was moved away; moved away and back; a reply which isn't in the list.
 - The examples above, one by one.
-- `change_outline`: a stale `before`, a stale revision, a reply added under an entry being deleted, a deletion undone after its siblings were reordered, an id from another thread or owner, a deleted entry given another parent, and that nothing is done when one part fails.
+- `change_outline`: a stale `before`, a stale revision, a reply added under an entry being deleted, a deletion undone after its siblings were reordered in another tab, an id from another thread or owner, a deleted entry given another parent, and that nothing is done when one part fails.
 - In a browser: `t c` marks the entry and doesn't fold it; `t` and then `n` doesn't select another entry; a request whose answer is lost, then TRY AGAIN; a split which is abandoned; Alt+↓ while typing keeps the focus and the caret; Alt+← on a level-1 entry doesn't go Back; a reload shows the same tree and folds; two tabs which both change the outline.
 
 ## Later, maybe
