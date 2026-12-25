@@ -4,7 +4,7 @@
 
 import type { Note } from "../note.ts";
 import { like_pattern } from "../search_query.ts";
-import { get_notes, thread_members, thread_reply_to, type Sql } from "./notes.ts";
+import { get_notes, type Sql } from "./notes.ts";
 
 // Words too common to tell notes apart, and the parts of URLs
 const COMMON = new Set(`
@@ -31,19 +31,12 @@ export function distinctive_words(text: string, max = 6): string[] {
 		.slice(0, max);
 }
 
-/** A note like a draft, and how to add to its thread */
-export interface Similar {
-	note:     Note;
-	/** The note which a note added to its thread replies to */
-	reply_to: number;
-}
-
 /**
  * @param text the draft
  * @returns up to `limit` of the owner's notes with the most of the draft's
  *          distinctive words, at least two of them, newest first among equals
  */
-export async function similar_notes(sql: Sql, owner_id: number, text: string, limit = 3): Promise<Similar[]> {
+export async function similar_notes(sql: Sql, owner_id: number, text: string, limit = 3): Promise<Note[]> {
 	const words = distinctive_words(text);
 	if (words.length < 2) {
 		return [];
@@ -64,12 +57,7 @@ export async function similar_notes(sql: Sql, owner_id: number, text: string, li
 	if (ids.length === 0) {
 		return [];
 	}
-	const threads = await thread_members(sql, owner_id, ids);
 	const notes = new Map((await get_notes(sql, owner_id, ids)).map((n) => [n.id, n]));
-	return ids.flatMap((id) => {
-		const note = notes.get(id);
-		const members = threads.get(id);
-		// Either may lack a note deleted since the search
-		return note === undefined || members === undefined ? [] : [{ note, reply_to: thread_reply_to(members) }];
-	});
+	// Without a note deleted since the search
+	return ids.flatMap((id) => notes.get(id) ?? []);
 }

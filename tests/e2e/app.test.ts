@@ -590,6 +590,50 @@ describe("threads", () => {
 		expect(await page.$eval(`#${added} .context`, (a) => a.getAttribute("href"))).toBe(`/n/${seed.root}`);
 	});
 
+	it("doesn't take a note for unsent if the page was left before the server answered", async () => {
+		await page.goto(`${base}/n/${seed.postgres}`, { waitUntil: "networkidle0" });
+		const posts = await HeldRequests.start((request) => request.method() === "POST" && request.url().endsWith("/api/notes"));
+		try {
+			await page.keyboard.press("n");
+			await page.keyboard.type("Left behind");
+			await ctrl_enter();
+			await posts.until(1);
+			await page.click("header .home");
+			await page.waitForSelector(".composer textarea[placeholder^='Write']");
+			const answered = page.waitForResponse((response) => response.url().endsWith("/api/notes"));
+			await posts.release();
+			await answered;
+		} finally {
+			await posts.stop();
+		}
+		await page.goto(`${base}/n/${seed.postgres}`, { waitUntil: "networkidle0" });
+		expect(await page.$$eval(".thread article.note .body", (e) => e.map((b) => b.textContent?.trim()))).toEqual(["PostgreSQL has system versioning with periods", "Left behind"]);
+		expect(await composer_text()).toBe("");
+	});
+
+	it("says where a note went on a page which doesn't show the end of a long thread", async () => {
+		const db = connect(1);
+		const [log] = await db`INSERT INTO pkm.notes (owner_id, birth_time, format, body) SELECT id, '2020-01-01Z', 'text', 'A long log' FROM pkm.users RETURNING id, owner_id`;
+		await db`
+			INSERT INTO pkm.notes (owner_id, birth_time, parent_id, format, body)
+			SELECT ${log!["owner_id"]}, '2020-01-02Z'::timestamptz + i * '1 minute'::interval, ${log!["id"]}, 'text', 'Entry ' || i FROM generate_series(1, 1005) AS i
+		`;
+		await db.end();
+		const id = log!["id"] as number;
+		await page.goto(`${base}/n/${id}`, { waitUntil: "networkidle0" });
+		const listed = () => page.$$eval(".thread article.note", (e) => e.length);
+		expect(await listed()).toBe(1000);
+		await page.keyboard.press("n");
+		await page.keyboard.type("Added");
+		await ctrl_enter();
+		await page.waitForFunction(() => document.querySelector(".thread > .more:last-child")?.textContent?.includes("Posted, after the notes shown"));
+		await act(await article(id), "Reply");
+		await page.keyboard.type("Replied");
+		await ctrl_enter();
+		await page.waitForSelector(`#n${id} .replied a`);
+		expect(await listed()).toBe(1000);
+	});
+
 	it("adds a note being written to the thread of a note like it", async () => {
 		// Any page of the app's, to post from
 		await page.goto(`${base}/login`, { waitUntil: "networkidle0" });

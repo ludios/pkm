@@ -14,10 +14,13 @@
 	let { data }: PageProps = $props();
 
 	const options = $derived({ origins: data.origins, link_origin: data.link_origin, query: null, query_text: "" });
-	// A note just written is the thread's newest, so it's listed if the page
-	// shows the thread's end; a reply to a note which quotes this one doesn't
-	// quote it
-	const store   = $derived(new NoteStore(data.thread, { ...options, order: "oldest", accepts: () => data.thread.next_id === null }));
+	const store   = $derived.by(() => {
+		// A note just written is the thread's newest, so it's listed if the page shows
+		// the thread's end. By the time the server answers, `data` may be another page's.
+		const at_end = data.thread.next_id === null;
+		return new NoteStore(data.thread, { ...options, order: "oldest", accepts: () => at_end });
+	});
+	// A reply to a note which quotes this one doesn't quote it
 	const quoting = $derived(new NoteStore(data.quoting, { ...options, order: "newest", accepts: () => false }));
 	const focused = $derived(store.find(data.id));
 
@@ -36,11 +39,13 @@
 	/**
 	 * @param row a note, and how many notes above it it's nested under
 	 * @param i   its index in the rows
-	 * @returns what it replies to, unless that's the thread's root, or it's nested under that or follows it
+	 * @returns what it replies to; null if the layout shows that, by nesting the
+	 *          note under it or putting the note right after it, and in the flat
+	 *          layout for a reply to the thread's root, as most notes are
 	 */
 	function context_of(row: Nested<Note | DeletedNote>, i: number): Note | "deleted" | null {
 		const { note, depth } = row;
-		if (note.parent_id === null || note.parent_id === data.thread.root_id || depth > 0 || note.parent_id === rows[i - 1]?.note.id) {
+		if (note.parent_id === null || depth > 0 || note.parent_id === rows[i - 1]?.note.id || (layout === "flat" && note.parent_id === data.thread.root_id)) {
 			return null;
 		}
 		return store.find(note.parent_id) ?? "deleted";
@@ -83,7 +88,7 @@
 	async function post(body: string): Promise<void> {
 		// The page may show another thread by the time the server answers
 		const thread = store;
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: data.thread.reply_to });
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, thread_of: data.thread.root_id });
 		thread.add(result.note, result.related);
 		posted = result.note.id;
 	}

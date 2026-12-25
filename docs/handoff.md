@@ -187,7 +187,7 @@ The owner chose, on 2026-10-30:
   (`plan_cache_mode`), without which a one-word search doesn't use it;
   and scripts/bench-search.ts, which measured both.
 - On 2026-12-25, a note added to a thread, by the box under it or by ADD
-  TO THREAD, replies to the thread's first note, not to its newest: with
+  TO THREAD, replies to the thread's root, not to its newest note: with
   the replies nested, each note added used to be a step further in.
   Likewise, an imported gist's comments reply to the gist's note. Older
   threads stay as they were.

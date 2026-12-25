@@ -20,7 +20,7 @@ export interface StoreOptions {
 	/** The query as typed, sent back to the server for more results */
 	query_text:  string;
 	/** Whether a note just written belongs in the list, e.g. matches its search */
-	accepts:     (note: Note, store: NoteStore) => boolean;
+	accepts:     (note: Note) => boolean;
 }
 
 /** @returns whether `a` is at `b`'s place in a list of the newest first, or further down */
@@ -143,7 +143,7 @@ export class NoteStore {
 		A(!this.notes.some((n) => n.id === note.id), `note ${note.id} is already listed`);
 		this.last_added = note;
 		this.merge(related);
-		if (!this.options.accepts(note, this)) {
+		if (!this.options.accepts(note)) {
 			this.related.notes[note.id] = note;
 		} else if (this.options.order === "newest") {
 			this.notes.unshift(note);

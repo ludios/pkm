@@ -7,7 +7,7 @@ import { getLogger } from "@logtape/logtape";
 import { A } from "ayy";
 import { PostgresError } from "postgres";
 import type postgres from "postgres";
-import type { ChildOrder } from "../nest.ts";
+import { nest, type ChildOrder } from "../nest.ts";
 import { MAX_PAGE, type Cursor, type DeletedNote, type Format, type Note, type NotesPage, type NoteTime, type Related, type Revision, type ThreadPage } from "../note.ts";
 import { find_refs } from "../refs.ts";
 import { like_pattern, type SearchQuery } from "../search_query.ts";
@@ -317,15 +317,18 @@ export async function child_orders(sql: Sql, note_ids: readonly number[]): Promi
 }
 
 /**
- * @param members a thread, as thread_members gives it
+ * @param note_id any note of a thread
  * @returns the id of the note which a note added to the thread replies to:
- *          the root, or if that's deleted, the oldest note which isn't
+ *          the root, or if that's deleted, the note nearest to it which isn't
+ * @throws NoteNotFoundError, also for a thread whose notes are all deleted
  */
-export function thread_reply_to(members: readonly ThreadMember[]): number {
-	const live = members.filter((m) => !m.deleted);
-	const note = live.find((m) => m.parent_id === null) ?? live[0];
-	A(note !== undefined, "a thread shows only deleted notes");
-	return note.id;
+export async function thread_reply_to(sql: Sql, owner_id: number, note_id: number): Promise<number> {
+	const members = (await thread_members(sql, owner_id, [note_id])).get(note_id) ?? [];
+	const [nearest] = nest(members).filter((r) => !r.note.deleted).toSorted((a, b) => a.depth - b.depth);
+	if (nearest === undefined) {
+		throw new NoteNotFoundError(note_id);
+	}
+	return nearest.note.id;
 }
 
 /**
@@ -366,7 +369,6 @@ export async function get_thread(sql: Sql, owner_id: number, note_id: number, or
 		first:   { id: first.id, birth_time: first.birth_time },
 		end:     { id: end.id, birth_time: end.birth_time },
 		root_id: root.id,
-		reply_to: thread_reply_to(members),
 		before:  count_live(members.slice(0, from)),
 		after:   count_live(members.slice(after)),
 		// Notes whose windows end where this one starts, and start where it ends

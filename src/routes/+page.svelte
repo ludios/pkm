@@ -9,7 +9,6 @@
 	import Time from "#lib/components/Time.svelte";
 	import { excerpt, note_path, type Note, type NoteTime, type Related } from "#lib/note.ts";
 	import { is_empty, matches, parse_query } from "#lib/search_query.ts";
-	import type { Similar } from "#lib/server/similar.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -91,10 +90,10 @@
 		},
 	});
 
-	/** The thread which the new note will join, as chosen from `similar` */
-	let joining = $state<Similar | null>(null);
+	/** The note whose thread the new note will join, as chosen from `similar` */
+	let joining = $state<Note | null>(null);
 	/** Old notes like the one being written */
-	let similar = $state<Similar[]>([]);
+	let similar = $state<Note[]>([]);
 	/** A note just posted which the list doesn't show, as one which a search wouldn't find */
 	let posted_unlisted = $state<number | null>(null);
 	let similar_timer: ReturnType<typeof setTimeout> | undefined;
@@ -113,10 +112,10 @@
 		}
 		similar_timer = setTimeout(async () => {
 			try {
-				const result = await api<{ similar: Similar[] }>("POST", "/api/similar", { text });
+				const result = await api<{ similar: Note[] }>("POST", "/api/similar", { text });
 				// A slower answer to an older draft mustn't replace a newer one
 				if (asked === similar_asked) {
-					similar = result.similar.filter((s) => s.note.id !== joining?.note.id);
+					similar = result.similar.filter((s) => s.id !== joining?.id);
 				}
 			} catch {
 				// Suggestions are a nicety; the composer works without them
@@ -151,7 +150,7 @@
 		}
 	}
 
-	function join(s: Similar): void {
+	function join(s: Note): void {
 		joining = s;
 		similar = similar.filter((x) => x !== s);
 	}
@@ -165,7 +164,7 @@
 		const list = store;
 		// The next note, typed while this one is on its way, may join a thread of its own
 		const joined = joining;
-		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", { body, parent_id: joined?.reply_to ?? null });
+		const result = await api<{ note: Note; related: Related }>("POST", "/api/notes", joined === null ? { body } : { body, thread_of: joined.id });
 		list.add(result.note, result.related);
 		// The page may show another list by now, which may not have it
 		posted_unlisted = list === store && list.notes.some((n) => n.id === result.note.id) ? null : result.note.id;
@@ -188,7 +187,7 @@
 			{#if joining}
 				<div class="joining">
 					<span class="label">Adding to the thread of</span>
-					<a href={note_path(joining.note.id)}>{excerpt(joining.note.body, 80)}</a>
+					<a href={note_path(joining.id)}>{excerpt(joining.body, 80)}</a>
 					<button type="button" class="label-button ink-muted" onclick={stop_joining}>Don't</button>
 				</div>
 			{/if}
@@ -200,13 +199,13 @@
 	{#if similar.length > 0}
 		<ul class="similar">
 			<li class="label muted">Like this</li>
-			{#each similar as s (s.note.id)}
+			{#each similar as s (s.id)}
 				<li>
-					<a class="excerpt" href={note_path(s.note.id)}>{excerpt(s.note.body, 100)}</a>
+					<a class="excerpt" href={note_path(s.id)}>{excerpt(s.body, 100)}</a>
 					<span class="actions label">
-						<span class="muted"><Time iso={s.note.birth_time} /></span>
+						<span class="muted"><Time iso={s.birth_time} /></span>
 						<button type="button" class="label-button ink-link" onclick={() => join(s)}>Add to thread</button>
-						<button type="button" class="label-button ink-quote" onclick={() => insert_into_composer(store.url_of(s.note.id))}>Quote</button>
+						<button type="button" class="label-button ink-quote" onclick={() => insert_into_composer(store.url_of(s.id))}>Quote</button>
 					</span>
 				</li>
 			{/each}

@@ -33,7 +33,7 @@
 	let replying = $state(false);
 	let editing  = $state(false);
 	let moving   = $state(false);
-	/** The reply just posted from here, shown as a link where the timeline wouldn't show it nearby */
+	/** The reply just posted from here, or null */
 	let replied  = $state<number | null>(null);
 	let move_target = $state("");
 	let action_error = $state<string | null>(null);
@@ -214,7 +214,8 @@
 				oncancel={stop_replying}
 			/>
 		</div>
-	{:else if replied !== null && store.options.order === "newest"}
+	{:else if replied !== null && (store.options.order === "newest" || !store.notes.some((n) => n.id === replied))}
+		<!-- The page doesn't show it nearby, or at all -->
 		<p class="replied label">Replied · <a href={note_path(replied)}>see it in the thread</a></p>
 	{/if}
 </NoteFrame>

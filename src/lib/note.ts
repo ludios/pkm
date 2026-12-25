@@ -96,9 +96,7 @@ export interface ThreadPage extends NotesPage {
 	first:  NoteTime;
 	end:    NoteTime;
 	/** The note which every other note of the thread is below, deleted or not; an older note may have been moved under it */
-	root_id:  number;
-	/** The note which a note added to the thread replies to: the root, or if that's deleted, the oldest note which isn't */
-	reply_to: number;
+	root_id: number;
 	/** How many of the thread's notes which aren't deleted come before the first one listed, and after the last */
 	before: number;
 	after:  number;

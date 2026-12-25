@@ -30,7 +30,7 @@ The owner chose, on 2026-12-23:
 
 The outline replaces the box which continues the thread. "Quoted by" stays, and QUOTE there puts the URL into the entry being edited, or else into a new one, the root's last child.
 
-Elsewhere, a note added to the thread, by the box under it or by ADD TO THREAD, replies to the root. So in the outline it's the last heading of level 1, rather than under whichever heading was written last. If the root is deleted, it replies to the oldest note which isn't.
+Elsewhere, a note added to the thread, by the box under it or by ADD TO THREAD, replies to the root. So in the outline it's the last heading of level 1, rather than under whichever heading was written last. If the root is deleted, it replies to the note nearest to it which isn't.
 
 A thread of more than 5000 notes isn't shown as an outline, and the page says so. At that size an outline refuses to make another heading. Measure before settling on the number.
 
