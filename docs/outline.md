@@ -30,7 +30,7 @@ The owner chose, on 2026-12-23:
 
 The outline replaces the box which continues the thread. "Quoted by" stays, and QUOTE there puts the URL into the entry being edited, or else into a new one, the root's last child.
 
-Elsewhere, the box which continues a thread and ADD TO THREAD reply to the thread's newest note. In an outline, that would put a passing thought under whichever heading was written last. So once an outline has changed the order or the levels of any note's children, they reply to the root; or, if the root is deleted, to the newest note, as they do in other threads.
+Elsewhere, a note added to the thread, by the box under it or by ADD TO THREAD, replies to the root. So in the outline it's the last heading of level 1, rather than under whichever heading was written last. If the root is deleted, it replies to the oldest note which isn't.
 
 A thread of more than 5000 notes isn't shown as an outline, and the page says so. At that size an outline refuses to make another heading. Measure before settling on the number.
 
@@ -299,8 +299,7 @@ This was tried on the real schema, with about 500 random commands on small outli
 
 - `schema/child_orders.sql`, loaded by `schema/schema.sql` after `notes.sql`, and its tests.
 - `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, skipped ones included, to the new list and an `OutlineChange`, without DOM or Svelte; and the function which puts a thread's notes in order (see Storage), with each one's level.
-- `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the notes which the thread shows, their rows of `child_orders`, and the root's id (`ThreadPage.first` is the oldest note instead).
-- `get_thread` and `thread_ends` say which note a new one replies to, so that the root rule above is in one place. The thread's page now works out the newest note by itself.
+- `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the notes which the thread shows, their rows of `child_orders`, and the root's id.
 - `src/lib/client/outline.svelte.ts`: a class with the selection, the entry being edited, what is folded, the undo steps, and the queue of requests.
 - `src/lib/components/Outline.svelte` and `OutlineEntry.svelte`: a flat keyed list of the visible entries, indented by level, with ARIA's `tree` roles. `aria-level` is the depth in the tree, without skipped levels.
 - `Composer.svelte` gives up its textarea, with its growing, its draft, and the `[[` picker, to a component which the outline shares.
