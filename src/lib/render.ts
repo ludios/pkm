@@ -110,9 +110,11 @@ function line_embed(line: Token[], ctx: RenderContext): { note_id: number; url: 
 	return note_id === null ? null : { note_id, url };
 }
 
-function render_markdown(body: string, ctx: RenderContext): Segment[] {
-	const env: Env = { ctx };
-	const tokens = md.parse(body, env);
+/**
+ * @param tokens the top-level tokens of a body, or some of them
+ * @param env    what the body was parsed with
+ */
+function render_tokens(tokens: Token[], env: Env, ctx: RenderContext): Segment[] {
 	const segments: Segment[] = [];
 	let pending: Token[] = [];
 	const flush = () => {
@@ -176,26 +178,43 @@ function render_markdown(body: string, ctx: RenderContext): Segment[] {
 	return segments;
 }
 
+function render_markdown(body: string, ctx: RenderContext): Segment[] {
+	const env: Env = { ctx };
+	return render_tokens(md.parse(body, env), env, ctx);
+}
+
+/** @returns the text as HTML which shows it */
+export function escape_html(text: string): string {
+	return md.utils.escapeHtml(text);
+}
+
 /** @returns `line`, HTML-escaped, with its URLs as links */
 function linkify_line(line: string, ctx: RenderContext): string {
 	const matches = md.linkify.match(line) ?? [];
 	let html = "";
 	let at = 0;
 	for (const match of matches) {
-		html += md.utils.escapeHtml(line.slice(at, match.index));
+		html += escape_html(line.slice(at, match.index));
 		const note_id = resolve_url(match.url, ctx);
 		const attrs = note_id !== null
-			? `href="${md.utils.escapeHtml(note_path(note_id))}"`
-			: `href="${md.utils.escapeHtml(md.normalizeLink(match.url))}" target="_blank" rel="noopener noreferrer"`;
-		html += `<a ${attrs}>${md.utils.escapeHtml(match.text)}</a>`;
+			? `href="${escape_html(note_path(note_id))}"`
+			: `href="${escape_html(md.normalizeLink(match.url))}" target="_blank" rel="noopener noreferrer"`;
+		html += `<a ${attrs}>${escape_html(match.text)}</a>`;
 		at = match.lastIndex;
 	}
-	return html + md.utils.escapeHtml(line.slice(at));
+	return html + escape_html(line.slice(at));
 }
 
 // A text note's last line, ending in a URL after some text: how Twitter
 // writes a quote tweet
 const TRAILING_URL = /^(.*\S)\s+(https?:\/\/\S+)$/;
+
+/** @returns the note which a line of a text note transcludes, if it's nothing but the URL of a note */
+function text_line_embed(line: string, ctx: RenderContext): { note_id: number; url: string } | null {
+	const url = line.trim();
+	const note_id = /^https?:\/\/\S+$/.test(url) ? resolve_url(url, ctx) : null;
+	return note_id === null ? null : { note_id, url };
+}
 
 function render_text(body: string, ctx: RenderContext, linkify: boolean): Segment[] {
 	const lines = body.replace(/\s+$/, "").split("\n");
@@ -218,13 +237,12 @@ function render_text(body: string, ctx: RenderContext, linkify: boolean): Segmen
 		}
 	};
 	for (const line of lines) {
-		const url = line.trim();
-		const note_id = /^https?:\/\/\S+$/.test(url) ? resolve_url(url, ctx) : null;
-		if (note_id !== null) {
+		const embed = text_line_embed(line, ctx);
+		if (embed !== null) {
 			flush_run();
-			segments.push({ kind: "embed", note_id, url });
+			segments.push({ kind: "embed", ...embed });
 		} else {
-			run.push(linkify ? linkify_line(line, ctx) : md.utils.escapeHtml(line));
+			run.push(linkify ? linkify_line(line, ctx) : escape_html(line));
 		}
 	}
 	flush_run();
@@ -251,5 +269,95 @@ export function render_body(body: string, format: Format, ctx: RenderContext): S
 		case "html":
 			// Shown as its source until a sanitizer earns its place
 			return render_text(body, ctx, false);
+	}
+}
+
+/** A body's first line, and the rest of it, rendered apart */
+export interface FirstLine {
+	/** Where the line's content starts in the body, after any spaces and #s */
+	at:   number;
+	/** The line's content, as inline HTML */
+	html: string;
+	rest: Segment[];
+}
+
+/** @returns the index in `body` where its line number `line` starts, from 0 */
+function line_start(body: string, line: number): number {
+	let at = 0;
+	for (let i = 0; i < line; i++) {
+		at = body.indexOf("\n", at) + 1;
+	}
+	return at;
+}
+
+function split_markdown(body: string, ctx: RenderContext, drop: RegExp): FirstLine | null {
+	const env: Env = { ctx };
+	const tokens = md.parse(body, env);
+	const [open, inline, close] = tokens;
+	if (open === undefined || open.map === null || inline?.type !== "inline" || close === undefined) {
+		return null;
+	}
+	const children = inline.children ?? [];
+	let first = children;
+	let below: Token[] = [];
+	if (open.type === "paragraph_open") {
+		first = split_lines(children)[0]!;
+		if (first.reduce((sum, t) => sum + t.nesting, 0) !== 0 || line_embed(first, ctx) !== null) {
+			// *Emphasis* or a link which runs on into the next line can't be cut, and an embed isn't a line of text
+			return null;
+		}
+		const others = children.slice(first.length + 1);
+		below = others.length === 0 ? [] : [clone(open), clone(inline, others), clone(close)];
+	} else if (open.type !== "heading_open" || !open.markup.startsWith("#") || inline.content === "") {
+		return null;
+	}
+	const start = line_start(body, open.map[0]);
+	const lead  = (open.type === "heading_open" ? /^ {0,3}#+[ \t]*/ : /^[ \t]*/).exec(body.slice(start))![0];
+	const shown = first.map((t, i) => i === 0 && t.type === "text" ? Object.assign(clone(t), { content: t.content.replace(drop, "") }) : t);
+	return {
+		at:   start + lead.length,
+		html: md.renderer.renderInline(shown, md.options, env),
+		rest: render_tokens([...below, ...tokens.slice(3)], env, ctx),
+	};
+}
+
+function split_text(body: string, ctx: RenderContext, linkify: boolean, drop: RegExp): FirstLine | null {
+	const lines = body.replace(/\s+$/, "").split("\n");
+	const first = lines.findIndex((l) => l.trim() !== "");
+	if (first === -1 || text_line_embed(lines[first]!, ctx) !== null) {
+		return null;
+	}
+	const lead  = /^\s*/.exec(lines[first]!)![0].length;
+	const at    = line_start(body, first) + lead;
+	const line  = lines[first]!.slice(lead).replace(drop, "");
+	const below = lines.slice(first + 1).join("\n").replace(/^(?:[ \t]*\n)+/, "");
+	if (below !== "") {
+		return { at, html: linkify ? linkify_line(line, ctx) : escape_html(line), rest: render_text(below, ctx, linkify) };
+	}
+	// The body's last line, so a note's URL at its end is an embed
+	const segments = render_text(line, ctx, linkify);
+	return {
+		at,
+		html: segments.flatMap((s) => s.kind === "html" ? s.html.replace(/^<div class="text">|<\/div>$/g, "") : []).join(""),
+		rest: segments.filter((s) => s.kind === "embed"),
+	};
+}
+
+/**
+ * Render a body's first line which isn't blank apart from the rest, each as
+ * it would be in the whole.
+ * @param drop what to leave out of the start of the line's text
+ * @returns null if the line isn't one which can be: a `#` heading with
+ *          something in it, or a line of a paragraph which doesn't open
+ *          *emphasis* or a link closed only later
+ */
+export function split_first_line(body: string, format: Format, ctx: RenderContext, drop = /^/): FirstLine | null {
+	switch (format) {
+		case "markdown":
+			return split_markdown(body, ctx, drop);
+		case "text":
+			return split_text(body, ctx, true, drop);
+		case "html":
+			return split_text(body, ctx, false, drop);
 	}
 }
