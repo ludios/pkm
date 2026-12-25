@@ -29,7 +29,8 @@
 </p>
 
 {#if data.outline !== null}
-	{#key data.outline}
+	<!-- Not again when the page loads anew, as after a note under "Quoted by" was deleted -->
+	{#key data.id}
 		<Outline page={data.outline} note_id={data.id} origins={data.origins} link_origin={data.link_origin} />
 	{/key}
 {:else}

@@ -92,9 +92,9 @@
 				<p class="draft label">
 					{editing.draft === "left" ? "From a draft" : "The entry was changed since you began this draft, so it isn't saved"}
 					{#if editing.draft === "stale"}
-						<button type="button" class="label-button ink-edit" tabindex="-1" onmousedown={keep_focus} onclick={() => outline.replace()}>Replace</button>
+						<button type="button" class="label-button ink-edit" onmousedown={keep_focus} onclick={() => outline.replace()}>Replace</button>
 					{/if}
-					<button type="button" class="label-button ink-danger" tabindex="-1" onmousedown={keep_focus} onclick={() => outline.discard()}>Discard</button>
+					<button type="button" class="label-button ink-danger" tabindex={editing.draft === "stale" ? 0 : -1} onmousedown={keep_focus} onclick={() => outline.discard()}>Discard</button>
 				</p>
 			{/if}
 		{/if}
@@ -199,6 +199,10 @@
 		margin: 0;
 		overflow-wrap: anywhere;
 		cursor: pointer;
+	}
+
+	.heading :global(img) {
+		max-width: 100%;
 	}
 
 	.root .heading {

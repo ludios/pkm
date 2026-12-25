@@ -16,7 +16,7 @@
 	// docs/outline.md.
 
 	interface Props {
-		/** The outline as the page was loaded with; for another, make another component */
+		/** The outline as the page was loaded with; a later one is ignored, as this one has what was done since */
 		page:        OutlinePage;
 		/** The note which the page is about */
 		note_id:     number;
@@ -74,7 +74,8 @@
 		{ key: " ", name: "Space", state: null,       text: "None" },
 	];
 
-	const focused = $derived(outline.note_of(note_id));
+	/** The page's own note, or the root once that's deleted, as the URL then is the root's */
+	const focused = $derived(outline.note_of(note_id) ?? outline.note_of(outline.root_id));
 	const line = $derived(outline.queue.trouble ?? outline.message?.text ?? null);
 	/** Whether the line at the bottom shows the TODO states, and not the buttons under the entry, which an iPhone's keyboard doesn't cover */
 	const choosing_by_key = $derived(outline.choosing_todo && !pointing);
@@ -109,7 +110,7 @@
 
 	// A reload of a page about an entry which is gone would leave the outline
 	$effect(() => {
-		if (!outline.entries.some((e) => outline.saved_id(e.id) === note_id)) {
+		if (!outline.entries.some((e) => outline.saved_id(e.id) === note_id) && location.pathname !== note_path(outline.root_id)) {
 			void goto(`${note_path(outline.root_id)}?thread=outline`, { shallow: true, replace: true });
 		}
 	});
@@ -130,9 +131,10 @@
 		}
 	});
 
-	/** Go to a page once the server has everything, if it answers */
-	async function follow(url: URL): Promise<void> {
-		if (await outline.queue.settled()) {
+	/** Go to a page once the server has everything, unless it refuses something, or doesn't answer, or this page was left meanwhile */
+	async function follow(url: string | URL): Promise<void> {
+		const saved = await outline.queue.settled();
+		if (saved && tree !== null) {
 			await goto(url);
 		}
 	}
@@ -169,7 +171,8 @@
 		if (command === "open") {
 			const id = outline.saved_id(outline.selection.head);
 			if (id !== null) {
-				void goto(note_path(id));
+				// If there's trouble, leaving asks first
+				void (outline.queue.trouble === null ? follow(note_path(id)) : goto(note_path(id)));
 			}
 			return;
 		}
@@ -237,9 +240,14 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
-		const textarea = event.target instanceof HTMLTextAreaElement ? event.target : null;
-		// A link in an entry has its own keys, and so has the list which "[[" opens
-		if (event.defaultPrevented || is_composing(event) || (textarea === null && event.target !== tree)) {
+		const target = event.target as Element;
+		const textarea = target instanceof HTMLTextAreaElement ? target : null;
+		// A link in an entry has its own keys, and so has the list which "[[" opens. A row has the focus after some of its text was selected.
+		if (event.defaultPrevented || is_composing(event) || (textarea === null && target !== tree && !target.matches("[role=treeitem]"))) {
+			return;
+		}
+		if (event.key === "Tab" && outline.editing?.draft === "stale") {
+			// It goes to REPLACE and DISCARD
 			return;
 		}
 		if (event.repeat && event.key === spent) {

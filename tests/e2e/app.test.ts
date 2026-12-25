@@ -978,7 +978,7 @@ describe("outline", () => {
 		expect(await saved_outline(ids["Lists"]!)).toEqual(["Lists", "\tmilk and eggs"]);
 	});
 
-	it("finds out what became of a change whose answer was lost", async () => {
+	it("stops when a change never arrives, and sends it again", async () => {
 		const ids = await make_thread(["Shelf", ["a"], ["b"], ["c"]]);
 		await open_outline(ids["a"]!);
 		const changes = await HeldRequests.start(changes_outline);
@@ -1016,8 +1016,9 @@ describe("outline", () => {
 		expect(await outline_rows()).toEqual(["Shared", "\t*mine, from the other tab draft", "\ttheirs"]);
 		await press_keys("Enter");
 		expect(await outline_rows()).toEqual(["Shared", "\t*[mine, changed here]", "\ttheirs"]);
-		await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Replace")!.click());
-		await press_keys("Escape");
+		await press_keys("Tab");
+		expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Replace");
+		await press_keys("Enter", "Escape");
 		await expect.poll(() => saved_outline(ids["Shared"]!)).toEqual(["Shared", "\tmine, changed here", "\ttheirs"]);
 	});
 
@@ -1037,6 +1038,66 @@ describe("outline", () => {
 			await changes.stop();
 		}
 		expect(await page.$$eval(".thread article.note .body", (e) => e.map((b) => b.textContent.trim()))).toEqual(["Notes", "draft, done"]);
+	});
+
+	it("saves an entry before `o` opens its page, and stays if the server refuses it", async () => {
+		const ids = await make_thread(["Recipes", ["bread"]]);
+		await open_outline(ids["bread"]!);
+		const changes = await HeldRequests.start(changes_outline);
+		try {
+			await press_keys("Enter");
+			await page.keyboard.type(", rye");
+			await press_keys("Escape", "o");
+			await changes.until(1);
+			expect(await page.$("[role=tree]")).not.toBeNull();
+			await changes.release();
+			await page.waitForSelector(".thread");
+		} finally {
+			await changes.stop();
+		}
+		expect(await page.$$eval(".thread article.note .body", (e) => e.map((b) => b.textContent.trim()))).toEqual(["Recipes", "bread, rye"]);
+		await open_outline(ids["bread"]!);
+		await api_request("PATCH", `/api/notes/${ids["bread"]}`, { body: "cake", expected_revision: 2 });
+		await press_keys("Enter");
+		await page.keyboard.type("!");
+		await press_keys("Escape", "o");
+		await page.waitForFunction(() => document.querySelector("[role=status]")?.textContent?.includes("loaded again"));
+		expect(await outline_rows()).toEqual(["Recipes", "\t*cake draft"]);
+	});
+
+	it("leaves an entry with the Escape after the one which closes the list of notes", async () => {
+		const ids = await make_thread(["Zucchini", ["one"]]);
+		await open_outline(ids["one"]!);
+		await press_keys("Enter");
+		await page.keyboard.type(" [[Zucch");
+		await page.waitForSelector(".picker");
+		await press_keys("Escape");
+		// Longer than it waits before it looks for notes
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		expect(await page.$(".picker")).toBeNull();
+		await press_keys("Escape");
+		expect(await outline_rows()).toEqual(["Zucchini", "\t*one [[Zucch"]);
+	});
+
+	it("takes keys after some text was selected with the mouse", async () => {
+		const ids = await make_thread(["Words", ["one\n\nsome text"], ["two"]]);
+		await open_outline(ids["one"]!);
+		await page.click(`#entry${ids["one"]} .text p`, { count: 2 });
+		expect(await page.evaluate(() => getSelection()?.type)).toBe("Range");
+		await press_keys("ArrowDown", "Alt+ArrowUp");
+		expect(await outline_rows()).toEqual(["Words", "\t*two", "\tone"]);
+	});
+
+	it("keeps what can be undone when a note which quotes it is deleted", async () => {
+		const ids = await make_thread(["Quoted", ["first"], ["second"]]);
+		const quoting = await make_thread([`Quoting ${base}/n/${ids["first"]}`]);
+		await open_outline(ids["first"]!);
+		await press_keys("Alt+ArrowDown");
+		page.on("dialog", (dialog) => void dialog.accept());
+		await act(await article(quoting["Quoting"]!), "Delete");
+		await page.waitForFunction((id) => document.getElementById(`n${id}`) === null, {}, quoting["Quoting"]!);
+		await press_keys("n", "Control+z");
+		expect(await outline_rows()).toEqual(["Quoted", "\t*first", "\tsecond"]);
 	});
 
 	it("brings back a new entry which was being typed when the page was reloaded", async () => {
