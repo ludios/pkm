@@ -42,6 +42,12 @@ comments written since:
   note inside yours. EDIT, then MOVE, puts a note into another thread or
   takes it out; DELETE leaves its replies where they are.
 - A note's time links to its thread, with a box at the end to continue it.
+- OUTLINE, at the top of a thread's page, shows the thread as an outline
+  to edit in place, each heading a note, with org-mode's keys: Tab folds,
+  Alt+arrows promote, demote, and move, Alt+Enter and Ctrl+Enter add a
+  heading, Enter edits one, and `t t`, `t d`, and `t c` mark it TODO, DONE,
+  or CANCELED. Ctrl+Z undoes. A click on a heading brings up buttons for
+  most of that. docs/outline.md has the rest.
 
 ## The CLI
 

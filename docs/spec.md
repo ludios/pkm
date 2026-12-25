@@ -29,10 +29,12 @@ logs. One owner per deployment for now; the schema allows more.
 5. **Transclusion.** A note's URL in another note shows the note there, as
    a quote tweet does. A URL of an imported tweet does too.
 6. **Humans and agents both use a CLI**, which shares the server's code.
+7. **Outlines.** Any thread can be edited as an outline, with org-mode's
+   keys for its tree: folding, promoting, moving, and TODO states. Its
+   spec is docs/outline.md.
 
 Delayed: attachments and images, previews of URLs, the agenda
-(date_mentions), recording viewings, rendering `html`-format notes, and
-the outline, whose spec is docs/outline.md.
+(date_mentions), recording viewings, and rendering `html`-format notes.
 
 ## Architecture
 
@@ -184,9 +186,11 @@ the outline, whose spec is docs/outline.md.
   whose notes reply to the thread's root, with one draft per thread; if
   the root is deleted, they reply to the note nearest to it which isn't,
   and so do those of ADD TO THREAD. Below the thread: notes which quote
-  this one. With `?thread=nest`, which a link above the thread turns on
-  and off, each reply is indented under the note it replies to instead,
-  in the order which an outline gave to that note's replies.
+  this one. Links above the thread choose how it's shown. With
+  `?thread=nest`, each reply is indented under the note it replies to
+  instead, in the order which an outline gave to that note's replies.
+  With `?thread=outline`, the thread is an outline, edited in place,
+  which takes the place of the composer too (docs/outline.md).
 - `/n/<id>/revisions`: the note's revisions, newest first, each with its
   time and agent, and its text marked with the words added and removed
   since the one before; unchanged lines more than two from a change are
@@ -216,6 +220,8 @@ replaces that.
 | `j`, `k`; ↓ from search | select the next or previous note |
 | `o` or Enter, `r`, `q`, `e` | open, reply to, quote, or edit the selected note |
 | `?` | show or hide a list of these keys; the others do nothing while it shows |
+
+An outline has keys of its own, which are in docs/outline.md.
 
 ## iPhone
 

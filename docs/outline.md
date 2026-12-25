@@ -1,8 +1,8 @@
-# Outline: spec of the MVP
+# Outline
 
-Not built yet. A third way to show a thread, beside flat and nested: as an outline which is edited in place, with the tree operations of org-mode and, where a browser allows them, its keys.
+A third way to show a thread, beside flat and nested: as an outline which is edited in place, with the tree operations of org-mode and, where a browser allows them, its keys.
 
-It's written from the Org manual's sections on [visibility cycling](https://orgmode.org/manual/Global-and-local-cycling.html), [motion](https://orgmode.org/manual/Motion.html), and [structure editing](https://orgmode.org/manual/Structure-Editing.html), and from org.el and org-cycle.el where the manual is vague.
+This is the spec of the MVP, built on 2026-12-25, and kept in step with it. It's written from the Org manual's sections on [visibility cycling](https://orgmode.org/manual/Global-and-local-cycling.html), [motion](https://orgmode.org/manual/Motion.html), and [structure editing](https://orgmode.org/manual/Structure-Editing.html), and from org.el and org-cycle.el where the manual is vague.
 
 The owner chose, on 2026-12-23:
 
@@ -26,13 +26,13 @@ The owner chose, on 2026-12-23:
 
 ## Where it's shown
 
-`/n/<id>?thread=outline` shows the whole thread which the note is in, with that note selected and everything it's nested under opened. The page's link between flat and nested becomes three: FLAT, NESTED, OUTLINE. It shows for a thread of one note too, as that's how an outline begins: post a note, open it, choose OUTLINE.
+`/n/<id>?thread=outline` shows the whole thread which the note is in, with that note selected and everything it's nested under opened. Back, Forward, and a reload select the entry which was selected instead. The page links to all three: FLAT, NESTED, OUTLINE. It does so for a thread of one note too, as that's how an outline begins: post a note, open it, choose OUTLINE.
 
 The outline replaces the box which continues the thread. "Quoted by" stays, and QUOTE there puts the URL into the entry being edited, or else into a new one, the root's last child.
 
 Elsewhere, a note added to the thread, by the box under it or by ADD TO THREAD, replies to the root. So in the outline it's the last heading of level 1, rather than under whichever heading was written last. If the root is deleted, it replies to the note nearest to it which isn't.
 
-A thread of more than 5000 notes isn't shown as an outline, and the page says so. At that size an outline refuses to make another heading. Measure before settling on the number.
+A thread of more than 5000 notes isn't shown as an outline, and the page says so. At that size an outline refuses to make another heading. With 5000 entries, the page loads in about half a second, a keystroke in the text takes about 20 ms, and a move about 130 ms, in headless Chrome.
 
 ## Selected or editing
 
@@ -74,7 +74,8 @@ Every key with Alt, Ctrl, or Tab works in both states, except where the table or
 - Holding down Delete or Backspace deletes one subtree, not one after another.
 - While editing, ↑ and ↓ move the caret. When the caret has nowhere further to go in the textarea, they edit the previous or next visible entry.
 - Except while editing on a Mac, the outline handles Alt+← and Alt+→ even when the command can't be done, because the browser would otherwise go Back or Forward.
-- `?` lists these keys too.
+- When keys come faster than about every 3 ms, as a script can send them, Chrome doesn't run timers in between, so ↑ and ↓ don't leave the textarea until a pause. A key held down repeats more slowly than that.
+- `?` lists these keys too, first of all on an outline's page.
 
 ## Levels and parents
 
@@ -156,7 +157,7 @@ If the heading can't be split from the text (see Words), or is only a note's URL
 
 `t` and then a second key sets the state, as `C-c C-t` does in Org when the states are given the letters t, d, and c. Whatever the state was before, that's one change, and one revision; or none, if the entry has that state already.
 
-- After `t`, the line at the bottom of the window shows the choices, each with its key: `t` TODO, `d` DONE, `c` CANCELED, Space none. They're buttons too. The TODO button under the heading does the same as `t`, so that every state is two taps away on a phone.
+- After `t`, the line at the bottom of the window shows the choices, each with its key: `t` TODO, `d` DONE, `c` CANCELED, Space none. They're buttons too. The TODO button under the heading does the same as `t`, but the choices then take the place of the buttons there, as an iPhone's keyboard would cover the bottom of the window. So every state is two taps away on a phone.
 - The wait for the second key doesn't time out. It ends without a change when the outline loses the focus, when something else is clicked, or when the outline stops taking commands or is loaded again.
 - Any other key ends it too. A key with Ctrl, Alt, or ⌘, or Tab, then does what it usually does, and any other key does nothing else. So Ctrl+C after `t` copies, and doesn't mark the entry CANCELED.
 - The repeats of a key which is held down, whether the first or the second, are ignored.
@@ -172,13 +173,13 @@ TODO is shown in the accent color. DONE and CANCELED are muted, with their headi
 
 ## Saving
 
-- Every keystroke is saved as a draft in localStorage, as elsewhere in pkm, under the same key: `edit:<id>@<the revision it began from>`. A new entry's draft is kept with its place and what it was split from, so that a reload while it's being typed brings all of that back; if the place is gone, the entry comes back as the root's last child.
+- Every keystroke is saved as a draft in localStorage, as elsewhere in pkm, under the same key: `edit:<id>@<the revision it began from>`. A new entry's draft is kept with its place and what it was split from, so that a reload while it's being typed brings all of that back; if the place is gone, the entry comes back as the root's last child. If several were left, as by several tabs, their texts come back in one entry.
 - An entry is saved when it's left: by Escape, by selecting or editing another entry, by making a new one, or when the focus goes elsewhere in the page. Switching to another window or tab isn't leaving. If the text didn't change, nothing is sent.
-- If editing begins with a draft which was left earlier, the entry says so and offers DISCARD. If the note has changed since that draft began, leaving the entry doesn't save it: the entry also shows the note's current text, and offers REPLACE.
+- An entry with a draft which was left earlier is marked DRAFT. If editing begins with one, the entry says so and offers DISCARD. If the note has changed since that draft began, leaving the entry doesn't save it: the entry also shows the note's current text, and offers REPLACE.
 - Every command shows its result at once and goes into a queue, from which one request is sent at a time. A command is turned into a request only when its turn comes, as it may need the id of an entry which an earlier one made, or the revision which an earlier edit led to. Undo steps get their ids and revisions in the same way.
 - If an answer doesn't come within 15 seconds, the outline stops taking commands, says so, and offers TRY AGAIN, which first loads the outline. If that is still as before the request, it's sent again; if it's already as the request would make it, the queue goes on after it; otherwise it counts as refused.
 - If the server refuses a request, because the outline changed elsewhere or for any other reason, the outline is loaded again and says why. The rest of the queue and the undo steps are dropped. What was typed stays as a draft.
-- Following a link in pkm waits until the queue is empty, and closing the page before that asks first, where the browser allows it. An iPhone may close a page without asking, and then the last moves can be lost, but not text.
+- Following a link in pkm waits until the queue is empty, as the page which it leads to may show what was changed. Other ways of leaving, such as Back, don't wait, and the queue goes on in the background. If the server hasn't answered, leaving asks first, and so does closing the page before the queue is empty, where the browser allows it. An iPhone may close a page without asking, and then the last moves can be lost, but not text.
 - An entry can't be saved empty. Emptying one and leaving it brings its old text back, and says to use Delete.
 
 ## Undo
@@ -187,7 +188,7 @@ Ctrl+Z undoes the last command: a move, promotion, demotion, new heading, deleti
 
 While editing, Ctrl+Z is the browser's own undo of typing, unless the last thing done was a command which changed the tree, which it then undoes.
 
-Deleting up to 10 entries doesn't ask first, because it can be undone. Deleting more does, because the undo steps are only on this page, and nothing else in pkm brings a deleted note back. It says how many entries it deleted, with UNDO beside that. Notes in the subtree which were deleted before aren't counted, and undo doesn't bring them back. The next sibling is then selected, or else the previous one, or the parent. If the page's own note was deleted, the URL becomes the root's, as a reload would otherwise leave the outline.
+Deleting up to 10 entries doesn't ask first, because it can be undone. Deleting more does, because the undo steps are only on this page, and nothing else in pkm brings a deleted note back. It says how many entries it deleted, with UNDO beside that. Notes in the subtree which were deleted before aren't counted, and undo doesn't bring them back. If nothing would be left of the outline, which can happen only below a deleted root, it always asks, says that this can't be undone, and then goes to the timeline. The next sibling is then selected, or else the previous one, or the parent. If the page's own note was deleted, the URL becomes the root's, as a reload would otherwise leave the outline.
 
 ## Touch and mouse
 
@@ -195,11 +196,13 @@ A tap or click on a heading selects it, and another one edits it. A link in a he
 
 Under the selected heading is a row of buttons: ← → ↑ ↓ TODO NEW DELETE UNDO. The arrows promote, demote, and move the whole subtree, and NEW makes a heading after the subtree. They're the same with a mouse. They stay while editing, and a press on one doesn't take the focus from the textarea.
 
+On a computer, they show only after a click, until the next key which is for the outline and not for the text. Otherwise the row would push the entries below it down and up again with each ↓.
+
 ## Storage
 
 `child_orders`, in [schema/child_orders.sql](../schema/child_orders.sql), has a row for each note whose children an outline put in order: their ids, in order, and for each, how many levels it skips.
 
-One function puts a thread's notes in order, given the notes and the thread's rows of `child_orders`. The server uses it to load and to check an outline, and the nested layout uses it too, so that they agree. In a thread of more than 1000 notes, of which the nested layout shows a part, it orders only that part. The nested layout doesn't show skipped levels, and the flat one stays in time order.
+One function puts a thread's notes in order, given the notes and the thread's rows of `child_orders`. The server uses it to load and to check an outline, and the nested layout uses it too, so that they agree. In a thread of more than 1000 notes, of which the nested layout shows a part, it orders only that part, so notes whose parent isn't in it stay in time order. The nested layout doesn't show skipped levels, and the flat one stays in time order.
 
 An entry's level is its parent's, plus 1, plus the levels it skips, which are none for a child which isn't in the list.
 
@@ -208,6 +211,8 @@ An ordered list for each parent, rather than a position for each note, because t
 pg-ddl advises arrays "only when short and rarely queried"; these are read whole, and mostly short.
 
 ## Server
+
+`GET /api/outline?note=<id>` answers with the outline which the note is in, read in one REPEATABLE READ transaction, so that its order and its notes belong together: the entries in document order, each with its level and whether it's deleted; the notes of those which aren't; and what those refer to.
 
 `POST /api/outline` takes one command's changes and makes all of them or none:
 
@@ -222,19 +227,19 @@ interface OutlineChange {
 	create:   { body: string; format: Format } | null;
 	edits:    { id: number; body: string; expected_revision: number }[];
 	/** For each note whose list of children changes: the children which the outline shows, in order */
-	children: { parent_id: number; before: Place[]; after: Place[] }[];
+	children: { parent_id: number; parent_deleted: boolean; before: Place[]; after: Place[] }[];
 	delete:   { id: number; expected_revision: number }[];
 	/** Deleted entries to bring back */
 	restore:  number[];
 }
 ```
 
-- It first locks the rows of all the notes which are named, lowest id first. Then it loads the outline, and answers 409 if a `before` list or a revision isn't what it finds, or a note isn't in the outline.
+- It first locks the rows of all the notes which are named, lowest id first. Then it loads the outline, and answers 409 if a `before` list, a `parent_deleted`, or a revision isn't what it finds, or a note isn't in the outline. It answers 409, too, if one of the schema's triggers refuses the change.
 - It then makes the changes, loads the outline again, and if an `after` list isn't what it finds, rolls back and answers 409. So a deletion is refused if someone has added a reply below it which the browser hasn't heard of, because the deleted entry would still be shown.
 - It does the parts in this order: restore, create, edits, children, delete, because a deleted note can't be given another parent.
 - For `children`, it first sets the parents, by one UPDATE of only the notes whose parent changes. `notes_check_ancestors_update` runs after the statement and could take a half-made change for a cycle, and a deleted note can't be updated at all. Then each `after` list replaces its parent's row in `child_orders`, or deletes it if the list is empty. The new entry's id takes the place of 0.
 - To undo or redo a command, swap `before` with `after` and `delete` with `restore`, and put the old text back. To undo a creation, delete the new entry.
-- It answers with every note which it changed, and what they refer to, as `/api/notes` does.
+- It answers with the new entry's id; every note which it created, edited, moved, or brought back, but not those which it deleted; and what they refer to, as `/api/notes` does.
 - Other writers can't add, move, edit, or delete a child while its parent and it are locked, so `move_note` and the others don't need to know about this. A reply which waited for the lock can end up under a note which was just deleted, as can happen today; it's then shown under DELETED. If PostgreSQL ends one of two writers because of a deadlock, the server tries that change once more.
 
 This was tried on the real schema, with about 500 random commands on small outlines with deleted entries in them: each one led to the same outline in the database as in the browser, and so did undoing and redoing all of them. Loading an outline of 5001 entries took 19 ms. Moving one of 5000 siblings took 135 ms, most of it for locking and loading them all.
@@ -243,10 +248,14 @@ This was tried on the real schema, with about 500 random commands on small outli
 
 - `schema/child_orders.sql`, loaded by `schema/schema.sql` after `notes.sql`, and its tests.
 - `src/lib/outline.ts`: the commands, as functions from the entries in document order, each with its level, skipped ones included, to the new list and an `OutlineChange`, without DOM or Svelte; and the function which puts a thread's notes in order (see Storage), with each one's level.
-- `src/lib/server/outline.ts`: `change_outline`, and loading an outline: the notes which the thread shows, their rows of `child_orders`, and the root's id.
-- `src/lib/client/outline.svelte.ts`: a class with the selection, the entry being edited, what is folded, the undo steps, and the queue of requests.
+- `src/lib/folding.ts`: what Tab and Shift+Tab hide and show, and which rows are left.
+- `src/lib/heading.ts`: splitting a body into its TODO state, heading, and text, and changing the state.
+- `src/lib/server/outline.ts`: `get_outline` and `change_outline`.
+- `src/lib/client/outline.svelte.ts`: `Outline`, a class with the selection, the entry being edited, what is folded, the drafts, and the undo steps. It knows nothing of the DOM, so its tests run it against a fake server, and against the real one with a real database.
+- `src/lib/client/outline_queue.svelte.ts`: the queue of requests, which also finds out what became of one whose answer was lost.
+- `src/lib/client/outline_keys.ts`: which key does what.
 - `src/lib/components/Outline.svelte` and `OutlineEntry.svelte`: a flat keyed list of the visible entries, indented by level, with ARIA's `tree` roles. `aria-level` is the depth in the tree, without skipped levels.
-- `Composer.svelte` gives up its textarea, with its growing, its draft, and the `[[` picker, to a component which the outline shares.
+- `src/lib/components/TextBox.svelte`: the textarea with the `[[` picker, which the composers share.
 - `+layout.svelte` ignores a key which something on the page has already handled (`event.defaultPrevented`).
 - The line at the bottom of the window has `role="status"`, so that screen readers read it out.
 
@@ -257,7 +266,7 @@ Svelte is fast enough: in a trial with 10,000 rows of plain text in Chrome, a mo
 - Space scrolls the page, and presses a button which has the focus; Firefox does that when the key is released. So `t Space` must do neither, and a click on a button in the row under a heading must leave the focus in the outline.
 - Svelte moves a row with `insertBefore`, which takes the focus from a textarea inside it. In the trial, moving the edited row down lost the focus, and moving it up didn't. So focus the textarea again after a move, and don't take that blur for leaving the entry.
 - On an iPhone, Done on the keyboard blurs the textarea while the window keeps the focus, and does count as leaving.
-- Check by hand, in Chrome and Firefox with a window, that the page gets Alt+←, Alt+→, and Ctrl+Enter. Firefox's source doesn't reserve Alt+←; Chrome's wasn't checked. On a desktop where Alt+Shift switches the keyboard layout, use `L` and `R`.
+- Still to check by hand, in Chrome and Firefox with a window: that the page gets Alt+←, Alt+→, and Ctrl+Enter. In headless ones, it does. Firefox's source doesn't reserve Alt+←; Chrome's wasn't checked. On a desktop where Alt+Shift switches the keyboard layout, use `L` and `R`.
 
 ## Tests
 

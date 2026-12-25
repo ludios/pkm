@@ -169,6 +169,30 @@ purpose:
 - The API's 404 for a malformed id now says "No such note", as the
   pages' does, not "no such note".
 
+### The outline
+
+On 2026-12-25, a session built docs/outline.md, which it had written with
+the owner two days earlier: `/n/<id>?thread=outline` shows a thread as an
+outline to edit in place, with org-mode's keys. That file has the design,
+the reasons, the traps, and what's for later. The page's flat and nested
+threads moved to Thread.svelte.
+
+It needs the table `child_orders`; README's Deploying has the command
+which adds it to a database made before that. Threads don't load without
+it, in any layout.
+
+Tried in headless Chrome and Firefox, and in Chrome's emulation of a
+phone. Not tried: a browser with a window, which could keep Alt+← or
+Alt+→ for itself, and a real iPhone. Left as they are, on purpose:
+
+- When the server's answer is lost, an edit or a move isn't made twice,
+  as the outline is compared with what it should have become. There's
+  still no idempotency key (What's next 7).
+- Two drafts of new headings, left by two tabs, come back joined.
+- ADD TO THREAD replies to the root as it was when its suggestions were
+  loaded, even if that was deleted since.
+- After ADD TO THREAD by the keyboard, the focus is lost.
+
 ## Decisions, and who made them
 
 The owner chose, on 2026-10-30:
@@ -191,6 +215,8 @@ The owner chose, on 2026-10-30:
   the replies nested, each note added used to be a step further in.
   Likewise, an imported gist's comments reply to the gist's note. Older
   threads stay as they were.
+- On 2026-12-23 and 25, what docs/outline.md lists at its top: each
+  heading is a note, `child_orders` keeps the order, and so on.
 
 The owner then went to sleep, asking for defaults, or what Fable and
 Astra (consulted at the start) agreed on. So, all revisable:
