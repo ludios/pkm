@@ -188,7 +188,23 @@ Alt+→ for itself, and a real iPhone. Left as they are, on purpose:
 - When the server's answer is lost, an edit or a move isn't made twice,
   as the outline is compared with what it should have become. There's
   still no idempotency key (What's next 7).
-- Two drafts of new headings, left by two tabs, come back joined.
+- Drafts of several new headings come back joined into one, where the
+  last of them was.
+- A new heading which is being typed in one tab comes up in another tab
+  which opens the same outline, as the two share the browser's drafts.
+  If both leave it, it can be there twice.
+- If another tab moves the root under another note while a new heading is
+  being typed, its draft stays under the old root's name, which no page
+  shows then.
+- A reply which quotes the page's note is listed under Quoted by too.
+  Deleting it there leaves it in the outline until a reload; a command on
+  it is refused, and loads the outline again.
+- An undo of a deletion, or a reply added elsewhere at the same moment,
+  can take an outline past 5000 entries. It then shows as a flat thread.
+- A heading of a level beyond a thousand or so makes some commands slow.
+- If the root is deleted, a heading can't be added at level 1, nor under
+  one which has nothing under it yet. The box under the flat thread
+  still adds notes.
 - ADD TO THREAD replies to the root as it was when its suggestions were
   loaded, even if that was deleted since.
 - After ADD TO THREAD by the keyboard, the focus is lost.
