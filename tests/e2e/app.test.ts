@@ -664,7 +664,8 @@ describe("threads", () => {
 	});
 
 	it("doesn't take a note for unsent if the page was left before the server answered", async () => {
-		await page.goto(`${base}/n/${seed.postgres}`, { waitUntil: "networkidle0" });
+		const id = (await make_thread(["Thread to leave"]))["Thread"]!;
+		await page.goto(`${base}/n/${id}`, { waitUntil: "networkidle0" });
 		const posts = await HeldRequests.start((request) => request.method() === "POST" && request.url().endsWith("/api/notes"));
 		try {
 			await page.keyboard.press("n");
@@ -679,8 +680,8 @@ describe("threads", () => {
 		} finally {
 			await posts.stop();
 		}
-		await page.goto(`${base}/n/${seed.postgres}`, { waitUntil: "networkidle0" });
-		expect(await page.$$eval(".thread article.note .body", (e) => e.map((b) => b.textContent?.trim()))).toEqual(["PostgreSQL has system versioning with periods", "Left behind"]);
+		await page.goto(`${base}/n/${id}`, { waitUntil: "networkidle0" });
+		expect(await page.$$eval(".thread article.note .body", (e) => e.map((b) => b.textContent?.trim()))).toEqual(["Thread to leave", "Left behind"]);
 		expect(await composer_text()).toBe("");
 	});
 
